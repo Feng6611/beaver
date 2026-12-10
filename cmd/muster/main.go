@@ -1,0 +1,88 @@
+package main
+
+import (
+	"fmt"
+	"github.com/Feng6611/muster/internal/report"
+	"github.com/Feng6611/muster/internal/rules"
+	"github.com/Feng6611/muster/internal/run"
+	"github.com/Feng6611/muster/internal/scan"
+	"io"
+	"os"
+	"regexp"
+)
+
+var commandName = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_.+-]*$`)
+
+func execute(args []string, out, errout io.Writer, cfg scan.Config) int {
+	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
+		fmt.Fprint(out, report.Help)
+		return 0
+	}
+	if len(args) == 1 && args[0] == "--version" {
+		fmt.Fprintln(out, report.Version)
+		return 0
+	}
+	usage := func() int { fmt.Fprint(errout, report.Help); return 2 }
+	if len(args) == 0 {
+		return usage()
+	}
+	cmd := args[0]
+	if cmd != "list" && cmd != "why" && cmd != "doctor" && cmd != "fix" {
+		return usage()
+	}
+	all, j, plan := false, false, false
+	target := ""
+	for _, a := range args[1:] {
+		switch a {
+		case "--json":
+			j = true
+		case "--all":
+			if cmd != "list" {
+				return usage()
+			}
+			all = true
+		case "--plan":
+			if cmd != "fix" {
+				return usage()
+			}
+			plan = true
+		case "--no-shell-trace":
+			if cmd != "why" {
+				return usage()
+			}
+			cfg.NoShellTrace = true
+		default:
+			if !commandName.MatchString(a) || target != "" || (cmd != "why" && cmd != "fix") {
+				return usage()
+			}
+			target = a
+		}
+	}
+	if cmd == "why" && target == "" || cmd == "fix" && !plan {
+		return usage()
+	}
+	cfg.Why = target
+	r := scan.Scan(cfg)
+	if cmd == "fix" {
+		r.Actions = rules.Plan(r)
+	}
+	if err := report.Write(out, r, cmd, all, j); err != nil {
+		fmt.Fprintf(errout, report.RuntimeError, err)
+		return 1
+	}
+	if r.ScanStatus == "partial" {
+		return 11
+	}
+	if (cmd == "why" || cmd == "doctor") && rules.HasIssues(r) {
+		return 10
+	}
+	return 0
+}
+func main() {
+	home, e := os.UserHomeDir()
+	if e != nil {
+		fmt.Fprintf(os.Stderr, report.RuntimeError, e)
+		os.Exit(1)
+	}
+	os.Exit(execute(os.Args[1:], os.Stdout, os.Stderr, scan.Config{FS: scan.OSFS{}, Runner: run.OS{}, Home: home, Path: os.Getenv("PATH")}))
+}

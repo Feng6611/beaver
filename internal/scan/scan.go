@@ -1,0 +1,660 @@
+// Package scan collects facts through injected filesystem and runner interfaces.
+package scan
+
+import (
+	"encoding/json"
+	"encoding/xml"
+	"fmt"
+	"github.com/Feng6611/muster/internal/model"
+	messages "github.com/Feng6611/muster/internal/report"
+	"github.com/Feng6611/muster/internal/rules"
+	"github.com/Feng6611/muster/internal/run"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+type Config struct {
+	FS           FS
+	Runner       run.Runner
+	Home, Path   string
+	Why          string
+	NoShellTrace bool
+	SafeShell    bool
+}
+type Scanner struct {
+	Config
+	report     model.Report
+	dirs       []string
+	sources    map[string]string
+	configs    map[string]string
+	processes  map[string][]int
+	copies     map[string]map[string]bool
+	tools      map[string]*model.Tool
+	brewPrefix string
+	casks      map[string]bool
+	uses       map[string][]string
+}
+
+func Scan(c Config) model.Report {
+	s := &Scanner{Config: c, report: model.Report{Schema: 1, ScanStatus: "complete", SkippedSources: []string{}, Tools: []model.Tool{}, Findings: []model.Finding{}, SourceCounts: map[string]int{}, LevelCounts: map[string]int{}, OtherContexts: []string{}, Notes: []string{messages.HashNotice, messages.ReferenceCaution, messages.DiscoveryScope}, Actions: []model.Action{}, UntrustedText: []string{}}, sources: map[string]string{}, configs: map[string]string{}, processes: map[string][]int{}, copies: map[string]map[string]bool{}, tools: map[string]*model.Tool{}, casks: map[string]bool{}, uses: map[string][]string{}}
+	s.loadConfigs()
+	s.shell()
+	s.dirs = filepath.SplitList(s.Path)
+	s.pathFacts()
+	ps := s.command("ps", "ps", "-axo", "pid=,comm=")
+	for _, line := range strings.Split(ps, "\n") {
+		f := strings.Fields(line)
+		if len(f) < 2 {
+			continue
+		}
+		pid, _ := strconv.Atoi(f[0])
+		p := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), f[0]))
+		s.processes[p] = append(s.processes[p], pid)
+	}
+	s.report.OtherContexts = append(s.report.OtherContexts, messages.LaunchdPathPrefix+strings.TrimSpace(s.command(messages.LaunchdSource, "launchctl", "getenv", "PATH")), messages.ContextsNotice)
+	s.brewPrefix = "/opt/homebrew"
+	if s.exists("/opt/homebrew/bin/brew") || s.exists("/usr/local/bin/brew") {
+		brew := "/opt/homebrew/bin/brew"
+		if !s.exists(brew) {
+			brew = "/usr/local/bin/brew"
+		}
+		if p := strings.TrimSpace(s.command(messages.BrewPrefixSource, brew, "--prefix")); strings.HasPrefix(p, "/") {
+			s.brewPrefix = p
+		}
+		for _, v := range strings.Fields(s.command(messages.BrewCasksSource, brew, "list", "--cask")) {
+			s.casks[v] = true
+		}
+	}
+	// Discover PATH entries, alternate nvm versions, Framework executables and casks.
+	for _, d := range s.dirs {
+		s.bin(d)
+	}
+	for _, pattern := range []string{s.Home + "/.nvm/versions/node/*/bin", "/Library/Frameworks/Python.framework/Versions/*/bin", s.brewPrefix + "/Cellar/*/*/bin", s.brewPrefix + "/Caskroom/*/*"} {
+		paths, _ := s.FS.Glob(pattern)
+		for _, p := range paths {
+			if strings.Contains(p, "/Caskroom/") {
+				s.walk(p, 3, false)
+			} else {
+				s.bin(p)
+			}
+		}
+	}
+	for _, root := range []string{"/Applications", s.Home + "/Applications"} {
+		s.walk(root, 9, true)
+	}
+	s.walk(s.Home+"/Library/Application Support", 5, true)
+	// ps can reveal bundled executable copies in deeper or versioned locations.
+	for p := range s.processes {
+		if strings.Contains(p, ".app/") || strings.HasPrefix(p, s.Home+"/Library/Application Support/") {
+			s.add(p)
+		}
+	}
+	names := []string{}
+	for n := range s.tools {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		t := s.tools[n]
+		sort.Slice(t.Copies, func(i, j int) bool {
+			a, b := t.Copies[i], t.Copies[j]
+			if a.OnPath != b.OnPath {
+				return a.OnPath
+			}
+			if a.PathIndex != b.PathIndex {
+				return a.PathIndex < b.PathIndex
+			}
+			return a.Path < b.Path
+		})
+		canonical := map[string]string{}
+		// Prefer the physical executable as same_file_as target.
+		for i := range t.Copies {
+			c := &t.Copies[i]
+			c.ID = fmt.Sprintf("%s#%d", n, i+1)
+			if c.Path == c.RealPath {
+				canonical[c.RealPath] = c.ID
+			}
+		}
+		for i := range t.Copies {
+			c := &t.Copies[i]
+			if canonical[c.RealPath] == "" {
+				canonical[c.RealPath] = c.ID
+			}
+			if canonical[c.RealPath] != c.ID {
+				c.SameFileAs = canonical[c.RealPath]
+			}
+			if c.OnPath && t.ActiveCopyID == "" {
+				c.Resolution = "active"
+				t.ActiveCopyID = c.ID
+			}
+			s.references(c)
+			c.Level, c.LevelReasons = rules.Classify(*c)
+			s.report.LevelCounts[c.Level]++
+			s.report.SourceCounts[c.Channel]++
+		}
+		if s.Why != "" {
+			t.Notes = append(t.Notes, messages.ShellResolutionNotice)
+			if s.SafeShell {
+				o := s.command(messages.ShellAliasSource, "zsh", "-ic", "whence -w "+n+"; alias "+n)
+				if strings.Contains(o, ": alias") {
+					t.Notes = append(t.Notes, "shell_alias")
+				}
+				if strings.Contains(o, ": function") {
+					t.Notes = append(t.Notes, "shell_function")
+				}
+			} else {
+				for _, body := range s.configs {
+					for _, line := range strings.Split(body, "\n") {
+						if strings.HasPrefix(strings.TrimSpace(line), "alias "+n+"=") {
+							t.Notes = append(t.Notes, messages.StaticAliasNotice)
+						}
+					}
+				}
+			}
+		}
+		s.report.Tools = append(s.report.Tools, *t)
+	}
+	if s.Why != "" && len(s.report.Tools) == 0 {
+		s.report.Notes = append(s.report.Notes, messages.NoExecutablePrefix+s.Why+messages.NoExecutableSuffix)
+	}
+	return s.report
+}
+func (s *Scanner) partial(reason string) {
+	for _, v := range s.report.SkippedSources {
+		if v == reason {
+			return
+		}
+	}
+	s.report.ScanStatus = "partial"
+	s.report.SkippedSources = append(s.report.SkippedSources, reason)
+}
+func (s *Scanner) command(source, n string, a ...string) string {
+	r := s.Runner.Run(n, a...)
+	if r.TimedOut {
+		s.partial(source + messages.TimeoutSuffix)
+		return ""
+	}
+	if r.Err != nil {
+		s.partial(source + messages.CommandFailedSuffix)
+		return ""
+	}
+	return r.Stdout
+}
+func (s *Scanner) exists(p string) bool { _, e := s.FS.Stat(p); return e == nil }
+func (s *Scanner) read(p string) string {
+	b, e := s.FS.ReadFile(p)
+	if e != nil && !os.IsNotExist(e) {
+		s.partial(messages.ReadSource + p)
+	}
+	return string(b)
+}
+func (s *Scanner) bin(p string) {
+	if info, e := s.FS.Stat(p); e == nil && !info.IsDir() {
+		return
+	}
+	entries, e := s.FS.ReadDir(p)
+	if e != nil {
+		if !os.IsNotExist(e) {
+			s.partial(messages.DirectorySource + p)
+		}
+		return
+	}
+	for _, v := range entries {
+		if !v.IsDir() {
+			s.add(filepath.Join(p, v.Name()))
+		}
+	}
+}
+func (s *Scanner) walk(p string, depth int, app bool) {
+	if depth < 0 {
+		return
+	}
+	es, e := s.FS.ReadDir(p)
+	if e != nil {
+		if !os.IsNotExist(e) {
+			s.partial(messages.DirectorySource + p)
+		}
+		return
+	}
+	for _, v := range es {
+		q := filepath.Join(p, v.Name())
+		if v.IsDir() {
+			if v.Name() == "node_modules" || v.Name() == ".git" {
+				continue
+			}
+			s.walk(q, depth-1, app)
+		} else if !app || strings.Contains(q, ".app/") || strings.HasPrefix(q, s.Home+"/Library/Application Support/") {
+			s.add(q)
+		}
+	}
+}
+func (s *Scanner) add(p string) {
+	name := filepath.Base(p)
+	if s.Why != "" && name != s.Why {
+		return
+	}
+	info, e := s.FS.Stat(p)
+	if e != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0111 == 0 {
+		return
+	}
+	if s.copies[name] == nil {
+		s.copies[name] = map[string]bool{}
+	}
+	if s.copies[name][p] {
+		return
+	}
+	s.copies[name][p] = true
+	real, e := s.FS.EvalSymlinks(p)
+	if e != nil {
+		s.partial(messages.SymlinkSource + p)
+		return
+	}
+	c := model.Copy{Path: p, RealPath: real, PathIndex: -1, PathSource: "unknown", Channel: "manual", ChannelEvidence: messages.ManualEvidence, UpdateBy: "unknown", Resolution: "not-on-path", RunningPIDs: []int{}, References: []model.Reference{}, ReferencesChecked: []string{}, ReferencesNotChecked: []string{messages.UncheckedAppPaths, messages.UncheckedVenvs, messages.UncheckedProjects, "crontab"}, TakesWithIt: []string{}}
+	for i, d := range s.dirs {
+		if filepath.Clean(d) == filepath.Dir(p) {
+			c.OnPath = true
+			c.PathIndex = i
+			c.Resolution = "shadowed"
+			c.PathSource = s.sources[d]
+			if c.PathSource == "" {
+				c.PathSource = "unknown"
+			}
+			break
+		}
+	}
+	s.classify(&c)
+	for _, q := range []string{p, real} {
+		for _, pid := range s.processes[q] {
+			found := false
+			for _, old := range c.RunningPIDs {
+				if old == pid {
+					found = true
+				}
+			}
+			if !found {
+				c.RunningPIDs = append(c.RunningPIDs, pid)
+			}
+		}
+	}
+	c.Running = len(c.RunningPIDs) > 0
+	if s.tools[name] == nil {
+		s.tools[name] = &model.Tool{Name: name, Copies: []model.Copy{}, Notes: []string{}}
+	}
+	s.tools[name].Copies = append(s.tools[name].Copies, c)
+}
+func version(c *model.Copy, v, source string) {
+	if v != "" {
+		c.Version = &v
+		c.VersionSource = &source
+	}
+}
+func (s *Scanner) classify(c *model.Copy) {
+	p := c.RealPath
+	if i := strings.Index(p, "/lib/node_modules/"); i >= 0 {
+		rest := strings.Split(p[i+18:], "/")
+		pkg := rest[0]
+		if strings.HasPrefix(pkg, "@") && len(rest) > 1 {
+			pkg += "/" + rest[1]
+		}
+		meta := p[:i] + "/lib/node_modules/" + pkg + "/package.json"
+		var m struct {
+			Version string `json:"version"`
+		}
+		if json.Unmarshal([]byte(s.read(meta)), &m) == nil {
+			c.Channel = "npm-global"
+			c.OwnerDetail = pkg
+			c.ChannelEvidence = messages.PackageEvidencePrefix + meta
+			c.UpdateBy = "npm"
+			version(c, m.Version, meta)
+			return
+		}
+	}
+	if i := strings.Index(p, "/Cellar/"); i >= 0 && strings.HasPrefix(p, s.brewPrefix+"/") {
+		parts := strings.Split(p[i+8:], "/")
+		if len(parts) >= 2 {
+			c.Channel = "brew-formula"
+			c.OwnerDetail = parts[0]
+			receipt := s.read(p[:i] + "/Cellar/" + parts[0] + "/" + parts[1] + "/INSTALL_RECEIPT.json")
+			var m struct {
+				Installed bool `json:"installed_on_request"`
+			}
+			if json.Unmarshal([]byte(receipt), &m) == nil {
+				c.ChannelEvidence = fmt.Sprintf(messages.ReceiptEvidence, m.Installed)
+			} else {
+				c.ChannelEvidence = messages.CellarEvidence
+			}
+			c.UpdateBy = "brew"
+			version(c, parts[1], messages.CellarVersionSource)
+			return
+		}
+	}
+	if i := strings.Index(p, "/Caskroom/"); i >= 0 && strings.HasPrefix(p, s.brewPrefix+"/") {
+		parts := strings.Split(p[i+10:], "/")
+		if len(parts) > 1 {
+			c.Channel = "brew-cask"
+			c.OwnerDetail = parts[0]
+			c.ChannelEvidence = messages.CaskEvidence
+			c.UpdateBy = "brew"
+			version(c, parts[1], messages.CaskVersionSource)
+			return
+		}
+	}
+	if strings.HasPrefix(p, s.Home+"/.nvm/versions/node/") {
+		rest := strings.TrimPrefix(p, s.Home+"/.nvm/versions/node/")
+		v := strings.Split(rest, "/")[0]
+		c.Channel = "nvm-node"
+		c.OwnerDetail = v
+		c.ChannelEvidence = messages.NvmEvidencePrefix + v
+		c.UpdateBy = "nvm"
+		version(c, strings.TrimPrefix(v, "v"), messages.NvmVersionSource)
+		s.nodePackages(c, s.Home+"/.nvm/versions/node/"+v)
+		return
+	}
+	if i := strings.Index(p, ".app/"); i >= 0 {
+		app := p[:i+4]
+		c.OwnerDetail = app
+		c.Channel = "app-bundled"
+		c.ChannelEvidence = messages.BundleEvidencePrefix + app
+		c.UpdateBy = "unknown"
+		plist := s.plist(app + "/Contents/Info.plist")
+		if strings.HasPrefix(p, app+"/Contents/MacOS/") {
+			version(c, plist["CFBundleShortVersionString"], "Info.plist")
+		}
+		if s.exists(app + "/Contents/_MASReceipt/receipt") {
+			c.UpdateBy = "mas"
+		} else if plist["SUFeedURL"] != "" {
+			c.UpdateBy = "self-updating(Sparkle)"
+		}
+		if strings.HasPrefix(p, app+"/Contents/MacOS/") {
+			if c.UpdateBy == "mas" {
+				c.Channel = "mas"
+				c.ChannelEvidence = "_MASReceipt/receipt"
+			} else if s.casks[strings.ToLower(strings.TrimSuffix(filepath.Base(app), ".app"))] {
+				c.Channel = "brew-cask"
+				c.OwnerDetail = strings.ToLower(strings.TrimSuffix(filepath.Base(app), ".app"))
+				c.ChannelEvidence = messages.CaskAppEvidence
+				c.UpdateBy = "brew"
+			}
+		}
+		return
+	}
+	if strings.HasPrefix(p, s.Home+"/Library/Application Support/") {
+		c.Channel = "app-bundled"
+		c.OwnerDetail = strings.Split(strings.TrimPrefix(p, s.Home+"/Library/Application Support/"), "/")[0]
+		c.ChannelEvidence = messages.SupportEvidence
+		return
+	}
+	for _, root := range []string{"/usr/bin/", "/bin/", "/usr/sbin/", "/System/", "/Library/Developer/CommandLineTools/"} {
+		if strings.HasPrefix(p, root) {
+			c.Channel = "system"
+			c.ChannelEvidence = messages.SystemEvidencePrefix + root
+			c.UpdateBy = "none"
+			return
+		}
+	}
+	if strings.HasPrefix(p, "/usr/local/") || strings.Contains(p, "Python.framework/") {
+		r := s.Runner.Run("pkgutil", "--file-info", c.Path)
+		if r.TimedOut {
+			s.partial(messages.PkgTimeout)
+		} else if r.Err == nil {
+			vals := map[string]string{}
+			for _, line := range strings.Split(r.Stdout, "\n") {
+				kv := strings.SplitN(line, ":", 2)
+				if len(kv) == 2 {
+					vals[strings.TrimSpace(kv[0])] = strings.TrimSpace(kv[1])
+				}
+			}
+			if vals["pkgid"] != "" {
+				c.Channel = "pkg"
+				c.OwnerDetail = vals["pkgid"]
+				c.ChannelEvidence = messages.PkgEvidencePrefix + vals["pkgid"] + " v" + vals["pkg-version"]
+				version(c, vals["pkg-version"], messages.PkgVersionSource)
+				c.UpdateBy = "unknown"
+			}
+		}
+		if filepath.Base(p) == "node" {
+			s.nodePackages(c, filepath.Dir(filepath.Dir(p)))
+		}
+	}
+	if i := strings.Index(p, "Python.framework/Versions/"); i >= 0 {
+		v := strings.Split(p[i+26:], "/")[0]
+		meta := p[:i] + "Python.framework/Versions/" + v + "/Resources/Info.plist"
+		m := s.plist(meta)
+		pv := regexp.MustCompile(`^[0-9]+(?:\.[0-9]+)+`).FindString(m["CFBundleShortVersionString"])
+		version(c, pv, messages.PythonVersionSource)
+		c.TakesWithIt = append(c.TakesWithIt, s.packageCount(p[:i]+"Python.framework/Versions/"+v+"/lib/python"+v+"/site-packages")...)
+	}
+	if strings.HasPrefix(filepath.Base(c.Path), "python") && c.Version != nil {
+		v := strings.Split(*c.Version, ".")
+		if len(v) >= 2 {
+			c.TakesWithIt = append(c.TakesWithIt, s.packageCount(s.Home+"/Library/Python/"+v[0]+"."+v[1]+"/lib/python/site-packages")...)
+		}
+	}
+}
+func (s *Scanner) packageCount(p string) []string {
+	es, e := s.FS.ReadDir(p)
+	if e != nil {
+		return nil
+	}
+	return []string{fmt.Sprintf(messages.PackageCount, p, len(es))}
+}
+func (s *Scanner) nodePackages(c *model.Copy, prefix string) {
+	es, e := s.FS.ReadDir(prefix + "/lib/node_modules")
+	if e != nil {
+		return
+	}
+	for _, v := range es {
+		if strings.HasPrefix(v.Name(), "@") {
+			subs, _ := s.FS.ReadDir(prefix + "/lib/node_modules/" + v.Name())
+			for _, sub := range subs {
+				c.TakesWithIt = append(c.TakesWithIt, v.Name()+"/"+sub.Name())
+			}
+		} else {
+			c.TakesWithIt = append(c.TakesWithIt, v.Name())
+		}
+	}
+}
+func (s *Scanner) plist(p string) map[string]string {
+	b := s.read(p)
+	if strings.HasPrefix(b, "bplist") {
+		b = s.command(messages.PlistSource+p, "plutil", "-convert", "xml1", "-o", "-", p)
+	}
+	return parsePlist(b)
+}
+func parsePlist(b string) map[string]string {
+	out := map[string]string{}
+	d := xml.NewDecoder(strings.NewReader(b))
+	key := ""
+	for {
+		t, e := d.Token()
+		if e != nil {
+			break
+		}
+		if st, ok := t.(xml.StartElement); ok {
+			if st.Name.Local == "key" {
+				_ = d.DecodeElement(&key, &st)
+			} else if st.Name.Local == "string" {
+				var v string
+				_ = d.DecodeElement(&v, &st)
+				out[key] = v
+			}
+		}
+	}
+	return out
+}
+
+var traceLine = regexp.MustCompile(`^\+(.+):([0-9]+)>.*(?:PATH=|export PATH|path\+=)`)
+
+func (s *Scanner) shell() {
+	if s.SafeShell {
+		p := strings.TrimSpace(s.command(messages.LoginPathSource, "zsh", "-lic", "print -r -- $PATH"))
+		if p != "" {
+			s.Path = p
+		}
+		if s.Why != "" && !s.NoShellTrace {
+			r := s.Runner.Run("zsh", "-xlic", "exit")
+			if r.Err != nil || r.TimedOut {
+				s.partial(messages.TraceFailed)
+			} else {
+				for _, line := range strings.Split(r.Stderr, "\n") {
+					m := traceLine.FindStringSubmatch(line)
+					if len(m) == 0 {
+						continue
+					}
+					for _, d := range filepath.SplitList(s.Path) {
+						if strings.Contains(line, d) && s.sources[d] == "" {
+							s.sources[d] = m[1] + ":" + m[2]
+						}
+					}
+				}
+			}
+		}
+		return
+	}
+	s.partial(messages.UnsafeShell)
+	// Static occurrences are evidence of declarations, never proof of runtime origin.
+	staticPaths := []string{}
+	for p := range s.configs {
+		staticPaths = append(staticPaths, p)
+	}
+	sort.Strings(staticPaths)
+	for _, p := range staticPaths {
+		b := s.configs[p]
+		if !strings.HasSuffix(p, ".zshrc") && !strings.HasSuffix(p, ".zprofile") && !strings.HasSuffix(p, ".zshenv") {
+			continue
+		}
+		for i, line := range strings.Split(b, "\n") {
+			if strings.HasPrefix(strings.TrimSpace(line), "#") || !strings.Contains(line, "PATH") {
+				continue
+			}
+			line = strings.ReplaceAll(strings.ReplaceAll(line, "$HOME", s.Home), "~", s.Home)
+			for _, d := range filepath.SplitList(s.Path) {
+				if strings.Contains(line, d) && s.sources[d] == "" {
+					s.sources[d] = fmt.Sprintf(messages.StaticPathSource, p, i+1)
+				}
+			}
+		}
+	}
+}
+func (s *Scanner) pathFacts() {
+	seen := map[string]bool{}
+	for _, d := range filepath.SplitList(s.Path) {
+		source := s.sources[d]
+		if source == "" {
+			source = "unknown"
+		}
+		if seen[d] {
+			s.report.Findings = append(s.report.Findings, model.Finding{Kind: "path-duplicate", Path: d, Source: source})
+		}
+		seen[d] = true
+		info, e := s.FS.Stat(d)
+		kind := ""
+		if os.IsNotExist(e) {
+			kind = "path-missing-dir"
+		} else if e != nil {
+			s.partial(messages.PathStatSource + d)
+		} else if !info.IsDir() {
+			kind = "path-not-a-dir"
+		}
+		if kind != "" {
+			s.report.Findings = append(s.report.Findings, model.Finding{Kind: kind, Path: d, Source: source})
+		}
+		if source == "inherited" {
+			s.report.Findings = append(s.report.Findings, model.Finding{Kind: "path-inherited", Path: d, Source: source})
+		}
+	}
+}
+func (s *Scanner) loadConfigs() {
+	paths := []string{".nvm/alias/default", ".claude.json", "Library/Application Support/Claude/claude_desktop_config.json", ".cursor/mcp.json", ".codex/config.toml", "Library/Application Support/Code/User/settings.json", "Library/Application Support/Cursor/User/settings.json", ".zshrc", ".zprofile", ".zshenv", ".bash_profile"}
+	for _, p := range paths {
+		q := filepath.Join(s.Home, p)
+		s.configs[q] = s.read(q)
+	}
+	agents, _ := s.FS.Glob(s.Home + "/Library/LaunchAgents/*.plist")
+	for _, p := range agents {
+		s.configs[p] = s.read(p)
+		if strings.HasPrefix(s.configs[p], "bplist") {
+			s.configs[p] = s.command(messages.LaunchAgentSource+p, "plutil", "-convert", "xml1", "-o", "-", p)
+		}
+	}
+	for _, d := range []string{s.Home + "/bin", s.Home + "/.local/bin"} {
+		es, _ := s.FS.ReadDir(d)
+		for _, e := range es {
+			if e.IsDir() {
+				continue
+			}
+			p := filepath.Join(d, e.Name())
+			b := s.read(p)
+			if strings.HasPrefix(b, "#!") {
+				s.configs[p] = strings.SplitN(b, "\n", 2)[0]
+			}
+		}
+	}
+	var visit func(string, int)
+	visit = func(p string, depth int) {
+		es, e := s.FS.ReadDir(p)
+		if e != nil {
+			if !os.IsNotExist(e) {
+				s.partial(messages.ProjectScanSource + p)
+			}
+			return
+		}
+		for _, v := range es {
+			q := filepath.Join(p, v.Name())
+			if v.IsDir() {
+				if depth < 4 && v.Name() != "Library" && v.Name() != "node_modules" && v.Name() != ".git" {
+					visit(q, depth+1)
+				}
+			} else if v.Name() == ".nvmrc" || v.Name() == ".python-version" || v.Name() == ".tool-versions" {
+				s.configs[q] = s.read(q)
+			}
+		}
+	}
+	visit(s.Home, 0)
+}
+func (s *Scanner) references(c *model.Copy) {
+	keys := []string{c.Path, c.RealPath}
+	if c.Channel == "nvm-node" {
+		keys = append(keys, s.Home+"/.nvm/versions/node/"+c.OwnerDetail)
+	}
+	if c.Channel == "npm-global" {
+		keys = append(keys, strings.Split(c.RealPath, "/lib/node_modules/")[0])
+	}
+	paths := []string{}
+	for p := range s.configs {
+		paths = append(paths, p)
+	}
+	sort.Strings(paths)
+	for _, p := range paths {
+		c.ReferencesChecked = append(c.ReferencesChecked, p)
+		selector := strings.TrimSpace(s.configs[p])
+		if c.Channel == "nvm-node" && (filepath.Base(p) == ".nvmrc" || strings.HasSuffix(p, "/.nvm/alias/default")) && (selector == c.OwnerDetail || "v"+selector == c.OwnerDetail) {
+			c.References = append(c.References, model.Reference{Kind: "version-selector", Location: p, Detail: messages.PathReferenceDetail})
+		}
+		for _, key := range keys {
+			if key != "" && strings.Contains(s.configs[p], key) {
+				c.References = append(c.References, model.Reference{Kind: "path-reference", Location: p, Detail: messages.PathReferenceDetail})
+				break
+			}
+		}
+	}
+	c.ReferencesChecked = append(c.ReferencesChecked, "LaunchAgents/*.plist", messages.CheckedShebangs, messages.CheckedProjects)
+	if c.Channel == "brew-formula" {
+		name := c.OwnerDetail
+		refs, ok := s.uses[name]
+		if !ok {
+			brew := s.brewPrefix + "/bin/brew"
+			out := s.command(messages.BrewUsesSource+name, brew, "uses", "--installed", name)
+			refs = strings.Fields(out)
+			s.uses[name] = refs
+		}
+		c.ReferencesChecked = append(c.ReferencesChecked, "brew uses --installed "+name)
+		for _, ref := range refs {
+			c.References = append(c.References, model.Reference{Kind: "brew-dependent", Location: ref, Detail: messages.BrewDependentDetail})
+		}
+	}
+}

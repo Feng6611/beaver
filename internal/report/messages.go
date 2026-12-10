@@ -1,0 +1,116 @@
+// Package report owns all user-facing copy. Edit this file to rewrite wording.
+package report
+
+// Rendering templates: plain text reports.
+const ReportHeading = "muster %s — scan_status=%s\nTerminal resolution\n"
+const ToolHeading = "\n%s (active=%s)\n"
+const CopyRow = "  %s %s  %s  %s  running=%t  %s [%s]\n"
+const CopyDetails = "    real_path=%s same_file_as=%s resolution=%s\n    owner=%s evidence=%s update_by=%s PATH[%d]=%s\n"
+const ReferenceRow = "    reference: %s (%s)\n"
+const ReferenceScope = "    takes_with_it=%s\n    checked=%s\n    not_checked=%s\n"
+const FoldedCopies = "  … %d other copies (use list --all for full paths)\n"
+const ToolNote = "  note: %s\n"
+const OtherContextsHeading = "\nOther contexts"
+const FindingRow = "%s: %s (%s)\n"
+const CountsSummary = "\nSource counts (executable copies): %v\nLevels: %v\n"
+const PlanNotice = "Plan only; no actions executed. Review actions with empty commands require a manual decision."
+const PlanRow = "  %s %s: %s risk=%s reversible=%t requires_tty=%t impacts=%s\n"
+const NotePrefix = "note: "
+const SkippedPrefix = "skipped: "
+
+// Classification explanations and copyable plan command templates.
+const ReasonNoOwner = "no managed ownership evidence"
+const ReasonSystem = "system location"
+const ReasonBundle = "owned by an application"
+const ReasonActive = "first executable on terminal PATH"
+const ReasonRunning = "exact executable path in ps"
+const ReasonReference = "reference found in checked locations"
+const ReasonPackages = "has associated packages"
+const ReasonInstaller = "installer package ownership"
+const ReasonFramework = "Python Framework"
+const ReasonRemovable = "managed copy; no reference found within checked scope"
+const PlanBrewFormula = "brew uninstall --formula "
+const PlanBrewCask = "brew uninstall --cask "
+const PlanNpmPrefix = "npm --prefix "
+const PlanNpmUninstall = " uninstall --global "
+const PlanNvmUninstall = "nvm uninstall "
+const LocationConnector = " at "
+
+// Runner error templates.
+const CommandRejected = "command rejected: %s"
+
+// Scanner evidence, scope descriptions and partial scan reasons.
+const HashNotice = "After changes open a new terminal or execute hash -r; current shell hash table is not visible."
+const ReferenceCaution = "No reference found does not mean no references exist."
+const LaunchdPathPrefix = "launchd PATH="
+const LaunchdSource = "launchd PATH"
+const ContextsNotice = "GUI, launchd and /usr/bin/env scripts may resolve differently from terminal PATH"
+const BrewPrefixSource = "brew prefix"
+const BrewCasksSource = "brew casks"
+const ShellResolutionNotice = "Shell alias/function resolution is independent of executable PATH resolution."
+const ShellAliasSource = "shell alias"
+const StaticAliasNotice = "shell_alias declared in configuration (execution not verified)"
+const NoExecutablePrefix = "No executable found for "
+const NoExecutableSuffix = " in checked discovery locations"
+const CommandFailedSuffix = ": command failed"
+const TimeoutSuffix = ": timeout"
+const ReadSource = "read "
+const DirectorySource = "directory "
+const SymlinkSource = "symlink "
+const ManualEvidence = "executable; no ownership evidence in checked sources"
+const UncheckedAppPaths = "app internal hardcoded paths"
+const UncheckedVenvs = "all virtual environments"
+const UncheckedProjects = "project scripts"
+const PackageEvidencePrefix = "package.json at "
+const ReceiptEvidence = "INSTALL_RECEIPT.json installed_on_request=%t"
+const CellarEvidence = "real_path under brew Cellar"
+const CellarVersionSource = "Cellar directory"
+const CaskEvidence = "real_path under brew Caskroom"
+const CaskVersionSource = "Caskroom directory"
+const NvmEvidencePrefix = "path under ~/.nvm/versions/node/"
+const NvmVersionSource = "nvm directory"
+const BundleEvidencePrefix = "path inside "
+const CaskAppEvidence = "brew list --cask and Applications bundle name"
+const SupportEvidence = "Application Support owner directory"
+const SystemEvidencePrefix = "system path "
+const PkgTimeout = "pkgutil: timeout"
+const PkgEvidencePrefix = "pkgutil: "
+const PkgVersionSource = "pkgutil receipt"
+const PackageCount = "%s: %d entries (not a distribution count)"
+const PlistSource = "plist "
+const LoginPathSource = "login shell PATH"
+const TraceFailed = "shell PATH trace failed"
+const UnsafeShell = "login shell/alias/trace skipped: startup scripts may execute scanned programs or write HOME; using process PATH"
+const StaticPathSource = "%s:%d (static declaration; runtime origin unknown)"
+const PathStatSource = "PATH stat "
+const LaunchAgentSource = "launch agent "
+const ProjectScanSource = "project version files "
+const PathReferenceDetail = "matched executable or owner prefix"
+const CheckedShebangs = "~/bin and ~/.local/bin shebangs"
+const CheckedProjects = "HOME project version files depth <=4; excluding Library/node_modules/.git"
+const BrewUsesSource = "brew uses "
+const BrewDependentDetail = "installed formula dependency"
+
+// CLI help, version and runtime errors.
+const Help = "muster v0.1.0 — read-only tool provenance\nUsage:\n  muster list [--all] [--json]\n  muster why <cmd> [--json] [--no-shell-trace]\n  muster doctor [--json]\n  muster fix --plan [<cmd>] [--json]\n  muster --version | --help\nExit codes: 0 success, 1 runtime error, 2 usage, 10 findings, 11 partial.\nNo scanned executable is launched. Unsafe shell startup is skipped and reported partial.\n"
+const Version = "muster 0.1.0"
+
+// LevelNames is used only for display; JSON keeps the original enum.
+var LevelNames = map[string]string{
+	"protected":   "protected",
+	"app-bundled": "app-bundled",
+	"active":      "active",
+	"in-use":      "in-use",
+	"review":      "review",
+	"removable":   "removable",
+	"untouched":   "untouched",
+}
+
+// Runtime errors, metadata normalization and bounded discovery notices.
+const RuntimeError = "Runtime error: %v\n"
+const DiscoveryScope = "Discovery: PATH; nvm and Framework bins; Cellar bins; Caskroom depth 4; Applications depth 10; Application Support depth 6; exact ps executable paths. Deeper unobserved copies may exist."
+const PythonVersionSource = "Python Framework Info.plist (numeric release prefix)"
+const UnknownVersion = "unknown"
+const PartialMarker = "partial"
+const AppCountPrefix = "app:"
+const PackageCountPrefix = "package:"
