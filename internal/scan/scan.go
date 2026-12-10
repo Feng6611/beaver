@@ -18,12 +18,11 @@ import (
 )
 
 type Config struct {
-	FS           FS
-	Runner       run.Runner
-	Home, Path   string
-	Why          string
-	NoShellTrace bool
-	SafeShell    bool
+	FS         FS
+	Runner     run.Runner
+	Home, Path string
+	Why        string
+	TraceShell bool
 }
 type Scanner struct {
 	Config
@@ -154,23 +153,14 @@ func Scan(c Config) model.Report {
 		}
 		if s.Why != "" {
 			t.Notes = append(t.Notes, messages.ShellResolutionNotice)
-			if s.SafeShell {
-				o := s.command(messages.ShellAliasSource, "zsh", "-ic", "whence -w "+n+"; alias "+n)
-				if strings.Contains(o, ": alias") {
-					t.Notes = append(t.Notes, "shell_alias")
-				}
-				if strings.Contains(o, ": function") {
-					t.Notes = append(t.Notes, "shell_function")
-				}
-			} else {
-				for _, body := range s.configs {
-					for _, line := range strings.Split(body, "\n") {
-						if strings.HasPrefix(strings.TrimSpace(line), "alias "+n+"=") {
-							t.Notes = append(t.Notes, messages.StaticAliasNotice)
-						}
+			for _, body := range s.configs {
+				for _, line := range strings.Split(body, "\n") {
+					if strings.HasPrefix(strings.TrimSpace(line), "alias "+n+"=") {
+						t.Notes = append(t.Notes, messages.StaticAliasNotice)
 					}
 				}
 			}
+
 		}
 		s.report.Tools = append(s.report.Tools, *t)
 	}
@@ -516,35 +506,21 @@ func parsePlist(b string) map[string]string {
 	return out
 }
 
-var traceLine = regexp.MustCompile(`^\+(.+):([0-9]+)>.*(?:PATH=|export PATH|path\+=)`)
-
 func (s *Scanner) shell() {
-	if s.SafeShell {
-		p := strings.TrimSpace(s.command(messages.LoginPathSource, "zsh", "-lic", "print -r -- $PATH"))
-		if p != "" {
-			s.Path = p
+	if s.TraceShell && s.Why != "" {
+		r := s.Runner.Run("zsh", "-xlic", "exit")
+		if r.TimedOut {
+			s.partial(messages.TraceTimeout)
+			return
 		}
-		if s.Why != "" && !s.NoShellTrace {
-			r := s.Runner.Run("zsh", "-xlic", "exit")
-			if r.Err != nil || r.TimedOut {
-				s.partial(messages.TraceFailed)
-			} else {
-				for _, line := range strings.Split(r.Stderr, "\n") {
-					m := traceLine.FindStringSubmatch(line)
-					if len(m) == 0 {
-						continue
-					}
-					for _, d := range filepath.SplitList(s.Path) {
-						if strings.Contains(line, d) && s.sources[d] == "" {
-							s.sources[d] = m[1] + ":" + m[2]
-						}
-					}
-				}
-			}
+		if r.Err != nil {
+			s.partial(messages.TraceFailed)
+			return
 		}
+		s.sources, s.Path = parseShellTrace(r.Stderr, s.Home, s.Path)
 		return
 	}
-	s.partial(messages.UnsafeShell)
+	s.report.Notes = append(s.report.Notes, messages.TraceDisabled)
 	// Static occurrences are evidence of declarations, never proof of runtime origin.
 	staticPaths := []string{}
 	for p := range s.configs {

@@ -47,11 +47,11 @@ func execute(args []string, out, errout io.Writer, cfg scan.Config) int {
 				return usage()
 			}
 			plan = true
-		case "--no-shell-trace":
+		case "--trace-shell":
 			if cmd != "why" {
 				return usage()
 			}
-			cfg.NoShellTrace = true
+			cfg.TraceShell = true
 		default:
 			if !commandName.MatchString(a) || target != "" || (cmd != "why" && cmd != "fix") {
 				return usage()
@@ -63,6 +63,9 @@ func execute(args []string, out, errout io.Writer, cfg scan.Config) int {
 		return usage()
 	}
 	cfg.Why = target
+	if cfg.TraceShell {
+		fmt.Fprintln(errout, report.TraceShellWarning)
+	}
 	r := scan.Scan(cfg)
 	if cmd == "fix" {
 		r.Actions = rules.Plan(r)

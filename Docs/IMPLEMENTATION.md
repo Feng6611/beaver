@@ -16,23 +16,23 @@ Tests inject fake command output and never launch scanned executables.
 
 ## Deviations and remaining work
 
-- Production deliberately skips interactive/login shell execution: startup files
-  can execute node through nvm and write HOME through compinit. It falls back to
-  the process PATH, reads static declarations, and returns partial/11. Therefore
-  login PATH, live aliases/functions and inherited origins are not verified.
-  The shell runner/parser paths are injectable for tests, but are not enabled by
-  the CLI. The trace parser does not yet establish inherited origins.
-- Discovery uses bounded directory depths recorded in report notes, plus exact
-  running executable paths. It cannot guarantee every deeply embedded executable
-  was enumerated. Source statistics currently count executable copies, not all
-  installed GUI applications and packages.
+- Default scanning reads process PATH and static declarations without starting a
+  shell. `why <cmd> --trace-shell` explicitly runs `zsh -xlic exit` with closed
+  stdin and the centralized 10-second timeout. It may execute user startup code,
+  exactly as starting a terminal does, and warns before execution. Expanded PATH
+  assignments and path arrays establish first appearances and inherited entries.
+  Nonstandard PS4 formats remain unrecognized rather than guessed.
+- Tools are defined by PATH command names. list/doctor never walk application
+  trees; why matches only those names and requires Mach-O or shebang headers for
+  embedded copies. Deep why discovery is bounded, supplemented by exact ps paths.
+  Source statistics count executable copies, not all installed apps/packages.
 - Cask bundle association uses an exact lowercased bundle-name/token match. Casks
   whose tokens differ from bundle names need stronger metadata association.
 - pkgutil ownership is probed for /usr/local and Python Framework executables;
   arbitrary installer destinations are not exhaustively indexed. Nonzero
   pkgutil results are treated as no ownership evidence; timeouts are partial.
 - Python package impact counts directory entries, not installed distributions.
-  The Framework release is parsed from the numeric Info.plist prefix. App release
+  Hidden npm entries are excluded. The Framework release is parsed from the numeric Info.plist prefix. App release
   numbers are not attributed to embedded resource executables.
 - Version-selector references support exact nvm versions/default aliases, not
   alias chains, semver ranges, Python selectors or .tool-versions semantics.

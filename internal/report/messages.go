@@ -84,7 +84,6 @@ const PackageCount = "%s: %d entries (not a distribution count)"
 const PlistSource = "plist "
 const LoginPathSource = "login shell PATH"
 const TraceFailed = "shell PATH trace failed"
-const UnsafeShell = "login shell/alias/trace skipped: startup scripts may execute scanned programs or write HOME; using process PATH"
 const StaticPathSource = "%s:%d (static declaration; runtime origin unknown)"
 const PathStatSource = "PATH stat "
 const LaunchAgentSource = "launch agent "
@@ -96,7 +95,7 @@ const BrewUsesSource = "brew uses "
 const BrewDependentDetail = "installed formula dependency"
 
 // CLI help, version and runtime errors.
-const Help = "muster v0.1.0 — read-only tool provenance\nUsage:\n  muster list [--all] [--json]\n  muster why <cmd> [--json] [--no-shell-trace]\n  muster doctor [--json]\n  muster fix --plan [<cmd>] [--json]\n  muster --version | --help\nExit codes: 0 success, 1 runtime error, 2 usage, 10 findings, 11 partial.\nNo scanned executable is launched. Unsafe shell startup is skipped and reported partial.\n"
+const Help = "muster v0.1.0 — read-only tool provenance\nUsage:\n  muster list [--all] [--json]\n  muster why <cmd> [--json] [--trace-shell]\n  muster doctor [--json]\n  muster fix --plan [<cmd>] [--json]\n  muster --version | --help\nExit codes: 0 success, 1 runtime error, 2 usage, 10 findings, 11 partial.\nDefault scans do not launch scanned executables or shell startup files. --trace-shell runs your login shell startup files, as opening a new terminal does.\n"
 const Version = "muster 0.1.0"
 
 // LevelNames is used only for display; JSON keeps the original enum.
@@ -122,3 +121,8 @@ const CommandOutputLimit = "command output exceeded capture limit"
 // Report-level reference inventory labels.
 const UncheckedCrontab = "crontab"
 const CheckedBrewUses = "brew uses --installed "
+
+// Explicit shell trace: warning before execution and default-mode explanation.
+const TraceShellWarning = "Warning: --trace-shell runs your login shell startup files, as opening a new terminal does. Startup files may execute programs or write files."
+const TraceDisabled = "Shell tracing disabled; using process PATH and static declarations. Use why <cmd> --trace-shell to trace startup files."
+const TraceTimeout = "shell PATH trace: timeout"

@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 )
@@ -65,7 +64,7 @@ func allowed(n string, a []string) bool {
 	case "plutil":
 		return len(a) == 5 && a[0] == "-convert" && a[1] == "xml1" && a[2] == "-o" && a[3] == "-"
 	case "zsh":
-		return (len(a) == 2 && ((a[0] == "-lic" && a[1] == "print -r -- $PATH") || (a[0] == "-xlic" && a[1] == "exit"))) || (len(a) == 2 && a[0] == "-ic" && regexp.MustCompile(`^whence -w ([a-zA-Z0-9_][a-zA-Z0-9_.+-]*); alias [a-zA-Z0-9_][a-zA-Z0-9_.+-]*$`).MatchString(a[1]))
+		return len(a) == 2 && a[0] == "-xlic" && a[1] == "exit"
 	}
 	return false
 }

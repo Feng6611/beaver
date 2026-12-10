@@ -1,0 +1,6 @@
++/etc/zshenv:2> PATH=/usr/bin:/bin:/global/bin
++/home/.zshenv:1> typeset user_started=yes
++/home/.zprofile:4> export PATH='/usr/bin:/bin:/global/bin:/opt/homebrew/bin:/with space/bin'
++/home/.zshrc:9> PATH='/usr/bin:/bin:/global/bin:/opt/homebrew/bin:/with space/bin:/usr/bin/python'
++/home/.zshrc:12> path+=( /home/.local/bin '/another space/bin' )
++/home/.zshrc:14> export PATH='/home/.local/bin:/usr/bin:/bin:/global/bin:/opt/homebrew/bin:/with space/bin:/usr/bin/python:/home/.local/bin:/another space/bin'

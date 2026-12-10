@@ -43,13 +43,21 @@ func (f mappedFS) Glob(p string) ([]string, error) {
 }
 
 type fakeRunner struct {
-	calls   []string
-	timeout bool
+	calls        []string
+	timeout      bool
+	traceTimeout bool
+	traceFailure bool
 }
 
 func (f *fakeRunner) Run(n string, a ...string) run.Result {
 	key := filepath.Base(n) + " " + strings.Join(a, " ")
 	f.calls = append(f.calls, key)
+	if n == "zsh" && f.traceTimeout {
+		return run.Result{TimedOut: true, Err: errors.New("timeout")}
+	}
+	if n == "zsh" && f.traceFailure {
+		return run.Result{Err: errors.New("startup failed")}
+	}
 	if f.timeout && n == "ps" {
 		return run.Result{Err: errors.New("timeout"), TimedOut: true}
 	}
@@ -76,7 +84,7 @@ func fixture(t *testing.T) (Config, *fakeRunner) {
 		t.Fatal(e)
 	}
 	r := &fakeRunner{}
-	return Config{FS: mappedFS{root: root}, Runner: r, Home: "/home", Path: "/usr/bin", SafeShell: true}, r
+	return Config{FS: mappedFS{root: root}, Runner: r, Home: "/home", Path: "/home/.nvm/versions/node/v22.22.1/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/manual/bin:/manual/bin:/missing:/usr/bin/python3"}, r
 }
 func TestAdaptersAndResolution(t *testing.T) {
 	cfg, r := fixture(t)
@@ -137,7 +145,7 @@ func TestAdaptersAndResolution(t *testing.T) {
 }
 func TestPartialAndSafeStartup(t *testing.T) {
 	cfg, r := fixture(t)
-	cfg.SafeShell = false
+	cfg.TraceShell = false
 	r.timeout = true
 	got := Scan(cfg)
 	if got.ScanStatus != "partial" {
@@ -152,7 +160,7 @@ func TestPartialAndSafeStartup(t *testing.T) {
 func TestWhyAndNoTrace(t *testing.T) {
 	cfg, r := fixture(t)
 	cfg.Why = "node"
-	cfg.NoShellTrace = true
+	cfg.TraceShell = false
 	got := Scan(cfg)
 	if len(got.Tools) != 1 || got.Tools[0].Name != "node" {
 		t.Fatal(got.Tools)

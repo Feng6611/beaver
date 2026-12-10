@@ -35,17 +35,17 @@ func TestCLI(t *testing.T) {
 	}{
 		{nil, 2}, {[]string{"fix"}, 2}, {[]string{"why"}, 2}, {[]string{"why", "x;exit"}, 2}, {[]string{"doctor", "--all"}, 2},
 		{[]string{"list", "--unknown"}, 2}, {[]string{"--version"}, 0}, {[]string{"--help"}, 0},
-		{[]string{"list", "--json"}, 0}, {[]string{"why", "node", "--no-shell-trace", "--json"}, 0}, {[]string{"fix", "--plan", "node"}, 0},
+		{[]string{"list", "--json"}, 0}, {[]string{"why", "node", "--trace-shell", "--json"}, 0}, {[]string{"fix", "--plan", "node"}, 0},
 	} {
 		var out, errout bytes.Buffer
-		cfg := scan.Config{FS: emptyFS{}, Runner: emptyRunner{}, Home: "/fixture", SafeShell: true}
+		cfg := scan.Config{FS: emptyFS{}, Runner: emptyRunner{}, Home: "/fixture"}
 		if got := execute(tt.args, &out, &errout, cfg); got != tt.code {
 			t.Errorf("%v: got %d want %d", tt.args, got, tt.code)
 		}
 	}
 }
 func TestOutputFailure(t *testing.T) {
-	cfg := scan.Config{FS: emptyFS{}, Runner: emptyRunner{}, Home: "/fixture", SafeShell: true}
+	cfg := scan.Config{FS: emptyFS{}, Runner: emptyRunner{}, Home: "/fixture"}
 	if execute([]string{"list"}, brokenWriter{}, io.Discard, cfg) != 1 {
 		t.Fatal("write failure must exit 1")
 	}
