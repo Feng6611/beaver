@@ -70,7 +70,10 @@ func execute(args []string, out, errout io.Writer, cfg scan.Config) int {
 	if cfg.TraceShell {
 		fmt.Fprintln(errout, report.TraceShellWarning)
 	}
-	if os.Getenv("MUSTER_PROFILE") == "1" && cfg.Profile == nil {
+	// The CLI owns diagnostic routing; injected scan observers cannot redirect
+	// MUSTER_PROFILE output into the report stream.
+	cfg.Profile = nil
+	if os.Getenv("MUSTER_PROFILE") == "1" {
 		cfg.Profile = func(stage string, d time.Duration) { report.WriteProfile(errout, stage, d) }
 	}
 	r := scan.Scan(cfg)
