@@ -139,3 +139,21 @@ func TestThirdReviewInstallationPlanRegression(t *testing.T) {
 		t.Fatal(targeted)
 	}
 }
+
+func TestBuiltinAssociationUsesPhysicalRuntimePrefix(t *testing.T) {
+	r := model.Report{Tools: []model.Tool{{Name: "node", Copies: []model.Copy{{Path: "/usr/local/bin/node", RealPath: "/home/.nvm/versions/node/v20.9.0/bin/node", Channel: "nvm-node"}}}, {Name: "npm", Copies: []model.Copy{{Path: "/usr/local/bin/npm", RealPath: "/usr/local/lib/node_modules/npm/bin/npm-cli.js", Channel: "npm-global", OwnerDetail: "npm"}}}}}
+	buildInstallUnits(&r)
+	if r.Tools[0].Copies[0].UnitID == r.Tools[1].Copies[0].UnitID {
+		t.Fatal("PATH alias incorrectly proves runtime ownership")
+	}
+	if !r.Tools[1].Copies[0].RuntimeComponent || len(rules.Plan(r)) != 0 {
+		t.Fatal(r)
+	}
+}
+func TestMASBundleHelpersBelongToMASUnit(t *testing.T) {
+	r := model.Report{Tools: []model.Tool{{Name: "helper", Copies: []model.Copy{{RealPath: "/Applications/Store.app/Contents/Resources/helper", Channel: "app-bundled", UpdateBy: "mas"}}}, {Name: "store", Copies: []model.Copy{{RealPath: "/Applications/Store.app/Contents/MacOS/store", Channel: "mas", UpdateBy: "mas"}}}}}
+	buildInstallUnits(&r)
+	if len(r.Units) != 1 || r.Units[0].Kind != "mas" {
+		t.Fatal(r.Units)
+	}
+}

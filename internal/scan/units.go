@@ -51,7 +51,11 @@ func unitIdentity(c model.Copy) (kind, owner, root string) {
 		return c.Channel, c.OwnerDetail, c.OwnerDetail
 	}
 	if i := strings.Index(p, ".app/"); i >= 0 {
-		return c.Channel, p[:i+4], p[:i+4]
+		kind := c.Channel
+		if c.UpdateBy == "mas" {
+			kind = "mas"
+		}
+		return kind, p[:i+4], p[:i+4]
 	}
 	if c.Channel == "app-bundled" && c.OwnerDetail != "" {
 		return c.Channel, c.OwnerDetail, c.OwnerDetail
@@ -61,13 +65,13 @@ func unitIdentity(c model.Copy) (kind, owner, root string) {
 func buildInstallUnits(r *model.Report) {
 	units := map[string]*model.InstallUnit{}
 	runtimes := map[string]model.InstallUnit{}
-	caskApps := map[string]model.InstallUnit{}
+	ownedApps := map[string]model.InstallUnit{}
 	for _, t := range r.Tools {
 		for _, c := range t.Copies {
 			if c.Channel == "brew-cask" {
 				k, o, root := unitIdentity(c)
 				if strings.HasSuffix(root, ".app") {
-					caskApps[root] = model.InstallUnit{Kind: k, OwnerDetail: o, Root: root}
+					ownedApps[root] = model.InstallUnit{Kind: k, OwnerDetail: o, Root: root}
 				}
 			}
 		}
@@ -87,7 +91,6 @@ func buildInstallUnits(r *model.Report) {
 			}
 			u := model.InstallUnit{ID: k + ":" + idkey, Kind: k, OwnerDetail: o, Root: root}
 			runtimes[filepath.Dir(filepath.Dir(c.RealPath))] = u
-			runtimes[filepath.Dir(filepath.Dir(c.Path))] = u
 		}
 	}
 	for ti := range r.Tools {
@@ -95,7 +98,7 @@ func buildInstallUnits(r *model.Report) {
 		for ci := range t.Copies {
 			c := &t.Copies[ci]
 			kind, owner, root := unitIdentity(*c)
-			if app, ok := caskApps[root]; ok {
+			if app, ok := ownedApps[root]; ok {
 				kind, owner = app.Kind, app.OwnerDetail
 			}
 			builtinNpm := c.Channel == "npm-global" && (c.OwnerDetail == "npm" || c.OwnerDetail == "corepack" || c.OwnerDetail == "npx")
