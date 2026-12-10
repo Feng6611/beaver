@@ -28,6 +28,10 @@ type Config struct {
 	Profile    func(string, time.Duration)
 }
 type Scanner struct {
+	reportMu    sync.Mutex
+	pkgMu       sync.Mutex
+	fileCache   sync.Map
+	visitedBins map[string]bool
 	Config
 	report       model.Report
 	dirs         []string
@@ -128,6 +132,7 @@ func Scan(c Config) model.Report {
 			}
 		}
 	}
+	s.classifyCopies()
 	stage("discovery_metadata")
 	s.collectBrewUses()
 	stage("brew_references")
@@ -197,10 +202,13 @@ func Scan(c Config) model.Report {
 		}
 	}
 	s.finalizeCoverage()
+	sort.Strings(s.report.SkippedSources)
 	stage("synchronization")
 	return s.report
 }
 func (s *Scanner) partial(reason string) {
+	s.reportMu.Lock()
+	defer s.reportMu.Unlock()
 	for _, v := range s.report.SkippedSources {
 		if v == reason {
 			return
@@ -222,14 +230,28 @@ func (s *Scanner) command(source, n string, a ...string) string {
 	return r.Stdout
 }
 func (s *Scanner) exists(p string) bool { _, e := s.FS.Stat(p); s.accessError(p, e); return e == nil }
-func (s *Scanner) read(p string) string {
-	b, e := s.FS.ReadFile(p)
-	if e != nil && !os.IsNotExist(e) {
-		s.accessError(p, e)
-	}
-	return string(b)
+
+type cachedRead struct {
+	once sync.Once
+	text string
 }
+
+func (s *Scanner) read(p string) string {
+	cell, _ := s.fileCache.LoadOrStore(p, &cachedRead{})
+	cached := cell.(*cachedRead)
+	cached.once.Do(func() { b, e := s.FS.ReadFile(p); s.accessError(p, e); cached.text = string(b) })
+	return cached.text
+}
+
 func (s *Scanner) bin(p string) {
+	p = filepath.Clean(p)
+	if s.visitedBins == nil {
+		s.visitedBins = map[string]bool{}
+	}
+	if s.visitedBins[p] {
+		return
+	}
+	s.visitedBins[p] = true
 	if info, e := s.FS.Stat(p); e == nil && !info.IsDir() {
 		return
 	}
@@ -316,7 +338,7 @@ func (s *Scanner) add(p string) {
 			break
 		}
 	}
-	s.classify(&c)
+
 	for _, q := range []string{p, real} {
 		for _, pid := range s.processes[q] {
 			found := false
@@ -730,7 +752,10 @@ func (s *Scanner) executableHeader(p string) bool {
 // pkgutil can report only volume/path for an absolute path; retry the
 // volume-relative spelling. Cache by real path so aliases share ownership.
 func (s *Scanner) pkgReceipt(real string) map[string]string {
-	if v, ok := s.pkgReceipts[real]; ok {
+	s.pkgMu.Lock()
+	v, ok := s.pkgReceipts[real]
+	s.pkgMu.Unlock()
+	if ok {
 		return v
 	}
 	vals := map[string]string{}
@@ -756,7 +781,9 @@ func (s *Scanner) pkgReceipt(real string) map[string]string {
 			break
 		}
 	}
+	s.pkgMu.Lock()
 	s.pkgReceipts[real] = vals
+	s.pkgMu.Unlock()
 	return vals
 }
 

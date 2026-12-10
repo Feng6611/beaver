@@ -32,7 +32,8 @@ Tests inject fake command output and never launch scanned executables.
   whose tokens differ from bundle names need stronger metadata association.
 - pkgutil ownership is probed for /usr/local and Python Framework executables;
   arbitrary installer destinations are not exhaustively indexed. Nonzero
-  pkgutil results are treated as no ownership evidence; timeouts are partial.
+  pkgutil results are partial; absent receipts remain manual. Recognizable
+  python.org Framework layouts are labeled explicitly as layout evidence.
 - Python package impact counts directory entries, not installed distributions.
   Hidden npm entries are excluded. The Framework release is parsed from the numeric Info.plist prefix. App release
   numbers are not attributed to embedded resource executables.
@@ -49,3 +50,36 @@ Tests inject fake command output and never launch scanned executables.
 
 The checkout's existing branch is `master` (not `main`); it was left unchanged.
 No commits were pushed.
+
+## Second-review diagnostics and benchmark
+
+`MUSTER_PROFILE=1` writes phase timings to stderr, leaving JSON stdout intact.
+Filesystem access gaps are report-level reference coverage, not partial scans;
+known system privacy directories are excluded from embedded discovery. Plans
+emit actions and target id/path summaries without tool inventory. Active level
+belongs only to the resolved PATH entry; aliases share references and protection.
+
+Fixture: `testdata/performance/scenario.json`, 40 pkg executables, 24 formulas,
+four aliases per file, 4ms fake manager latency and 1ms metadata read latency.
+No real manager or scanned executable is run. Reproduce with the temporary Go
+cache settings from Makefile and `go test ./internal/scan -run
+'^TestProfileFixture$' -count=1 -v`; `BenchmarkScanFixture` uses the same fixture.
+Raw runs: `performance-r2-before.txt` and `performance-r2-after.txt`.
+
+| Phase | Before (ms) | After (ms) |
+|---|---:|---:|
+| reference_inventory | 0.340 | 0.403 |
+| shell_path | 0.375 | 0.241 |
+| manager_inventory | 8.659 | 8.749 |
+| discovery_metadata | 296.771 | 53.935 |
+| brew_references | 27.535 | 27.499 |
+| classification_references | 0.911 | 0.909 |
+| synchronization | 0.097 | 0.171 |
+| Total | 334.743 | 91.928 |
+
+The fixture improved by about 3.64x. Discovery is separated from metadata;
+metadata is classified once per real_path with four readers. Shared metadata
+files are cached once per path. Existing unique-formula and pkgutil real_path
+caches remain in place (26 brew calls and 40 pkgutil calls for 257 tool names).
+The cache regression additionally checks each of the 24 receipts is read once.
+Actual doctor/list time and final plan size remain for main-agent verification.

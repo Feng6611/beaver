@@ -137,3 +137,36 @@ func BenchmarkScanFixture(b *testing.B) {
 		Scan(cfg)
 	}
 }
+
+type countingMetadataFS struct {
+	FS
+	mu    sync.Mutex
+	reads map[string]int
+}
+
+func (f *countingMetadataFS) ReadFile(p string) ([]byte, error) {
+	f.mu.Lock()
+	f.reads[p]++
+	f.mu.Unlock()
+	return f.FS.ReadFile(p)
+}
+func TestMetadataAndManagerCachesIgnoreAliases(t *testing.T) {
+	cfg, r := performanceFixture(t)
+	cfg.FS.(*performanceFS).delay = 0
+	r.delay = 0
+	f := &countingMetadataFS{FS: cfg.FS, reads: map[string]int{}}
+	cfg.FS = f
+	Scan(cfg)
+	receipts := 0
+	for p, n := range f.reads {
+		if strings.HasSuffix(p, "/INSTALL_RECEIPT.json") {
+			receipts++
+			if n != 1 {
+				t.Fatalf("receipt %s read %d times", p, n)
+			}
+		}
+	}
+	if receipts != 24 || r.counts["pkgutil"] != 40 || r.counts["brew"] != 26 {
+		t.Fatalf("cache misses: receipts=%d calls=%v", receipts, r.counts)
+	}
+}

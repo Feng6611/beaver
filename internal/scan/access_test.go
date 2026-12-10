@@ -4,17 +4,21 @@ import (
 	"encoding/json"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 )
 
 type deniedFS struct {
+	mu sync.Mutex
 	FS
 	denied    map[string]bool
 	attempted map[string]bool
 }
 
 func (f *deniedFS) ReadDir(p string) ([]os.DirEntry, error) {
+	f.mu.Lock()
 	f.attempted[p] = true
+	f.mu.Unlock()
 	if f.denied[p] {
 		return nil, &os.PathError{Op: "readdir", Path: p, Err: os.ErrPermission}
 	}

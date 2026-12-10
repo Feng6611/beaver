@@ -2,12 +2,14 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"github.com/Feng6611/muster/internal/model"
 	"github.com/Feng6611/muster/internal/run"
 	"github.com/Feng6611/muster/internal/scan"
 	"io"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -75,5 +77,17 @@ func TestExitPrecedence(t *testing.T) {
 		if got := exitCode(tt.r, tt.cmd); got != tt.want {
 			t.Fatalf("got %d want %d", got, tt.want)
 		}
+	}
+}
+
+func TestProfileUsesStderrAndPreservesJSON(t *testing.T) {
+	t.Setenv("MUSTER_PROFILE", "1")
+	var out, errout bytes.Buffer
+	cfg := scan.Config{FS: emptyFS{}, Runner: emptyRunner{}, Home: "/fixture"}
+	if code := execute([]string{"list", "--json"}, &out, &errout, cfg); code != 0 {
+		t.Fatal(code)
+	}
+	if !json.Valid(out.Bytes()) || !strings.Contains(errout.String(), "profile stage=discovery_metadata") || !strings.Contains(errout.String(), "profile stage=plan_render") {
+		t.Fatal("profiling corrupted output or omitted stages")
 	}
 }
