@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"time"
 )
 
 var commandName = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_.+-]*$`)
@@ -66,13 +67,20 @@ func execute(args []string, out, errout io.Writer, cfg scan.Config) int {
 	if cfg.TraceShell {
 		fmt.Fprintln(errout, report.TraceShellWarning)
 	}
+	if os.Getenv("MUSTER_PROFILE") == "1" && cfg.Profile == nil {
+		cfg.Profile = func(stage string, d time.Duration) { report.WriteProfile(errout, stage, d) }
+	}
 	r := scan.Scan(cfg)
+	renderStart := time.Now()
 	if cmd == "fix" {
 		r.Actions = rules.Plan(r)
 	}
 	if err := report.Write(out, r, cmd, all, j); err != nil {
 		fmt.Fprintf(errout, report.RuntimeError, err)
 		return 1
+	}
+	if cfg.Profile != nil {
+		cfg.Profile("plan_render", time.Since(renderStart))
 	}
 	return exitCode(r, cmd)
 }

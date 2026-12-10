@@ -7,6 +7,7 @@ import (
 	"github.com/Feng6611/muster/internal/model"
 	"io"
 	"strings"
+	"time"
 	"unicode"
 )
 
@@ -129,4 +130,8 @@ func visibleReport(r model.Report, command string, all bool) model.Report {
 	}
 	r.Tools = tools
 	return r
+}
+
+func WriteProfile(w io.Writer, stage string, d time.Duration) {
+	fmt.Fprintf(w, ProfileLine, stage, d.Round(time.Microsecond))
 }

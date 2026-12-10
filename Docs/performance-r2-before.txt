@@ -1,0 +1,12 @@
+=== RUN   TestProfileFixture
+    performance_test.go:126: stage=reference_inventory elapsed=340µs
+    performance_test.go:126: stage=shell_path elapsed=375µs
+    performance_test.go:126: stage=manager_inventory elapsed=8.659ms
+    performance_test.go:126: stage=discovery_metadata elapsed=296.771ms
+    performance_test.go:126: stage=brew_references elapsed=27.535ms
+    performance_test.go:126: stage=classification_references elapsed=911µs
+    performance_test.go:126: stage=synchronization elapsed=97µs
+    performance_test.go:129: total=334.743ms commands=map[brew:26 launchctl:1 pkgutil:40 ps:1] tools=257
+--- PASS: TestProfileFixture (0.34s)
+PASS
+ok  	github.com/Feng6611/muster/internal/scan	1.265s

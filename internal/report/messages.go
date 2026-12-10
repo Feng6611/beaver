@@ -126,3 +126,6 @@ const CheckedBrewUses = "brew uses --installed "
 const TraceShellWarning = "Warning: --trace-shell runs your login shell startup files, as opening a new terminal does. Startup files may execute programs or write files."
 const TraceDisabled = "Shell tracing disabled; using process PATH and static declarations. Use why <cmd> --trace-shell to trace startup files."
 const TraceTimeout = "shell PATH trace: timeout"
+
+// Optional diagnostic timings, sent to stderr when MUSTER_PROFILE=1.
+const ProfileLine = "profile stage=%s elapsed=%s\n"

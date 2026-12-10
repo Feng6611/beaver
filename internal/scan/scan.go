@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type Config struct {
@@ -23,6 +24,7 @@ type Config struct {
 	Home, Path string
 	Why        string
 	TraceShell bool
+	Profile    func(string, time.Duration)
 }
 type Scanner struct {
 	Config
@@ -43,6 +45,14 @@ type Scanner struct {
 
 func Scan(c Config) model.Report {
 	s := &Scanner{Config: c, report: model.Report{Schema: 1, ScanStatus: "complete", SkippedSources: []string{}, Tools: []model.Tool{}, Findings: []model.Finding{}, SourceCounts: map[string]int{}, LevelCounts: map[string]int{}, OtherContexts: []string{}, Notes: []string{messages.HashNotice, messages.ReferenceCaution, messages.DiscoveryScope}, Actions: []model.Action{}, UntrustedText: []string{}}, sources: map[string]string{}, configs: map[string]string{}, processes: map[string][]int{}, copies: map[string]map[string]bool{}, tools: map[string]*model.Tool{}, casks: map[string]bool{}, uses: map[string][]string{}}
+	mark := time.Now()
+	stage := func(name string) {
+		now := time.Now()
+		if c.Profile != nil {
+			c.Profile(name, now.Sub(mark))
+		}
+		mark = now
+	}
 	s.pathNames = map[string]bool{}
 	s.pkgReceipts = map[string]map[string]string{}
 	s.loadConfigs()
@@ -52,9 +62,11 @@ func Scan(c Config) model.Report {
 	sort.Strings(s.report.ReferencesChecked)
 	s.report.ReferencesChecked = append(s.report.ReferencesChecked, "LaunchAgents/*.plist", messages.CheckedShebangs, messages.CheckedProjects)
 	s.report.ReferencesNotChecked = []string{messages.UncheckedAppPaths, messages.UncheckedVenvs, messages.UncheckedProjects, messages.UncheckedCrontab}
+	stage("reference_inventory")
 	s.shell()
 	s.dirs = filepath.SplitList(s.Path)
 	s.pathFacts()
+	stage("shell_path")
 	ps := s.command("ps", "ps", "-axo", "pid=,comm=")
 	for _, line := range strings.Split(ps, "\n") {
 		f := strings.Fields(line)
@@ -79,6 +91,7 @@ func Scan(c Config) model.Report {
 			s.casks[v] = true
 		}
 	}
+	stage("manager_inventory")
 	// Discover PATH entries, alternate nvm versions, Framework executables and casks.
 	s.definingPATH = true
 	for _, d := range s.dirs {
@@ -109,7 +122,9 @@ func Scan(c Config) model.Report {
 			}
 		}
 	}
+	stage("discovery_metadata")
 	s.collectBrewUses()
+	stage("brew_references")
 	names := []string{}
 	for n := range s.tools {
 		names = append(names, n)
@@ -168,12 +183,14 @@ func Scan(c Config) model.Report {
 	if s.Why != "" && len(s.report.Tools) == 0 {
 		s.report.Notes = append(s.report.Notes, messages.NoExecutablePrefix+s.Why+messages.NoExecutableSuffix)
 	}
+	stage("classification_references")
 	synchronizeCopies(&s.report)
 	for _, t := range s.report.Tools {
 		for _, c := range t.Copies {
 			s.report.LevelCounts[c.Level]++
 		}
 	}
+	stage("synchronization")
 	return s.report
 }
 func (s *Scanner) partial(reason string) {
