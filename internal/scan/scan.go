@@ -310,7 +310,9 @@ func (s *Scanner) add(p string) {
 	}
 	s.tools[name].Copies = append(s.tools[name].Copies, c)
 }
+func normalizedVersion(v string) string { return strings.TrimLeft(strings.TrimSpace(v), "vV") }
 func version(c *model.Copy, v, source string) {
+	v = normalizedVersion(v)
 	if v != "" {
 		c.Version = &v
 		c.VersionSource = &source
@@ -435,7 +437,7 @@ func (s *Scanner) classify(c *model.Copy) {
 			if vals["pkgid"] != "" {
 				c.Channel = "pkg"
 				c.OwnerDetail = vals["pkgid"]
-				c.ChannelEvidence = messages.PkgEvidencePrefix + vals["pkgid"] + " v" + vals["pkg-version"]
+				c.ChannelEvidence = messages.PkgEvidencePrefix + vals["pkgid"] + " v" + normalizedVersion(vals["pkg-version"])
 				version(c, vals["pkg-version"], messages.PkgVersionSource)
 				c.UpdateBy = "unknown"
 			}

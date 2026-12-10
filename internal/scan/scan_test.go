@@ -62,7 +62,7 @@ func (f *fakeRunner) Run(n string, a ...string) run.Result {
 	case "brew --prefix":
 		return run.Result{Stdout: "/opt/homebrew"}
 	case "pkgutil --file-info /usr/local/bin/node":
-		return run.Result{Stdout: "pkgid: org.nodejs.node.pkg\npkg-version: 20.5.1"}
+		return run.Result{Stdout: "pkgid: org.nodejs.node.pkg\npkg-version: v20.5.1"}
 	}
 	return run.Result{}
 }
@@ -242,5 +242,13 @@ func TestExecutableHeaders(t *testing.T) {
 	}
 	if s.executableHeader("/Applications/Claude.app/Contents/Info.plist") {
 		t.Fatal("data accepted")
+	}
+}
+
+func TestNormalizedVersions(t *testing.T) {
+	for _, v := range []string{"20.5.1", "v20.5.1", " vv20.5.1 "} {
+		if got := normalizedVersion(v); got != "20.5.1" {
+			t.Fatal(got)
+		}
 	}
 }
