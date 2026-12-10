@@ -201,6 +201,7 @@ func Scan(c Config) model.Report {
 			s.report.LevelCounts[c.Level]++
 		}
 	}
+	buildInstallUnits(&s.report)
 	s.finalizeCoverage()
 	sort.Strings(s.report.SkippedSources)
 	stage("synchronization")

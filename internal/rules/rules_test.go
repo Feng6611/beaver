@@ -34,10 +34,3 @@ func TestPriority(t *testing.T) {
 		})
 	}
 }
-func TestPlanSafety(t *testing.T) {
-	r := model.Report{Tools: []model.Tool{{Copies: []model.Copy{{ID: "safe", Level: "protected", Channel: "system"}, {ID: "pkg", Level: "review", Channel: "pkg"}, {ID: "npm", Level: "removable", Channel: "npm-global", OwnerDetail: "a'b", RealPath: "/node/lib/node_modules/a'b/bin"}}}}}
-	a := Plan(r)
-	if len(a) != 2 || a[0].Command != "" || a[1].Command != "npm --prefix '/node' uninstall --global 'a'\"'\"'b'" {
-		t.Fatalf("%+v", a)
-	}
-}

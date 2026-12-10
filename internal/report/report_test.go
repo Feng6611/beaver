@@ -58,7 +58,7 @@ func TestEmptyResolutionDetailsOmitted(t *testing.T) {
 }
 
 func TestBroadViewsMatchAcrossEncodings(t *testing.T) {
-	r := model.Report{Tools: []model.Tool{{Name: "single", Copies: []model.Copy{{Path: "/bin/single", RealPath: "/bin/single"}}}, {Name: "alias", Copies: []model.Copy{{Path: "/bin/alias", RealPath: "/real/alias"}, {Path: "/real/alias", RealPath: "/real/alias"}}}, {Name: "multiple", Copies: []model.Copy{{Path: "/one/multiple", RealPath: "/one/multiple"}, {Path: "/two/multiple", RealPath: "/two/multiple"}}}}}
+	r := model.Report{Tools: []model.Tool{{Name: "single", Copies: []model.Copy{{UnitID: "single", Path: "/bin/single", RealPath: "/bin/single"}}}, {Name: "alias", Copies: []model.Copy{{UnitID: "alias", Path: "/bin/alias", RealPath: "/real/alias"}, {UnitID: "alias", Path: "/real/alias", RealPath: "/real/alias"}}}, {Name: "multiple", Copies: []model.Copy{{UnitID: "multiple-one", Path: "/one/multiple", RealPath: "/one/multiple"}, {UnitID: "multiple-two", Path: "/two/multiple", RealPath: "/two/multiple"}}}}}
 	for _, command := range []string{"doctor", "list"} {
 		var b bytes.Buffer
 		if e := Write(&b, r, command, false, true); e != nil {
@@ -81,7 +81,7 @@ func TestBroadViewsMatchAcrossEncodings(t *testing.T) {
 }
 
 func TestPlanDoesNotEmitToolInventory(t *testing.T) {
-	r := model.Report{Schema: 1, ScanStatus: "complete", Actions: []model.Action{{CopyID: "node#2", Path: "/old/bin/node", Action: "review", Risk: "medium"}}}
+	r := model.Report{Schema: 1, ScanStatus: "complete", Actions: []model.Action{{UnitID: "nvm:old", Copies: []model.UnitCopy{{ID: "node#2", Path: "/old/bin/node"}}, CopyID: "node#2", Path: "/old/bin/node", Action: "review", Risk: "medium"}}}
 	for i := 0; i < 1957; i++ {
 		r.Tools = append(r.Tools, model.Tool{Name: fmt.Sprintf("unrelated%d", i), Copies: []model.Copy{{Path: "/inventory/" + strings.Repeat("x", 1024)}}})
 	}

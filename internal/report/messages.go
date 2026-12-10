@@ -3,7 +3,7 @@ package report
 
 // Rendering templates: plain text reports.
 const ReportHeading = "muster %s — scan_status=%s\nTerminal resolution\n"
-const ToolHeading = "\n%s%s\n"
+const ToolHeading = "\n%s%s units=%d\n"
 const ToolActiveSuffix = " (active=%s)"
 const CopyRow = "  %s %s  %s  %s  running=%t  %s [%s]\n"
 const CopyDetails = "    real_path=%s resolution=%s\n    owner=%s evidence=%s update_by=%s\n"
@@ -145,3 +145,18 @@ const ReasonActiveAlias = "same executable selected by another active PATH entry
 // Framework layout ownership is weaker evidence than an installer receipt.
 const FrameworkLayoutOwner = "python.org Framework layout (no installer receipt)"
 const FrameworkLayoutEvidence = "real_path under /Library/Frameworks/Python.framework/Versions/; pkgutil found no installer receipt for canonical and volume-relative paths"
+
+// Installation-unit safety explanations; blocked units never get uninstall actions.
+const UnitRuntimeOnly = "runtime components are handled only with their owning runtime"
+const UnitNotDuplicate = "no command is provided by multiple installation units"
+const UnitProtected = "system or app-bundled installation is protected"
+const UnitUsed = "installation contains an active, running or referenced executable"
+const UnitSolePathProvider = "removal would eliminate a command from PATH"
+const UnitImpacts = "installation has associated packages or removal impacts"
+const UnitInstallerReview = "installer or Framework installation requires manual review"
+const UnitDependencyUnknown = "installed formula dependency coverage is incomplete"
+const BrewGraphIncomplete = "brew dependency receipts incomplete"
+
+// Unit-targeted plan summaries and explanations without an uninstall action.
+const PlanCopyRow = "    copy %s %s\n"
+const PlanUnitNote = "unit %s: %s\n"

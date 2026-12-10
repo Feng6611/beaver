@@ -64,6 +64,9 @@ func execute(args []string, out, errout io.Writer, cfg scan.Config) int {
 		return usage()
 	}
 	cfg.Why = target
+	if cmd == "fix" {
+		cfg.Why = ""
+	}
 	if cfg.TraceShell {
 		fmt.Fprintln(errout, report.TraceShellWarning)
 	}
@@ -73,7 +76,7 @@ func execute(args []string, out, errout io.Writer, cfg scan.Config) int {
 	r := scan.Scan(cfg)
 	renderStart := time.Now()
 	if cmd == "fix" {
-		r.Actions = rules.Plan(r)
+		r.Actions = rules.PlanFor(r, target)
 	}
 	if err := report.Write(out, r, cmd, all, j); err != nil {
 		fmt.Fprintf(errout, report.RuntimeError, err)
@@ -90,7 +93,7 @@ func exitCode(r model.Report, cmd string) int {
 	}
 	if cmd == "why" {
 		for _, tool := range r.Tools {
-			if len(tool.Copies) > 1 {
+			if model.ProviderCount(tool) > 1 {
 				return 10
 			}
 		}

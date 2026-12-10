@@ -7,28 +7,31 @@ type Reference struct {
 	Detail   string `json:"detail"`
 }
 type Copy struct {
-	ID              string      `json:"id"`
-	Path            string      `json:"path"`
-	RealPath        string      `json:"real_path"`
-	SameFileAs      string      `json:"same_file_as,omitempty"`
-	Channel         string      `json:"channel"`
-	ChannelEvidence string      `json:"channel_evidence"`
-	OwnerDetail     string      `json:"owner_detail"`
-	Version         *string     `json:"version"`
-	VersionSource   *string     `json:"version_source"`
-	OnPath          bool        `json:"on_path"`
-	PathIndex       int         `json:"path_index"`
-	PathSource      string      `json:"path_source"`
-	Resolution      string      `json:"resolution"`
-	Running         bool        `json:"running"`
-	RunningPIDs     []int       `json:"running_pids"`
-	UpdateBy        string      `json:"update_by"`
-	References      []Reference `json:"references"`
-	TakesWithIt     []string    `json:"takes_with_it"`
-	Level           string      `json:"level"`
-	LevelReasons    []string    `json:"level_reasons"`
+	UnitID           string      `json:"unit_id"`
+	RuntimeComponent bool        `json:"runtime_component,omitempty"`
+	ID               string      `json:"id"`
+	Path             string      `json:"path"`
+	RealPath         string      `json:"real_path"`
+	SameFileAs       string      `json:"same_file_as,omitempty"`
+	Channel          string      `json:"channel"`
+	ChannelEvidence  string      `json:"channel_evidence"`
+	OwnerDetail      string      `json:"owner_detail"`
+	Version          *string     `json:"version"`
+	VersionSource    *string     `json:"version_source"`
+	OnPath           bool        `json:"on_path"`
+	PathIndex        int         `json:"path_index"`
+	PathSource       string      `json:"path_source"`
+	Resolution       string      `json:"resolution"`
+	Running          bool        `json:"running"`
+	RunningPIDs      []int       `json:"running_pids"`
+	UpdateBy         string      `json:"update_by"`
+	References       []Reference `json:"references"`
+	TakesWithIt      []string    `json:"takes_with_it"`
+	Level            string      `json:"level"`
+	LevelReasons     []string    `json:"level_reasons"`
 }
 type Tool struct {
+	UnitCount    int      `json:"unit_count"`
 	Name         string   `json:"name"`
 	Copies       []Copy   `json:"copies"`
 	ActiveCopyID string   `json:"active_copy_id"`
@@ -40,16 +43,20 @@ type Finding struct {
 	Source string `json:"source"`
 }
 type Action struct {
-	Path        string   `json:"path,omitempty"`
-	CopyID      string   `json:"copy_id,omitempty"`
-	Action      string   `json:"action"`
-	Command     string   `json:"command"`
-	Risk        string   `json:"risk"`
-	Reversible  bool     `json:"reversible"`
-	RequiresTTY bool     `json:"requires_tty"`
-	TakesWithIt []string `json:"takes_with_it"`
+	UnitID      string     `json:"unit_id"`
+	Copies      []UnitCopy `json:"copies"`
+	Reasons     []string   `json:"reasons"`
+	Path        string     `json:"path,omitempty"`
+	CopyID      string     `json:"copy_id,omitempty"`
+	Action      string     `json:"action"`
+	Command     string     `json:"command"`
+	Risk        string     `json:"risk"`
+	Reversible  bool       `json:"reversible"`
+	RequiresTTY bool       `json:"requires_tty"`
+	TakesWithIt []string   `json:"takes_with_it"`
 }
 type Report struct {
+	Units                []InstallUnit  `json:"units"`
 	ReferencesChecked    []string       `json:"references_checked"`
 	ReferencesNotChecked []string       `json:"references_not_checked"`
 	Schema               int            `json:"schema"`

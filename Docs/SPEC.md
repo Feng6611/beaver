@@ -26,6 +26,7 @@
 ```
 Tool        { name, copies[], active_copy_id, notes[] }
 Copy        {
+  unit_id,                  // 所属安装单元的稳定 id
   id,                       // 稳定 id，如 "claude#2"
   path, real_path,          // real_path 为解析全部软链后的路径
   same_file_as,             // 若 real_path 与另一副本相同，指向其 id（如 /usr/local/bin/python3 → 3.10）
@@ -45,6 +46,12 @@ Copy        {
   level, level_reasons[]    // 见 §5
 }
 ```
+
+新增安装单元 `InstallUnit { id, kind, owner_detail, root, copies[], notes[] }`，JSON 顶层增加 `units[]`。
+安装单元是一个 nvm node 版本、brew formula、brew cask、某个 node prefix 下的 npm 全局包、pkgid、
+python.org Framework 版本或 MAS app。每个副本有且只有一个 `unit_id`。未知/手工/系统副本也按其已知边界保守分组。
+`Tool.unit_count` 表示同名命令的不同安装单元数；软链别名不增加这个数。
+`Action { unit_id, copies[], reasons[], action, command, risk, reversible, requires_tty, takes_with_it }` 以安装单元为目标。
 
 `--json` 输出以 `{ "schema": 1, "scan_status": "complete|partial", "skipped_sources": [...], ... }` 包裹。
 第三方提供的自由文本（包描述等）一律放进 `untrusted_text` 字段，不混入事实字段。
@@ -94,7 +101,7 @@ Copy        {
 - shell 配置：`~/.zshrc`、`~/.zprofile`、`~/.zshenv`、`~/.bash_profile`
 - 脚本首行 shebang：`~/bin`、`~/.local/bin` 下的文件
 - 项目版本文件：在 `~` 下深度 ≤4、跳过 `Library`、`node_modules`、`.git` 的 `.nvmrc`、`.python-version`、`.tool-versions`
-- `brew uses --installed <formula>`（仅 brew formula）
+- 读取本地全部 `Cellar/*/*/INSTALL_RECEIPT.json` 的 `runtime_dependencies`，构建反向依赖图；不调用 `brew uses`
 - 匹配规则：配置中出现该副本的 path、real_path 或其所属前缀目录（如 nvm 版本目录）。
 - `references_not_checked` 固定写入：app 内部写死的路径、所有虚拟环境、项目脚本、crontab。
 
@@ -117,6 +124,15 @@ Copy        {
 另有针对 PATH 的发现（不属于某个副本）：`path-duplicate`、`path-missing-dir`、`path-not-a-dir`、
 `path-inherited`，各附 `文件:行号` 或 `inherited`。
 
+### 5.1 安装单元计划的安全边界（优先于副本分级）
+
+- 相同命令名由至少两个不同安装单元提供才构成重复；同一 real_path 的 PATH/Cellar 别名是同一次安装。
+- fix --plan 按完整扫描结果评估每个安装单元，最多一条 action；指定命令只过滤目标单元，不能缩小安全扫描上下文。
+- npm/npx/corepack 及 Python 的 pip、idle、pydoc、2to3、python-config 等运行时组件不单独卸载，仅随所属运行时处理。
+- 单元内或其物理删除范围内有 active/in-use/运行中/引用副本时，不生成卸载 action，只给说明。
+- 卸载会让任一命令失去 PATH 提供者时，不生成卸载 action。包安装、Framework 或有连带影响的运行时可给 review 说明。
+- 缺少可信管理边界或本地依赖覆盖不完整时，不猜测卸载命令。
+
 ## 6. 超时
 集中在 `internal/run`：`brew` 20s、`npm` 15s、`pkgutil` 5s、`zsh -xlic` 10s、其他 5s；环境变量
 `MUSTER_TIMEOUT_<NAME>` 可覆盖。超时的来源记入 `skipped_sources`，`scan_status=partial`。
@@ -128,7 +144,7 @@ Copy        {
 | `muster list [--all] [--json]` | 扫描全部副本（含被遮蔽、不在 PATH 上的 nvm 版本、app 内置副本），按工具聚合：每组第一行是终端生效项，其余副本折叠成一行摘要；但**正在运行、被引用、有连带、来源为 inherited** 的副本必须展开。默认只显示有多份副本的工具和全部 app/包的来源统计；`--all` 显示全部工具与完整路径 |
 | `muster why <cmd> [--json] [--no-shell-trace]` | 单个命令的全部副本与事实、PATH 来源、分级 |
 | `muster doctor [--json]` | 所有多副本工具 + PATH 发现，按 level 汇总 |
-| `muster fix --plan [<cmd>] [--json]` | 根据分级生成**建议操作清单**（每条含要执行的原包管理器命令、连带影响、可否撤销），不执行 |
+| `muster fix --plan [<cmd>] [--json]` | 根据安装单元及其完整安全边界生成**建议操作清单**（每个单元最多一条，列出涉及副本、原包管理器命令（review 时为空）、连带影响、可否撤销），不执行 |
 | `muster --version` / `--help` | |
 
 退出码：0 无问题；1 运行错误；2 用法错误；10 发现问题（doctor/why 有 review 以上的发现）；

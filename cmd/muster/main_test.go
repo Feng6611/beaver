@@ -53,7 +53,7 @@ func TestOutputFailure(t *testing.T) {
 	}
 }
 func TestWhyMultipleCopiesExits10(t *testing.T) {
-	r := model.Report{ScanStatus: "complete", Tools: []model.Tool{{Copies: []model.Copy{{Level: "active"}, {Level: "in-use"}}}}}
+	r := model.Report{ScanStatus: "complete", Tools: []model.Tool{{Copies: []model.Copy{{UnitID: "one", Level: "active"}, {UnitID: "two", Level: "in-use"}}}}}
 	if got := exitCode(r, "why"); got != 10 {
 		t.Fatal(got)
 	}

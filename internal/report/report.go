@@ -42,7 +42,7 @@ func Write(w io.Writer, r model.Report, command string, all, jsonOutput bool) er
 		if t.ActiveCopyID != "" {
 			active = fmt.Sprintf(ToolActiveSuffix, clean(t.ActiveCopyID))
 		}
-		fmt.Fprintf(&b, ToolHeading, clean(t.Name), active)
+		fmt.Fprintf(&b, ToolHeading, clean(t.Name), active, model.ProviderCount(t))
 		folded := 0
 		for _, c := range t.Copies {
 			if command == "list" && !all && c.Resolution != "active" && !c.Running && len(c.References) == 0 && len(c.TakesWithIt) == 0 && c.PathSource != "inherited" {
@@ -114,15 +114,8 @@ func visibleReport(r model.Report, command string, all bool) model.Report {
 	}
 	tools := []model.Tool{}
 	for _, tool := range r.Tools {
-		files := map[string]bool{}
-		for _, c := range tool.Copies {
-			p := c.RealPath
-			if p == "" {
-				p = c.Path
-			}
-			files[p] = true
-		}
-		if len(files) > 1 {
+
+		if model.ProviderCount(tool) > 1 {
 			tools = append(tools, tool)
 		}
 	}
@@ -136,14 +129,16 @@ func WriteProfile(w io.Writer, stage string, d time.Duration) {
 
 // Plans carry actions and their target summaries, never the scan inventory.
 func writePlan(w io.Writer, r model.Report, jsonOutput bool) error {
+	units := planUnits(r)
 	if jsonOutput {
 		view := struct {
-			Schema               int            `json:"schema"`
-			ScanStatus           string         `json:"scan_status"`
-			SkippedSources       []string       `json:"skipped_sources"`
-			ReferencesNotChecked []string       `json:"references_not_checked"`
-			Actions              []model.Action `json:"actions"`
-		}{r.Schema, r.ScanStatus, r.SkippedSources, r.ReferencesNotChecked, r.Actions}
+			Units                []model.InstallUnit `json:"units"`
+			Schema               int                 `json:"schema"`
+			ScanStatus           string              `json:"scan_status"`
+			SkippedSources       []string            `json:"skipped_sources"`
+			ReferencesNotChecked []string            `json:"references_not_checked"`
+			Actions              []model.Action      `json:"actions"`
+		}{units, r.Schema, r.ScanStatus, r.SkippedSources, r.ReferencesNotChecked, r.Actions}
 		e := json.NewEncoder(w)
 		e.SetIndent("", "  ")
 		return e.Encode(view)
@@ -152,7 +147,18 @@ func writePlan(w io.Writer, r model.Report, jsonOutput bool) error {
 	fmt.Fprintf(&b, PlanHeading, r.ScanStatus)
 	fmt.Fprintln(&b, PlanNotice)
 	for _, a := range r.Actions {
-		fmt.Fprintf(&b, PlanRow, clean(a.CopyID), clean(a.Path), a.Action, clean(a.Command), a.Risk, a.Reversible, a.RequiresTTY, clean(strings.Join(a.TakesWithIt, ", ")))
+		fmt.Fprintf(&b, PlanRow, clean(a.UnitID), clean(a.Path), a.Action, clean(a.Command), a.Risk, a.Reversible, a.RequiresTTY, clean(strings.Join(a.TakesWithIt, ", ")))
+		for _, c := range a.Copies {
+			fmt.Fprintf(&b, PlanCopyRow, clean(c.ID), clean(c.Path))
+		}
+		for _, reason := range a.Reasons {
+			fmt.Fprintf(&b, ToolNote, clean(reason))
+		}
+	}
+	for _, u := range units {
+		if len(u.Notes) > 0 {
+			fmt.Fprintf(&b, PlanUnitNote, clean(u.ID), clean(strings.Join(u.Notes, "; ")))
+		}
 	}
 	for _, s := range r.ReferencesNotChecked {
 		fmt.Fprintln(&b, UncheckedPrefix+clean(s))
@@ -162,4 +168,28 @@ func writePlan(w io.Writer, r model.Report, jsonOutput bool) error {
 	}
 	_, e := io.WriteString(w, b.String())
 	return e
+}
+
+func planUnits(r model.Report) []model.InstallUnit {
+	ids := map[string]bool{}
+	for _, a := range r.Actions {
+		ids[a.UnitID] = true
+	}
+	for _, t := range r.Tools {
+		if model.ProviderCount(t) < 2 {
+			continue
+		}
+		for _, c := range t.Copies {
+			if !c.RuntimeComponent {
+				ids[c.UnitID] = true
+			}
+		}
+	}
+	out := []model.InstallUnit{}
+	for _, u := range r.Units {
+		if ids[u.ID] {
+			out = append(out, u)
+		}
+	}
+	return out
 }
