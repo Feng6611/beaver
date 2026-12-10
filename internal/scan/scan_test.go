@@ -61,6 +61,8 @@ func (f *fakeRunner) Run(n string, a ...string) run.Result {
 		return run.Result{Stdout: "42 /Applications/Claude.app/Contents/Resources/claude\n43 /usr/local/bin/node-extra"}
 	case "brew --prefix":
 		return run.Result{Stdout: "/opt/homebrew"}
+	case "pkgutil --file-info Library/Frameworks/Python.framework/Versions/3.10/bin/python3":
+		return run.Result{Stdout: "pkgid: org.python.Python.PythonFramework-3.10\npkg-version: v3.10.4"}
 	case "pkgutil --file-info /usr/local/bin/node":
 		return run.Result{Stdout: "pkgid: org.nodejs.node.pkg\npkg-version: v20.5.1"}
 	}
@@ -250,5 +252,33 @@ func TestNormalizedVersions(t *testing.T) {
 		if got := normalizedVersion(v); got != "20.5.1" {
 			t.Fatal(got)
 		}
+	}
+}
+
+func TestFrameworkReceiptUsesRealVolumeRelativePath(t *testing.T) {
+	cfg, r := fixture(t)
+	cfg.Why = "python3"
+	got := Scan(cfg)
+	for _, tool := range got.Tools {
+		for _, c := range tool.Copies {
+			if strings.Contains(c.RealPath, "Python.framework/") && c.Channel != "pkg" {
+				t.Fatalf("Framework was not pkg: %+v", c)
+			}
+		}
+	}
+	absolute, relative := false, false
+	for _, call := range r.calls {
+		if call == "pkgutil --file-info /Library/Frameworks/Python.framework/Versions/3.10/bin/python3" {
+			absolute = true
+		}
+		if call == "pkgutil --file-info Library/Frameworks/Python.framework/Versions/3.10/bin/python3" {
+			relative = true
+		}
+		if call == "pkgutil --file-info /usr/local/bin/python3" {
+			t.Fatal("queried symlink spelling")
+		}
+	}
+	if !absolute || !relative {
+		t.Fatal(r.calls)
 	}
 }

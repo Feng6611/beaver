@@ -39,11 +39,13 @@ type Scanner struct {
 	uses         map[string][]string
 	pathNames    map[string]bool
 	definingPATH bool
+	pkgReceipts  map[string]map[string]string
 }
 
 func Scan(c Config) model.Report {
 	s := &Scanner{Config: c, report: model.Report{Schema: 1, ScanStatus: "complete", SkippedSources: []string{}, Tools: []model.Tool{}, Findings: []model.Finding{}, SourceCounts: map[string]int{}, LevelCounts: map[string]int{}, OtherContexts: []string{}, Notes: []string{messages.HashNotice, messages.ReferenceCaution, messages.DiscoveryScope}, Actions: []model.Action{}, UntrustedText: []string{}}, sources: map[string]string{}, configs: map[string]string{}, processes: map[string][]int{}, copies: map[string]map[string]bool{}, tools: map[string]*model.Tool{}, casks: map[string]bool{}, uses: map[string][]string{}}
 	s.pathNames = map[string]bool{}
+	s.pkgReceipts = map[string]map[string]string{}
 	s.loadConfigs()
 	for p := range s.configs {
 		s.report.ReferencesChecked = append(s.report.ReferencesChecked, p)
@@ -423,25 +425,15 @@ func (s *Scanner) classify(c *model.Copy) {
 		}
 	}
 	if strings.HasPrefix(p, "/usr/local/") || strings.Contains(p, "Python.framework/") {
-		r := s.Runner.Run("pkgutil", "--file-info", c.Path)
-		if r.TimedOut {
-			s.partial(messages.PkgTimeout)
-		} else if r.Err == nil {
-			vals := map[string]string{}
-			for _, line := range strings.Split(r.Stdout, "\n") {
-				kv := strings.SplitN(line, ":", 2)
-				if len(kv) == 2 {
-					vals[strings.TrimSpace(kv[0])] = strings.TrimSpace(kv[1])
-				}
-			}
-			if vals["pkgid"] != "" {
-				c.Channel = "pkg"
-				c.OwnerDetail = vals["pkgid"]
-				c.ChannelEvidence = messages.PkgEvidencePrefix + vals["pkgid"] + " v" + normalizedVersion(vals["pkg-version"])
-				version(c, vals["pkg-version"], messages.PkgVersionSource)
-				c.UpdateBy = "unknown"
-			}
+		vals := s.pkgReceipt(p)
+		if vals["pkgid"] != "" {
+			c.Channel = "pkg"
+			c.OwnerDetail = vals["pkgid"]
+			c.ChannelEvidence = messages.PkgEvidencePrefix + vals["pkgid"] + " v" + normalizedVersion(vals["pkg-version"])
+			version(c, vals["pkg-version"], messages.PkgVersionSource)
+			c.UpdateBy = "unknown"
 		}
+
 		if filepath.Base(p) == "node" {
 			s.nodePackages(c, filepath.Dir(filepath.Dir(p)))
 		}
@@ -703,4 +695,34 @@ func (s *Scanner) executableHeader(p string) bool {
 		return true
 	}
 	return false
+}
+
+// pkgutil can report only volume/path for an absolute path; retry the
+// volume-relative spelling. Cache by real path so aliases share ownership.
+func (s *Scanner) pkgReceipt(real string) map[string]string {
+	if v, ok := s.pkgReceipts[real]; ok {
+		return v
+	}
+	vals := map[string]string{}
+	for _, p := range []string{real, strings.TrimPrefix(real, "/")} {
+		r := s.Runner.Run("pkgutil", "--file-info", p)
+		if r.TimedOut {
+			s.partial(messages.PkgTimeout)
+			break
+		}
+		if r.Err != nil {
+			continue
+		}
+		for _, line := range strings.Split(r.Stdout, "\n") {
+			kv := strings.SplitN(line, ":", 2)
+			if len(kv) == 2 {
+				vals[strings.TrimSpace(kv[0])] = strings.TrimSpace(kv[1])
+			}
+		}
+		if vals["pkgid"] != "" {
+			break
+		}
+	}
+	s.pkgReceipts[real] = vals
+	return vals
 }
