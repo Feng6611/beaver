@@ -1,0 +1,68 @@
+package main
+
+import (
+	"bytes"
+	"errors"
+	"github.com/Feng6611/muster/internal/model"
+	"github.com/Feng6611/muster/internal/run"
+	"github.com/Feng6611/muster/internal/scan"
+	"io"
+	"os"
+	"testing"
+)
+
+// emptyFS deliberately exposes no host files, including the developer's HOME.
+type emptyFS struct{}
+
+func (emptyFS) ReadFile(string) ([]byte, error)       { return nil, os.ErrNotExist }
+func (emptyFS) ReadDir(string) ([]os.DirEntry, error) { return nil, os.ErrNotExist }
+func (emptyFS) Stat(string) (os.FileInfo, error)      { return nil, os.ErrNotExist }
+func (emptyFS) EvalSymlinks(string) (string, error)   { return "", os.ErrNotExist }
+func (emptyFS) Glob(string) ([]string, error)         { return nil, nil }
+
+type emptyRunner struct{}
+
+func (emptyRunner) Run(string, ...string) run.Result { return run.Result{} }
+
+type brokenWriter struct{}
+
+func (brokenWriter) Write([]byte) (int, error) { return 0, errors.New("closed output") }
+func TestCLI(t *testing.T) {
+	for _, tt := range []struct {
+		args []string
+		code int
+	}{
+		{nil, 2}, {[]string{"fix"}, 2}, {[]string{"why"}, 2}, {[]string{"why", "x;exit"}, 2}, {[]string{"doctor", "--all"}, 2},
+		{[]string{"list", "--unknown"}, 2}, {[]string{"--version"}, 0}, {[]string{"--help"}, 0},
+		{[]string{"list", "--json"}, 0}, {[]string{"why", "node", "--no-shell-trace", "--json"}, 0}, {[]string{"fix", "--plan", "node"}, 0},
+	} {
+		var out, errout bytes.Buffer
+		cfg := scan.Config{FS: emptyFS{}, Runner: emptyRunner{}, Home: "/fixture", SafeShell: true}
+		if got := execute(tt.args, &out, &errout, cfg); got != tt.code {
+			t.Errorf("%v: got %d want %d", tt.args, got, tt.code)
+		}
+	}
+}
+func TestOutputFailure(t *testing.T) {
+	cfg := scan.Config{FS: emptyFS{}, Runner: emptyRunner{}, Home: "/fixture", SafeShell: true}
+	if execute([]string{"list"}, brokenWriter{}, io.Discard, cfg) != 1 {
+		t.Fatal("write failure must exit 1")
+	}
+}
+func TestExitPrecedence(t *testing.T) {
+	for _, tt := range []struct {
+		r    model.Report
+		cmd  string
+		want int
+	}{
+		{model.Report{ScanStatus: "partial", Findings: []model.Finding{{Kind: "path-duplicate"}}}, "doctor", 11},
+		{model.Report{ScanStatus: "complete", Findings: []model.Finding{{Kind: "path-duplicate"}}}, "doctor", 10},
+		{model.Report{ScanStatus: "complete", Tools: []model.Tool{{Copies: []model.Copy{{Level: "review"}}}}}, "why", 10},
+		{model.Report{ScanStatus: "complete", Tools: []model.Tool{{Copies: []model.Copy{{Level: "protected"}, {Level: "active"}}}}}, "why", 0},
+		{model.Report{ScanStatus: "complete", Findings: []model.Finding{{Kind: "path-duplicate"}}}, "list", 0},
+	} {
+		if got := exitCode(tt.r, tt.cmd); got != tt.want {
+			t.Fatalf("got %d want %d", got, tt.want)
+		}
+	}
+}

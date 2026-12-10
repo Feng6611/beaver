@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/Feng6611/muster/internal/model"
 	"github.com/Feng6611/muster/internal/report"
 	"github.com/Feng6611/muster/internal/rules"
 	"github.com/Feng6611/muster/internal/run"
@@ -70,6 +71,9 @@ func execute(args []string, out, errout io.Writer, cfg scan.Config) int {
 		fmt.Fprintf(errout, report.RuntimeError, err)
 		return 1
 	}
+	return exitCode(r, cmd)
+}
+func exitCode(r model.Report, cmd string) int {
 	if r.ScanStatus == "partial" {
 		return 11
 	}
