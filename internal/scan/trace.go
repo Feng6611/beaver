@@ -1,76 +1,159 @@
 package scan
 
 import (
+	"github.com/Feng6611/muster/internal/model"
+	messages "github.com/Feng6611/muster/internal/report"
+	"github.com/Feng6611/muster/internal/run"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 )
 
 var xtraceLine = regexp.MustCompile(`^\++(.+):([0-9]+)>\s?(.*)$`)
 
-// parseShellTrace consumes expanded xtrace assignments, never evaluates shell
-// source. Existing input PATH entries and additions preceding the first user
-// startup file are inherited. Unknown/dynamic syntax is left unclaimed.
-func parseShellTrace(trace, home, initial string) (map[string]string, string) {
+// parseShellTrace observes expanded assignments from a clean shell. It never
+// seeds origins from the current process environment. path_helper additions
+// are attributed to the matching paths file only when its invocation is seen.
+func parseShellTrace(trace, initial string, helperPaths map[string]string) (map[string]string, string) {
 	sources := map[string]string{}
 	current := filepath.SplitList(initial)
-	for _, d := range current {
-		sources[d] = "inherited"
-	}
-	userStarted := false
+	helperPending := false
+	context := ""
 	for _, line := range strings.Split(trace, "\n") {
 		m := xtraceLine.FindStringSubmatch(line)
 		if len(m) == 0 {
 			continue
 		}
-		source := m[1]
-		if strings.HasPrefix(source, home+"/") {
-			switch filepath.Base(source) {
-			case ".zshenv", ".zprofile", ".zshrc", ".zlogin":
-				userStarted = true
-			}
+		origin := m[1] + ":" + m[2]
+		if filepath.IsAbs(m[1]) {
+			context = origin
+		} else if (m[1] == "(eval)" || m[1] == "eval") && context != "" {
+			origin = context
 		}
 		words, ok := traceWords(m[3])
-		if !ok {
+		if !ok || len(words) == 0 {
 			continue
 		}
-		var next []string
-		assigned := false
-		for i, w := range words {
-			if strings.HasPrefix(w, "PATH=") {
-				next = filepath.SplitList(strings.TrimPrefix(w, "PATH="))
-				assigned = true
-				break
-			}
-			if w == "path=(" || w == "path+=(" {
-				if w == "path+=(" {
-					next = append([]string{}, current...)
-				}
-				for _, entry := range words[i+1:] {
-					if entry == ")" {
-						break
-					}
-					next = append(next, entry)
-				}
-				assigned = true
-				break
-			}
+		if words[0] == "print" && strings.Contains(m[3], run.TracePathMarker) {
+			break
 		}
+		if words[0] == "/usr/libexec/path_helper" {
+			helperPending = true
+			continue
+		}
+		next, assigned := traceAssignment(words, current)
 		if !assigned {
 			continue
 		}
-		origin := "inherited"
-		if userStarted {
-			origin = source + ":" + m[2]
-		}
-		for _, d := range next {
-			if _, seen := sources[d]; !seen {
-				sources[d] = origin
+		previous := pathSet(current)
+		for _, dir := range next {
+			if sources[dir] != "" {
+				continue
+			}
+			if helperPending && helperPaths[dir] != "" {
+				sources[dir] = helperPaths[dir]
+			} else if !previous[dir] {
+				sources[dir] = origin
 			}
 		}
 		current = next
+		helperPending = false
 	}
 	return sources, strings.Join(current, string(filepath.ListSeparator))
+}
+func traceAssignment(words, current []string) ([]string, bool) {
+	// eval's quoted assignment can precede the expanded (eval) xtrace line.
+	if len(words) == 2 && words[0] == "eval" {
+		if expanded, ok := traceWords(words[1]); ok {
+			return traceAssignment(expanded, current)
+		}
+	}
+	for i, w := range words {
+		if strings.HasPrefix(w, "PATH=") {
+			return filepath.SplitList(strings.TrimPrefix(w, "PATH=")), true
+		}
+		if w == "path=(" || w == "path+=(" {
+			next := []string{}
+			if w == "path+=(" {
+				next = append(next, current...)
+			}
+			for _, entry := range words[i+1:] {
+				if entry == ")" {
+					break
+				}
+				next = append(next, entry)
+			}
+			return next, true
+		}
+	}
+	return nil, false
+}
+func pathSet(dirs []string) map[string]bool {
+	out := map[string]bool{}
+	for _, dir := range dirs {
+		out[dir] = true
+	}
+	return out
+}
+func finalTracePath(stdout string) (string, bool) {
+	path := ""
+	found := false
+	for _, line := range strings.Split(stdout, "\n") {
+		if strings.HasPrefix(line, run.TracePathMarker) {
+			path = strings.TrimPrefix(line, run.TracePathMarker)
+			found = true
+		}
+	}
+	return path, found
+}
+
+// Current-session PATH stays authoritative for active/shadowed resolution.
+func (s *Scanner) compareCleanTrace(trace, final string) {
+	origins, _ := parseShellTrace(trace, run.CleanShellPath, s.pathHelperOrigins())
+	clean := pathSet(filepath.SplitList(final))
+	current := pathSet(filepath.SplitList(s.Path))
+	s.sources = map[string]string{}
+	for _, dir := range filepath.SplitList(s.Path) {
+		source := origins[dir]
+		if !clean[dir] {
+			source = "inherited"
+		} else if source == "" {
+			source = "unknown"
+		}
+		s.sources[dir] = source
+	}
+	seen := map[string]bool{}
+	for _, dir := range filepath.SplitList(final) {
+		if !current[dir] && !seen[dir] {
+			source := origins[dir]
+			if source == "" {
+				source = "unknown"
+			}
+			s.report.Findings = append(s.report.Findings, model.Finding{Kind: "path-not-in-current-session", Path: dir, Source: source})
+			seen[dir] = true
+		}
+	}
+	s.report.OtherContexts = append(s.report.OtherContexts, messages.CleanShellPathPrefix+final)
+	s.report.Notes = append(s.report.Notes, messages.CleanShellComparison)
+}
+func (s *Scanner) pathHelperOrigins() map[string]string {
+	out := map[string]string{}
+	files := []string{"/etc/paths"}
+	paths, e := s.FS.Glob("/etc/paths.d/*")
+	s.accessError("/etc/paths.d/*", e)
+	sort.Strings(paths)
+	files = append(files, paths...)
+	for _, p := range files {
+		body := s.read(p)
+		for _, line := range strings.Split(body, "\n") {
+			dir := strings.TrimSpace(line)
+			if dir != "" && filepath.IsAbs(dir) && out[dir] == "" {
+				out[dir] = p
+			}
+		}
+	}
+	return out
 }
 
 // traceWords decodes only expanded quoting/backslashes from xtrace. It does
@@ -104,6 +187,15 @@ func traceWords(s string) ([]string, bool) {
 		if r == '\'' || r == '"' {
 			quote = r
 			started = true
+			continue
+		}
+		if r == ';' {
+			if started {
+				out = append(out, word.String())
+				word.Reset()
+				started = false
+			}
+			out = append(out, ";")
 			continue
 		}
 		if r == ' ' || r == '\t' {

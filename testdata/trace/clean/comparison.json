@@ -1,0 +1,12 @@
+{
+  "current_path":"/parent-only/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin:/from-paths-d/bin",
+  "clean_path":"/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin:/from-paths-d/bin:/fresh-terminal/bin",
+  "sources":{
+    "/opt/homebrew/bin":"/home/.zprofile:4",
+    "/usr/bin":"/etc/paths",
+    "/from-paths-d/bin":"/etc/paths.d/40-fixture",
+    "/parent-only/bin":"inherited"
+  },
+  "new_path":"/fresh-terminal/bin",
+  "new_source":"/home/.zshrc:12"
+}

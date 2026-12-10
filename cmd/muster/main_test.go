@@ -26,7 +26,12 @@ func (emptyFS) Glob(string) ([]string, error)         { return nil, nil }
 
 type emptyRunner struct{}
 
-func (emptyRunner) Run(string, ...string) run.Result { return run.Result{} }
+func (emptyRunner) Run(n string, args ...string) run.Result {
+	if n == "zsh" {
+		return run.Result{Stdout: run.TracePathMarker + "\n"}
+	}
+	return run.Result{}
+}
 
 type brokenWriter struct{}
 

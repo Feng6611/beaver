@@ -17,16 +17,20 @@ Tests inject fake command output and never launch scanned executables.
 ## Deviations and remaining work
 
 - Default scanning reads process PATH and static declarations without starting a
-  shell. `why <cmd> --trace-shell` explicitly runs `zsh -xlic exit` with closed
-  stdin and the centralized 10-second timeout. It may execute user startup code,
+  shell. `why <cmd> --trace-shell` explicitly runs `zsh -xlic` in a minimal identity/locale environment with a system PATH baseline
+  and closed stdin and the centralized 10-second timeout. It may execute user startup code,
   exactly as starting a terminal does, and warns before execution. Expanded PATH
-  assignments and path arrays establish first appearances and inherited entries.
+  assignments and path arrays establish startup origins; path_helper entries are
+  attributed to /etc/paths or /etc/paths.d files. A final builtin PATH marker
+  excludes logout changes. Current-only directories are inherited; clean-only
+  directories produce path-not-in-current-session. Current PATH resolution is
+  preserved.
   Nonstandard PS4 formats remain unrecognized rather than guessed.
 - Tools are defined by PATH command names. list/doctor never walk application
   trees; why matches only those names and requires Mach-O or shebang headers for
   embedded copies. Deep why discovery is bounded, supplemented by exact ps paths.
   Source statistics count executable copies, not all installed apps/packages.
-  Broad text and JSON views show tools with multiple distinct real files; why
+  Broad text and JSON views show tools with multiple distinct installation units; why
   and list --all retain aliases. Formula references now come entirely from local
   INSTALL_RECEIPT.json runtime_dependencies; brew uses is never invoked.
 - Cask bundle association uses an exact lowercased bundle-name/token match. Casks

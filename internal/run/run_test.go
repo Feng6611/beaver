@@ -1,6 +1,7 @@
 package run
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -48,5 +49,29 @@ func TestCaptureLimit(t *testing.T) {
 	n, e := b.Write(p)
 	if e != nil || n != len(p) || !b.truncated || b.Len() != 8*1024*1024 {
 		t.Fatal("capture limit not enforced")
+	}
+}
+
+func TestShellTraceUsesCleanEnvironment(t *testing.T) {
+	parent := []string{"HOME=/fixture/home", "USER=fixture", "LOGNAME=fixture", "PATH=/inherited/bin", "NVM_DIR=/inherited/nvm", "ZDOTDIR=/inherited/config", "PYTHONPATH=/inherited/python", "LANG=en_US.UTF-8", "TERM=xterm-256color", "SHELL=/malicious/shell"}
+	env := commandEnv("zsh", parent)
+	values := map[string]string{}
+	for _, entry := range env {
+		key, value, _ := strings.Cut(entry, "=")
+		if _, duplicate := values[key]; duplicate {
+			t.Fatal("duplicate environment key", key)
+		}
+		values[key] = value
+	}
+	if values["PATH"] != CleanShellPath || values["HOME"] != "/fixture/home" || values["SHELL"] != "/bin/zsh" || values["PS4"] != "+%x:%I> " {
+		t.Fatal(values)
+	}
+	for _, key := range []string{"NVM_DIR", "ZDOTDIR", "PYTHONPATH"} {
+		if _, ok := values[key]; ok {
+			t.Fatal("inherited non-identity state", key)
+		}
+	}
+	if !allowed("zsh", []string{"-xlic", TraceScript}) || allowed("zsh", []string{"-xlic", "echo arbitrary"}) {
+		t.Fatal("trace command allowlist")
 	}
 }

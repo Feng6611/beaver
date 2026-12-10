@@ -60,7 +60,7 @@ python.org Framework 版本或 MAS app。每个副本有且只有一个 `unit_id
 
 ### 4.1 命令解析（谁在生效）
 终端里的解析顺序：alias / function / builtin → shell 的 hash 缓存 → PATH 从左到右第一个可执行文件。
-- PATH 层：读取**登录 shell 的 PATH**（`zsh -lic 'print -r -- $PATH'`，超时 10s；失败则退回当前进程 PATH 并标注），
+- PATH 层：读取**当前进程的 PATH**（默认不执行 shell 启动文件；显式 `--trace-shell` 仅用于来源与新终端差异比较），
   按顺序列出每个目录中同名可执行文件；第一个为 `active`，其余 `shadowed`。
 - alias/function 层：`zsh -ic 'whence -w <cmd>; alias <cmd>'`，命中则在工具上记 `shell_alias`/`shell_function`
   （如 `python` 是 `python3` 的 alias）。
@@ -88,9 +88,11 @@ python.org Framework 版本或 MAS app。每个副本有且只有一个 `unit_id
 `ps -axo pid=,comm=` 精确匹配 real_path 或 path。
 
 ### 4.4 PATH 条目来源追踪（仅 `why`，可用 `--no-shell-trace` 关闭）
-- 运行 `zsh -xlic exit`（超时 10 秒，stdin 关闭），解析 xtrace 中 `PATH=` / `export PATH` / `path+=` 行，
+- 运行 干净环境的 `zsh -xlic`（超时 10 秒，stdin=/dev/null），只保留身份/locale，并以系统 PATH 为基线，末尾由只读 builtin 打印最终 PATH，解析 xtrace 中 `PATH=` / `export PATH` / `path+=` 行，
   得到每个 PATH 目录**首次出现**的 `文件:行号`。
-- 若某目录在第一个用户配置文件执行前就已存在 → 来源记为 `inherited`（“启动这个终端的父进程带来的”）。
+- 启动文件中加入的目录记为 `文件:行号`；path_helper 加入的目录优先归属 `/etc/paths` 或对应 `/etc/paths.d` 文件。
+- 当前进程 PATH 中有、干净追踪最终 PATH 中没有的目录记为 `inherited`；反向差异记为 `path-not-in-current-session`。
+- 当前会话的 active/shadowed 仍按当前进程 PATH 判断，干净追踪只作来源比较。
 - 追踪失败或超时 → `unknown`，不推测。
 
 ### 4.5 引用扫描（固定清单，`references_checked` 如实列出）

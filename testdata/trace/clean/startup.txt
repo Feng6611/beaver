@@ -1,0 +1,7 @@
++/etc/zprofile:7> /usr/libexec/path_helper -s
++/etc/zprofile:7> eval 'PATH="/usr/bin:/bin:/usr/sbin:/sbin:/from-paths-d/bin"; export PATH;'
++(eval):1> PATH=/usr/bin:/bin:/usr/sbin:/sbin:/from-paths-d/bin
++/home/.zprofile:4> export PATH='/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin:/from-paths-d/bin'
++/home/.zshrc:12> path+=( /fresh-terminal/bin )
++zsh:1> print -r -- '__MUSTER_FINAL_PATH__=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin:/from-paths-d/bin:/fresh-terminal/bin'
++/home/.zlogout:2> PATH=/logout-only/bin

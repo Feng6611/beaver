@@ -95,7 +95,7 @@ const BrewUsesSource = "brew uses "
 const BrewDependentDetail = "installed formula dependency"
 
 // CLI help, version and runtime errors.
-const Help = "muster v0.1.0 — read-only tool provenance\nUsage:\n  muster list [--all] [--json]\n  muster why <cmd> [--json] [--trace-shell]\n  muster doctor [--json]\n  muster fix --plan [<cmd>] [--json]\n  muster --version | --help\nExit codes: 0 success, 1 runtime error, 2 usage, 10 findings, 11 partial.\nDefault scans do not launch scanned executables or shell startup files. --trace-shell runs your login shell startup files, as opening a new terminal does.\n"
+const Help = "muster v0.1.0 — read-only tool provenance\nUsage:\n  muster list [--all] [--json]\n  muster why <cmd> [--json] [--trace-shell]\n  muster doctor [--json]\n  muster fix --plan [<cmd>] [--json]\n  muster --version | --help\nExit codes: 0 success, 1 runtime error, 2 usage, 10 findings, 11 partial.\nDefault scans do not launch scanned executables or shell startup files. --trace-shell runs your login shell startup files in a clean environment, as opening a new terminal does.\n"
 const Version = "muster 0.1.0"
 
 // LevelNames is used only for display; JSON keeps the original enum.
@@ -123,7 +123,7 @@ const UncheckedCrontab = "crontab"
 const CheckedBrewUses = "brew uses --installed "
 
 // Explicit shell trace: warning before execution and default-mode explanation.
-const TraceShellWarning = "Warning: --trace-shell runs your login shell startup files, as opening a new terminal does. Startup files may execute programs or write files."
+const TraceShellWarning = "Warning: --trace-shell runs your login shell startup files in a clean environment, as opening a new terminal does. Startup files may execute programs or write files."
 const TraceDisabled = "Shell tracing disabled; using process PATH and static declarations. Use why <cmd> --trace-shell to trace startup files."
 const TraceTimeout = "shell PATH trace: timeout"
 
@@ -164,3 +164,8 @@ const PlanUnitNote = "unit %s: %s\n"
 // Local installed-receipt dependency graph and conservative coverage gaps.
 const BrewReceiptDependent = "installed formula runtime dependency from INSTALL_RECEIPT.json"
 const BrewGraphGapSummary = "brew dependency receipts incomplete: %d unreadable, invalid or missing entries"
+
+// Clean login-shell tracing and differences from the current terminal session.
+const CleanShellPathPrefix = "clean login shell PATH="
+const CleanShellComparison = "Active command resolution uses the current process PATH; clean-shell-only directories are reported separately."
+const TraceMissingPath = "shell PATH trace failed: final PATH marker missing"

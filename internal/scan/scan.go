@@ -567,7 +567,7 @@ func parsePlist(b string) map[string]string {
 
 func (s *Scanner) shell() {
 	if s.TraceShell && s.Why != "" {
-		r := s.Runner.Run("zsh", "-xlic", "exit")
+		r := s.Runner.Run("zsh", "-xlic", run.TraceScript)
 		if r.TimedOut {
 			s.partial(messages.TraceTimeout)
 			return
@@ -576,7 +576,12 @@ func (s *Scanner) shell() {
 			s.partial(messages.TraceFailed)
 			return
 		}
-		s.sources, s.Path = parseShellTrace(r.Stderr, s.Home, s.Path)
+		final, ok := finalTracePath(r.Stdout)
+		if !ok {
+			s.partial(messages.TraceMissingPath)
+			return
+		}
+		s.compareCleanTrace(r.Stderr, final)
 		return
 	}
 	s.report.Notes = append(s.report.Notes, messages.TraceDisabled)

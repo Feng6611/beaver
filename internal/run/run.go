@@ -24,6 +24,11 @@ type Runner interface {
 }
 type OS struct{}
 
+// Shell tracing uses a minimal terminal baseline, never the caller PATH.
+const CleanShellPath = "/usr/bin:/bin:/usr/sbin:/sbin"
+const TracePathMarker = "__MUSTER_FINAL_PATH__="
+const TraceScript = `print -r -- "__MUSTER_FINAL_PATH__=$PATH"`
+
 var Timeouts = map[string]time.Duration{"brew": 20 * time.Second, "npm": 15 * time.Second, "pkgutil": 5 * time.Second, "zsh": 10 * time.Second, "other": 5 * time.Second}
 
 func Timeout(name string) time.Duration {
@@ -64,7 +69,7 @@ func allowed(n string, a []string) bool {
 	case "plutil":
 		return len(a) == 5 && a[0] == "-convert" && a[1] == "xml1" && a[2] == "-o" && a[3] == "-"
 	case "zsh":
-		return len(a) == 2 && a[0] == "-xlic" && a[1] == "exit"
+		return len(a) == 2 && a[0] == "-xlic" && a[1] == TraceScript
 	}
 	return false
 }
@@ -107,7 +112,9 @@ func (OS) Run(name string, args ...string) Result {
 	ctx, cancel := context.WithTimeout(context.Background(), Timeout(n))
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Env = append(os.Environ(), "HOMEBREW_NO_AUTO_UPDATE=1", "HOMEBREW_NO_ANALYTICS=1", "HOMEBREW_NO_INSTALL_CLEANUP=1", "HOMEBREW_NO_ENV_HINTS=1")
+	cmd.Env = commandEnv(n, os.Environ())
+	// A nil Stdin connects the child to /dev/null (os/exec contract).
+	cmd.Stdin = nil
 	cmd.WaitDelay = time.Second
 	var out, errout cappedBuffer
 	cmd.Stdout = &out
@@ -117,4 +124,24 @@ func (OS) Run(name string, args ...string) Result {
 		err = fmt.Errorf("%s", messages.CommandOutputLimit)
 	}
 	return Result{Stdout: out.String(), Stderr: errout.String(), Err: err, TimedOut: ctx.Err() == context.DeadlineExceeded}
+}
+
+func commandEnv(name string, parent []string) []string {
+	if name != "zsh" {
+		return append(append([]string{}, parent...), "HOMEBREW_NO_AUTO_UPDATE=1", "HOMEBREW_NO_ANALYTICS=1", "HOMEBREW_NO_INSTALL_CLEANUP=1", "HOMEBREW_NO_ENV_HINTS=1")
+	}
+	env := []string{"PATH=" + CleanShellPath, "SHELL=/bin/zsh", "PS4=+%x:%I> "}
+	// Identity and locale locate normal startup files; inherited runtime, PATH,
+	// ZDOTDIR, proxy and plugin variables do not participate in the clean probe.
+	for _, entry := range parent {
+		key, _, ok := strings.Cut(entry, "=")
+		if !ok {
+			continue
+		}
+		switch key {
+		case "HOME", "USER", "LOGNAME", "TERM", "LANG", "LC_ALL", "LC_CTYPE":
+			env = append(env, entry)
+		}
+	}
+	return env
 }

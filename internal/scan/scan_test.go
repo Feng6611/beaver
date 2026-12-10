@@ -50,6 +50,8 @@ type fakeRunner struct {
 	timeout      bool
 	traceTimeout bool
 	traceFailure bool
+	traceText    string
+	tracePath    string
 }
 
 func (f *fakeRunner) Run(n string, a ...string) run.Result {
@@ -72,8 +74,12 @@ func (f *fakeRunner) Run(n string, a ...string) run.Result {
 	switch key {
 	case "zsh -lic print -r -- $PATH":
 		return run.Result{Stdout: "/home/.nvm/versions/node/v22.22.1/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/manual/bin:/manual/bin:/missing:/usr/bin/python3"}
-	case "zsh -xlic exit":
-		return run.Result{Stderr: "+/home/.zshrc:9> export PATH=/home/.nvm/versions/node/v22.22.1/bin:/opt/homebrew/bin"}
+	case "zsh -xlic " + run.TraceScript:
+		text := f.traceText
+		if text == "" {
+			text = "+/home/.zshrc:9> export PATH=/home/.nvm/versions/node/v22.22.1/bin:/opt/homebrew/bin"
+		}
+		return run.Result{Stdout: run.TracePathMarker + f.tracePath + "\n", Stderr: text}
 	case "ps -axo pid=,comm=":
 		return run.Result{Stdout: "42 /Applications/Claude.app/Contents/Resources/claude\n43 /usr/local/bin/node-extra"}
 	case "brew --prefix":
