@@ -111,7 +111,7 @@ func performanceFixture(tb testing.TB) (Config, *performanceRunner) {
 	for i := 0; i < scenario.BrewFormulas; i++ {
 		real := fmt.Sprintf("/opt/homebrew/Cellar/f%d/1/bin/brew%d", i, i)
 		add(real)
-		f.files[fmt.Sprintf("opt/homebrew/Cellar/f%d/1/INSTALL_RECEIPT.json", i)] = &fstest.MapFile{Data: []byte(`{"installed_on_request":true}`)}
+		f.files[fmt.Sprintf("opt/homebrew/Cellar/f%d/1/INSTALL_RECEIPT.json", i)] = &fstest.MapFile{Data: []byte(`{"installed_on_request":true,"runtime_dependencies":[]}`)}
 		for j := 0; j < scenario.Aliases; j++ {
 			p := fmt.Sprintf("/opt/homebrew/bin/brew%d-a%d", i, j)
 			add(p)
@@ -166,7 +166,7 @@ func TestMetadataAndManagerCachesIgnoreAliases(t *testing.T) {
 			}
 		}
 	}
-	if receipts != 24 || r.counts["pkgutil"] != 40 || r.counts["brew"] != 26 {
+	if receipts != 24 || r.counts["pkgutil"] != 40 || r.counts["brew"] != 2 {
 		t.Fatalf("cache misses: receipts=%d calls=%v", receipts, r.counts)
 	}
 }

@@ -27,7 +27,8 @@ Tests inject fake command output and never launch scanned executables.
   embedded copies. Deep why discovery is bounded, supplemented by exact ps paths.
   Source statistics count executable copies, not all installed apps/packages.
   Broad text and JSON views show tools with multiple distinct real files; why
-  and list --all retain aliases. Formula reference queries use four readers.
+  and list --all retain aliases. Formula references now come entirely from local
+  INSTALL_RECEIPT.json runtime_dependencies; brew uses is never invoked.
 - Cask bundle association uses an exact lowercased bundle-name/token match. Casks
   whose tokens differ from bundle names need stronger metadata association.
 - pkgutil ownership is probed for /usr/local and Python Framework executables;
@@ -83,3 +84,21 @@ files are cached once per path. Existing unique-formula and pkgutil real_path
 caches remain in place (26 brew calls and 40 pkgutil calls for 257 tool names).
 The cache regression additionally checks each of the 24 receipts is read once.
 Actual doctor/list time and final plan size remain for main-agent verification.
+
+## Third-review installation boundary
+
+Copies carry unit_id; top-level units describe the original installation and its
+observed members. A command is duplicated only when multiple units provide it.
+Runtime helpers are members of their runtime, never standalone uninstall targets.
+Plans evaluate the full inventory even when a command filter is supplied, protect
+active/in-use members (including physically nested package units), and refuse to
+remove a PATH command's final provider. Blocked units have explanatory notes;
+review actions have empty commands. There is at most one action per unit.
+
+The local reverse dependency graph reads every installed receipt, including
+formulas without PATH commands and all installed versions. Duplicate edges are
+collapsed. Unreadable, invalid or missing receipt coverage blocks formula removal
+planning rather than assuming no dependents. No brew uses command is allowed.
+The fixture's brew calls fall from 26 to 2 (prefix and cask inventory only).
+Current stage timings are recorded in performance-r3.txt; earlier r2 logs are
+historical measurements of the implementation before this graph replacement.

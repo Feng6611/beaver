@@ -160,3 +160,7 @@ const BrewGraphIncomplete = "brew dependency receipts incomplete"
 // Unit-targeted plan summaries and explanations without an uninstall action.
 const PlanCopyRow = "    copy %s %s\n"
 const PlanUnitNote = "unit %s: %s\n"
+
+// Local installed-receipt dependency graph and conservative coverage gaps.
+const BrewReceiptDependent = "installed formula runtime dependency from INSTALL_RECEIPT.json"
+const BrewGraphGapSummary = "brew dependency receipts incomplete: %d unreadable, invalid or missing entries"

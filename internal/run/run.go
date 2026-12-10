@@ -52,7 +52,7 @@ func allowed(n string, a []string) bool {
 	s := strings.Join(a, " ")
 	switch n {
 	case "brew":
-		return s == "--prefix" || s == "list --cask" || (len(a) == 3 && a[0] == "uses" && a[1] == "--installed" && !strings.HasPrefix(a[2], "-"))
+		return s == "--prefix" || s == "list --cask"
 	case "npm":
 		return a[0] == "ls" || (a[0] == "--prefix" && len(a) == 2)
 	case "pkgutil":

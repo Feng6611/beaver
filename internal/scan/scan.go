@@ -134,7 +134,7 @@ func Scan(c Config) model.Report {
 	}
 	s.classifyCopies()
 	stage("discovery_metadata")
-	s.collectBrewUses()
+	s.collectBrewDependencies()
 	stage("brew_references")
 	names := []string{}
 	for n := range s.tools {
@@ -713,17 +713,10 @@ func (s *Scanner) references(c *model.Copy) {
 	}
 	if c.Channel == "brew-formula" {
 		name := c.OwnerDetail
-		refs, ok := s.uses[name]
-		if !ok {
-			brew := s.brewPrefix + "/bin/brew"
-			out := s.command(messages.BrewUsesSource+name, brew, "uses", "--installed", name)
-			refs = strings.Fields(out)
-			s.uses[name] = refs
-			s.report.ReferencesChecked = append(s.report.ReferencesChecked, messages.CheckedBrewUses+name)
-		}
+		refs := s.uses[name]
 
 		for _, ref := range refs {
-			c.References = append(c.References, model.Reference{Kind: "brew-dependent", Location: ref, Detail: messages.BrewDependentDetail})
+			c.References = append(c.References, model.Reference{Kind: "brew-dependent", Location: ref, Detail: messages.BrewReceiptDependent})
 		}
 	}
 }
@@ -837,59 +830,4 @@ func synchronizeCopies(r *model.Report) {
 		}
 	}
 
-}
-
-// Manager startup is relatively expensive. Fetch each formula once, with four
-// independent readers, and merge in sorted order on the scanner goroutine.
-func (s *Scanner) collectBrewUses() {
-	owners := map[string]bool{}
-	for _, tool := range s.tools {
-		for _, c := range tool.Copies {
-			if c.Channel == "brew-formula" {
-				owners[c.OwnerDetail] = true
-			}
-		}
-	}
-	names := []string{}
-	for name := range owners {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	if len(names) == 0 {
-		return
-	}
-	type result struct {
-		name  string
-		value run.Result
-	}
-	jobs := make(chan string, len(names))
-	results := make(chan result, len(names))
-	for _, name := range names {
-		jobs <- name
-	}
-	close(jobs)
-	for i := 0; i < 4 && i < len(names); i++ {
-		go func() {
-			for name := range jobs {
-				results <- result{name, s.Runner.Run(s.brewPrefix+"/bin/brew", "uses", "--installed", name)}
-			}
-		}()
-	}
-	received := map[string]run.Result{}
-	for range names {
-		r := <-results
-		received[r.name] = r.value
-	}
-	for _, name := range names {
-		r := received[name]
-		s.report.ReferencesChecked = append(s.report.ReferencesChecked, messages.CheckedBrewUses+name)
-		s.uses[name] = []string{}
-		if r.TimedOut {
-			s.partial(messages.BrewUsesSource + name + messages.TimeoutSuffix)
-		} else if r.Err != nil {
-			s.partial(messages.BrewUsesSource + name + messages.CommandFailedSuffix)
-		} else {
-			s.uses[name] = strings.Fields(r.Stdout)
-		}
-	}
 }
