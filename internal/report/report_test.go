@@ -3,6 +3,7 @@ package report
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"github.com/Feng6611/muster/internal/model"
 	"strings"
 	"testing"
@@ -76,5 +77,24 @@ func TestBroadViewsMatchAcrossEncodings(t *testing.T) {
 	}
 	if got := visibleReport(r, "list", true); len(got.Tools) != 3 {
 		t.Fatal("list --all lost aliases")
+	}
+}
+
+func TestPlanDoesNotEmitToolInventory(t *testing.T) {
+	r := model.Report{Schema: 1, ScanStatus: "complete", Actions: []model.Action{{CopyID: "node#2", Path: "/old/bin/node", Action: "review", Risk: "medium"}}}
+	for i := 0; i < 1957; i++ {
+		r.Tools = append(r.Tools, model.Tool{Name: fmt.Sprintf("unrelated%d", i), Copies: []model.Copy{{Path: "/inventory/" + strings.Repeat("x", 1024)}}})
+	}
+	for _, jsonOutput := range []bool{false, true} {
+		var b bytes.Buffer
+		if e := Write(&b, r, "fix", false, jsonOutput); e != nil {
+			t.Fatal(e)
+		}
+		if b.Len() >= 100000 || strings.Contains(b.String(), "unrelated") || strings.Contains(b.String(), `"tools"`) {
+			t.Fatal("plan leaked inventory")
+		}
+		if !strings.Contains(b.String(), "/old/bin/node") || !strings.Contains(b.String(), "node#2") {
+			t.Fatal("missing target summary")
+		}
 	}
 }

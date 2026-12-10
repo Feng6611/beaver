@@ -40,6 +40,7 @@ type Finding struct {
 	Source string `json:"source"`
 }
 type Action struct {
+	Path        string   `json:"path,omitempty"`
 	CopyID      string   `json:"copy_id,omitempty"`
 	Action      string   `json:"action"`
 	Command     string   `json:"command"`

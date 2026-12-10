@@ -18,7 +18,7 @@ const OtherContextsHeading = "\nOther contexts"
 const FindingRow = "%s: %s (%s)\n"
 const CountsSummary = "\nSource counts (executable copies): %v\nLevels: %v\n"
 const PlanNotice = "Plan only; no actions executed. Review actions with empty commands require a manual decision."
-const PlanRow = "  %s %s: %s risk=%s reversible=%t requires_tty=%t impacts=%s\n"
+const PlanRow = "  %s %s %s: %s risk=%s reversible=%t requires_tty=%t impacts=%s\n"
 const NotePrefix = "note: "
 const SkippedPrefix = "skipped: "
 
@@ -134,3 +134,7 @@ const ProfileLine = "profile stage=%s elapsed=%s\n"
 const PermissionDeniedSummary = "permission denied: %d filesystem locations not checked"
 const UnavailableSummary = "read unavailable: %d filesystem locations not checked"
 const PrivacyExcludedSummary = "known system privacy directories excluded: %d locations not checked"
+
+// Action-only fix --plan output, with target id and path summaries.
+const PlanHeading = "muster fix --plan — scan_status=%s\n"
+const UncheckedPrefix = "not checked: "

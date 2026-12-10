@@ -54,7 +54,7 @@ func Plan(r model.Report) []model.Action {
 			if c.Level != "removable" && c.Level != "review" {
 				continue
 			}
-			a := model.Action{CopyID: c.ID, Action: "review", Risk: "medium", RequiresTTY: true, TakesWithIt: c.TakesWithIt}
+			a := model.Action{CopyID: c.ID, Path: c.Path, Action: "review", Risk: "medium", RequiresTTY: true, TakesWithIt: c.TakesWithIt}
 			if c.Level == "removable" {
 				a.Action = "uninstall"
 				a.Reversible = true
@@ -85,7 +85,7 @@ func Plan(r model.Report) []model.Action {
 		if f.Kind == "path-inherited" {
 			continue
 		}
-		out = append(out, model.Action{Action: "review-shell-config", Risk: "medium", RequiresTTY: true, TakesWithIt: []string{f.Kind + ": " + f.Path + messages.LocationConnector + f.Source}})
+		out = append(out, model.Action{Path: f.Path, Action: "review-shell-config", Risk: "medium", RequiresTTY: true, TakesWithIt: []string{f.Kind + ": " + f.Path + messages.LocationConnector + f.Source}})
 	}
 	return out
 }

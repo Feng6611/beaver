@@ -20,6 +20,9 @@ func clean(s string) string {
 	}, s)
 }
 func Write(w io.Writer, r model.Report, command string, all, jsonOutput bool) error {
+	if command == "fix" {
+		return writePlan(w, r, jsonOutput)
+	}
 	r = visibleReport(r, command, all)
 	if jsonOutput {
 		e := json.NewEncoder(w)
@@ -92,12 +95,7 @@ func Write(w io.Writer, r model.Report, command string, all, jsonOutput bool) er
 	}
 	fmt.Fprintf(&b, ReferenceScope, clean(strings.Join(r.ReferencesChecked, "; ")), clean(strings.Join(r.ReferencesNotChecked, "; ")))
 	fmt.Fprintf(&b, CountsSummary, r.SourceCounts, r.LevelCounts)
-	if command == "fix" {
-		fmt.Fprintln(&b, PlanNotice)
-		for _, a := range r.Actions {
-			fmt.Fprintf(&b, PlanRow, clean(a.CopyID), a.Action, clean(a.Command), a.Risk, a.Reversible, a.RequiresTTY, clean(strings.Join(a.TakesWithIt, ", ")))
-		}
-	}
+
 	for _, n := range r.Notes {
 		fmt.Fprintln(&b, NotePrefix+clean(n))
 	}
@@ -134,4 +132,34 @@ func visibleReport(r model.Report, command string, all bool) model.Report {
 
 func WriteProfile(w io.Writer, stage string, d time.Duration) {
 	fmt.Fprintf(w, ProfileLine, stage, d.Round(time.Microsecond))
+}
+
+// Plans carry actions and their target summaries, never the scan inventory.
+func writePlan(w io.Writer, r model.Report, jsonOutput bool) error {
+	if jsonOutput {
+		view := struct {
+			Schema               int            `json:"schema"`
+			ScanStatus           string         `json:"scan_status"`
+			SkippedSources       []string       `json:"skipped_sources"`
+			ReferencesNotChecked []string       `json:"references_not_checked"`
+			Actions              []model.Action `json:"actions"`
+		}{r.Schema, r.ScanStatus, r.SkippedSources, r.ReferencesNotChecked, r.Actions}
+		e := json.NewEncoder(w)
+		e.SetIndent("", "  ")
+		return e.Encode(view)
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, PlanHeading, r.ScanStatus)
+	fmt.Fprintln(&b, PlanNotice)
+	for _, a := range r.Actions {
+		fmt.Fprintf(&b, PlanRow, clean(a.CopyID), clean(a.Path), a.Action, clean(a.Command), a.Risk, a.Reversible, a.RequiresTTY, clean(strings.Join(a.TakesWithIt, ", ")))
+	}
+	for _, s := range r.ReferencesNotChecked {
+		fmt.Fprintln(&b, UncheckedPrefix+clean(s))
+	}
+	for _, s := range r.SkippedSources {
+		fmt.Fprintln(&b, SkippedPrefix+clean(s))
+	}
+	_, e := io.WriteString(w, b.String())
+	return e
 }
