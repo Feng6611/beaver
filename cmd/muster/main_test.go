@@ -14,6 +14,7 @@ import (
 // emptyFS deliberately exposes no host files, including the developer's HOME.
 type emptyFS struct{}
 
+func (emptyFS) ReadHead(string, int) ([]byte, error)  { return nil, os.ErrNotExist }
 func (emptyFS) ReadFile(string) ([]byte, error)       { return nil, os.ErrNotExist }
 func (emptyFS) ReadDir(string) ([]os.DirEntry, error) { return nil, os.ErrNotExist }
 func (emptyFS) Stat(string) (os.FileInfo, error)      { return nil, os.ErrNotExist }

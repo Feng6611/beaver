@@ -27,20 +27,23 @@ type Config struct {
 }
 type Scanner struct {
 	Config
-	report     model.Report
-	dirs       []string
-	sources    map[string]string
-	configs    map[string]string
-	processes  map[string][]int
-	copies     map[string]map[string]bool
-	tools      map[string]*model.Tool
-	brewPrefix string
-	casks      map[string]bool
-	uses       map[string][]string
+	report       model.Report
+	dirs         []string
+	sources      map[string]string
+	configs      map[string]string
+	processes    map[string][]int
+	copies       map[string]map[string]bool
+	tools        map[string]*model.Tool
+	brewPrefix   string
+	casks        map[string]bool
+	uses         map[string][]string
+	pathNames    map[string]bool
+	definingPATH bool
 }
 
 func Scan(c Config) model.Report {
 	s := &Scanner{Config: c, report: model.Report{Schema: 1, ScanStatus: "complete", SkippedSources: []string{}, Tools: []model.Tool{}, Findings: []model.Finding{}, SourceCounts: map[string]int{}, LevelCounts: map[string]int{}, OtherContexts: []string{}, Notes: []string{messages.HashNotice, messages.ReferenceCaution, messages.DiscoveryScope}, Actions: []model.Action{}, UntrustedText: []string{}}, sources: map[string]string{}, configs: map[string]string{}, processes: map[string][]int{}, copies: map[string]map[string]bool{}, tools: map[string]*model.Tool{}, casks: map[string]bool{}, uses: map[string][]string{}}
+	s.pathNames = map[string]bool{}
 	s.loadConfigs()
 	s.shell()
 	s.dirs = filepath.SplitList(s.Path)
@@ -70,27 +73,33 @@ func Scan(c Config) model.Report {
 		}
 	}
 	// Discover PATH entries, alternate nvm versions, Framework executables and casks.
+	s.definingPATH = true
 	for _, d := range s.dirs {
 		s.bin(d)
 	}
+	s.definingPATH = false
 	for _, pattern := range []string{s.Home + "/.nvm/versions/node/*/bin", "/Library/Frameworks/Python.framework/Versions/*/bin", s.brewPrefix + "/Cellar/*/*/bin", s.brewPrefix + "/Caskroom/*/*"} {
 		paths, _ := s.FS.Glob(pattern)
 		for _, p := range paths {
 			if strings.Contains(p, "/Caskroom/") {
+				if s.Why == "" {
+					continue
+				}
 				s.walk(p, 3, false)
 			} else {
 				s.bin(p)
 			}
 		}
 	}
-	for _, root := range []string{"/Applications", s.Home + "/Applications"} {
-		s.walk(root, 9, true)
-	}
-	s.walk(s.Home+"/Library/Application Support", 5, true)
-	// ps can reveal bundled executable copies in deeper or versioned locations.
-	for p := range s.processes {
-		if strings.Contains(p, ".app/") || strings.HasPrefix(p, s.Home+"/Library/Application Support/") {
-			s.add(p)
+	// Only why searches application trees, and only for PATH-defined names.
+	if s.Why != "" && s.pathNames[s.Why] {
+		for _, root := range []string{"/Applications", s.Home + "/Applications", s.Home + "/Library/Application Support"} {
+			s.walk(root, 9, true)
+		}
+		for p := range s.processes {
+			if s.embedded(p) && s.pathNames[filepath.Base(p)] && s.executableHeader(p) {
+				s.add(p)
+			}
 		}
 	}
 	names := []string{}
@@ -227,7 +236,7 @@ func (s *Scanner) walk(p string, depth int, app bool) {
 				continue
 			}
 			s.walk(q, depth-1, app)
-		} else if !app || strings.Contains(q, ".app/") || strings.HasPrefix(q, s.Home+"/Library/Application Support/") {
+		} else if s.pathNames[v.Name()] && (!s.embedded(q) || s.executableHeader(q)) {
 			s.add(q)
 		}
 	}
@@ -237,9 +246,18 @@ func (s *Scanner) add(p string) {
 	if s.Why != "" && name != s.Why {
 		return
 	}
+	if !s.definingPATH && !s.pathNames[name] {
+		return
+	}
 	info, e := s.FS.Stat(p)
 	if e != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0111 == 0 {
 		return
+	}
+	if s.embedded(p) && !s.executableHeader(p) {
+		return
+	}
+	if s.definingPATH {
+		s.pathNames[name] = true
 	}
 	if s.copies[name] == nil {
 		s.copies[name] = map[string]bool{}
@@ -657,4 +675,25 @@ func (s *Scanner) references(c *model.Copy) {
 			c.References = append(c.References, model.Reference{Kind: "brew-dependent", Location: ref, Detail: messages.BrewDependentDetail})
 		}
 	}
+}
+
+func (s *Scanner) embedded(p string) bool {
+	return strings.Contains(p, ".app/") || strings.HasPrefix(p, s.Home+"/Library/Application Support/")
+}
+func (s *Scanner) executableHeader(p string) bool {
+	b, e := s.FS.ReadHead(p, 4)
+	if e != nil {
+		return false
+	}
+	if len(b) >= 2 && string(b[:2]) == "#!" {
+		return true
+	}
+	if len(b) < 4 {
+		return false
+	}
+	switch string(b[:4]) {
+	case "\xfe\xed\xfa\xce", "\xce\xfa\xed\xfe", "\xfe\xed\xfa\xcf", "\xcf\xfa\xed\xfe", "\xca\xfe\xba\xbe", "\xbe\xba\xfe\xca", "\xca\xfe\xba\xbf", "\xbf\xba\xfe\xca":
+		return true
+	}
+	return false
 }

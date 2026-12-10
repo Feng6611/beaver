@@ -108,7 +108,7 @@ var LevelNames = map[string]string{
 
 // Runtime errors, metadata normalization and bounded discovery notices.
 const RuntimeError = "Runtime error: %v\n"
-const DiscoveryScope = "Discovery: PATH; nvm and Framework bins; Cellar bins; Caskroom depth 4; Applications depth 10; Application Support depth 6; exact ps executable paths. Deeper unobserved copies may exist."
+const DiscoveryScope = "Tools are defined by executable names on PATH. Application copies are searched only for why, by matching name and Mach-O/shebang header."
 const PythonVersionSource = "Python Framework Info.plist (numeric release prefix)"
 const UnknownVersion = "unknown"
 

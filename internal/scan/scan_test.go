@@ -1,7 +1,11 @@
 package scan
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"github.com/Feng6611/muster/internal/report"
 	"github.com/Feng6611/muster/internal/run"
 	"os"
 	"path/filepath"
@@ -27,6 +31,7 @@ func (f mappedFS) EvalSymlinks(p string) (string, error) {
 	rel, e := filepath.Rel(f.root, v)
 	return "/" + rel, e
 }
+func (f mappedFS) ReadHead(p string, n int) ([]byte, error) { return f.OSFS.ReadHead(f.p(p), n) }
 func (f mappedFS) Glob(p string) ([]string, error) {
 	a, e := filepath.Glob(f.p(p))
 	for i, v := range a {
@@ -75,6 +80,12 @@ func TestAdaptersAndResolution(t *testing.T) {
 	got := Scan(cfg)
 	if got.ScanStatus != "complete" {
 		t.Fatal(got.SkippedSources)
+	}
+	for _, name := range []string{"claude", "store", "worker"} {
+		c := cfg
+		c.Why = name
+		extra := Scan(c)
+		got.Tools = append(got.Tools, extra.Tools...)
 	}
 	seen := map[string]bool{}
 	for _, tool := range got.Tools {
@@ -147,5 +158,89 @@ func TestWhyAndNoTrace(t *testing.T) {
 		if strings.Contains(c, "-xlic") {
 			t.Fatal(c)
 		}
+	}
+}
+
+type resourceFS struct {
+	FS
+	resource os.DirEntry
+	count    int
+	appReads int
+}
+
+func (f *resourceFS) ReadDir(p string) ([]os.DirEntry, error) {
+	if strings.HasPrefix(p, "/Applications") {
+		f.appReads++
+		es := make([]os.DirEntry, f.count)
+		for i := range es {
+			es[i] = namedResource{DirEntry: f.resource, name: fmt.Sprintf("preset-%d.lrtemplate", i)}
+		}
+		return es, nil
+	}
+	return f.FS.ReadDir(p)
+}
+
+type namedResource struct {
+	os.DirEntry
+	name string
+}
+
+func (e namedResource) Name() string { return e.name }
+func TestDoctorDoesNotEnumerateAppResources(t *testing.T) {
+	cfg, _ := fixture(t)
+	var scenario struct {
+		Count int    `json:"count"`
+		Name  string `json:"name"`
+	}
+	b, e := os.ReadFile("../../testdata/resources/scenario.json")
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = json.Unmarshal(b, &scenario); e != nil {
+		t.Fatal(e)
+	}
+	es, e := os.ReadDir("../../testdata/resources")
+	if e != nil {
+		t.Fatal(e)
+	}
+	var resource os.DirEntry
+	for _, e := range es {
+		if e.Name() == scenario.Name {
+			resource = e
+		}
+	}
+	if resource == nil {
+		t.Fatal("missing fixture")
+	}
+	f := &resourceFS{FS: cfg.FS, resource: resource, count: scenario.Count}
+	cfg.FS = f
+	got := Scan(cfg)
+	if f.appReads != 0 {
+		t.Fatalf("broad scan enumerated %d application directories", f.appReads)
+	}
+	for _, tool := range got.Tools {
+		if strings.HasSuffix(tool.Name, ".lrtemplate") {
+			t.Fatal("resource admitted as a tool")
+		}
+	}
+	var text, js bytes.Buffer
+	if e := report.Write(&text, got, "doctor", false, false); e != nil {
+		t.Fatal(e)
+	}
+	if e := report.Write(&js, got, "doctor", false, true); e != nil {
+		t.Fatal(e)
+	}
+	if text.Len() > 200000 || js.Len() > 200000 {
+		t.Fatalf("oversized report: text=%d json=%d", text.Len(), js.Len())
+	}
+}
+func TestExecutableHeaders(t *testing.T) {
+	cfg, _ := fixture(t)
+	s := Scanner{Config: cfg}
+	if !s.executableHeader("/Applications/Claude.app/Contents/Resources/claude") {
+		t.Fatal("shebang rejected")
+	}
+	if s.executableHeader("/Applications/Claude.app/Contents/Info.plist") {
+		t.Fatal("data accepted")
 	}
 }
