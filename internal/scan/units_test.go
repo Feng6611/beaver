@@ -72,3 +72,19 @@ func TestPythonFormulaWithActiveHelperHasNoAction(t *testing.T) {
 		t.Fatal("blocked unit lacks explanation")
 	}
 }
+
+func TestLookalikePathsDoNotCreateManagerUnits(t *testing.T) {
+	for _, p := range []string{"/tmp/Cellar/package/1/bin/tool", "/tmp/.nvm/versions/node/v20/bin/node"} {
+		k, _, _ := unitIdentity(model.Copy{RealPath: p, Channel: "manual"})
+		if k != "manual" {
+			t.Fatal("invented manager ownership", k, p)
+		}
+	}
+}
+func TestCaskBundleAndEmbeddedHelperShareUnit(t *testing.T) {
+	r := model.Report{Tools: []model.Tool{{Name: "main", Copies: []model.Copy{{Channel: "brew-cask", OwnerDetail: "test-cask", RealPath: "/Applications/Test.app/Contents/MacOS/Test"}}}, {Name: "helper", Copies: []model.Copy{{Channel: "app-bundled", RealPath: "/Applications/Test.app/Contents/Resources/helper"}}}}}
+	buildInstallUnits(&r)
+	if len(r.Units) != 1 || r.Units[0].Kind != "brew-cask" {
+		t.Fatal(r.Units)
+	}
+}

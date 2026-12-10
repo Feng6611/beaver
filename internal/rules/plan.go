@@ -120,7 +120,12 @@ func PlanFor(r model.Report, target string) []model.Action {
 		}
 	}
 	out := []model.Action{}
+	seen := map[string]bool{}
 	for _, u := range r.Units {
+		if u.ID == "" || seen[u.ID] {
+			continue
+		}
+		seen[u.ID] = true
 		if target != "" && !selected[u.ID] {
 			continue
 		}

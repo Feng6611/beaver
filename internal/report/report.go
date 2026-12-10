@@ -109,6 +109,10 @@ func Write(w io.Writer, r model.Report, command string, all, jsonOutput bool) er
 // Broad diagnostic reports focus on distinct executable files. why and list
 // --all retain every alias path for inspection. Both encodings use this view.
 func visibleReport(r model.Report, command string, all bool) model.Report {
+	r.Tools = append([]model.Tool{}, r.Tools...)
+	for i := range r.Tools {
+		r.Tools[i].UnitCount = model.ProviderCount(r.Tools[i])
+	}
 	if command != "doctor" && (command != "list" || all) {
 		return r
 	}
@@ -120,6 +124,19 @@ func visibleReport(r model.Report, command string, all bool) model.Report {
 		}
 	}
 	r.Tools = tools
+	selected := map[string]bool{}
+	for _, t := range tools {
+		for _, c := range t.Copies {
+			selected[c.UnitID] = true
+		}
+	}
+	units := []model.InstallUnit{}
+	for _, u := range r.Units {
+		if selected[u.ID] {
+			units = append(units, u)
+		}
+	}
+	r.Units = units
 	return r
 }
 

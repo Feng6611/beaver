@@ -98,3 +98,11 @@ func TestPlanDoesNotEmitToolInventory(t *testing.T) {
 		}
 	}
 }
+
+func TestBroadReportOnlyIncludesRelevantUnits(t *testing.T) {
+	r := model.Report{Units: []model.InstallUnit{{ID: "one"}, {ID: "two"}, {ID: "unrelated"}}, Tools: []model.Tool{{Name: "node", Copies: []model.Copy{{UnitID: "one"}, {UnitID: "two"}}}}}
+	got := visibleReport(r, "doctor", false)
+	if len(got.Units) != 2 || got.Tools[0].UnitCount != 2 {
+		t.Fatal(got)
+	}
+}

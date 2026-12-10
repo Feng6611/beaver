@@ -91,3 +91,10 @@ func TestProfileUsesStderrAndPreservesJSON(t *testing.T) {
 		t.Fatal("profiling corrupted output or omitted stages")
 	}
 }
+
+func TestWhyAliasesDoNotCountAsDuplicates(t *testing.T) {
+	r := model.Report{ScanStatus: "complete", Tools: []model.Tool{{Copies: []model.Copy{{UnitID: "same", Level: "active"}, {UnitID: "same", Level: "in-use"}}}}}
+	if got := exitCode(r, "why"); got != 0 {
+		t.Fatal(got)
+	}
+}

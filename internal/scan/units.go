@@ -24,10 +24,10 @@ func treeRoot(p, marker string, parts int) string {
 }
 func unitIdentity(c model.Copy) (kind, owner, root string) {
 	p := c.RealPath
-	if root = treeRoot(p, "/Cellar/", 1); root != "" {
+	if root = treeRoot(p, "/Cellar/", 1); root != "" && (c.Channel == "brew-formula" || c.Channel == "npm-global" && (strings.HasPrefix(p, "/opt/homebrew/Cellar/") || strings.HasPrefix(p, "/usr/local/Cellar/"))) {
 		return "brew-formula", filepath.Base(root), root
 	}
-	if root = treeRoot(p, "/Caskroom/", 1); root != "" {
+	if root = treeRoot(p, "/Caskroom/", 1); root != "" && (c.Channel == "brew-cask" || strings.HasPrefix(p, "/opt/homebrew/Caskroom/") || strings.HasPrefix(p, "/usr/local/Caskroom/")) {
 		return "brew-cask", filepath.Base(root), root
 	}
 	if root = treeRoot(p, "/Python.framework/Versions/", 1); root != "" && strings.HasPrefix(p, "/Library/Frameworks/") {
@@ -38,13 +38,16 @@ func unitIdentity(c model.Copy) (kind, owner, root string) {
 		prefix := strings.Split(p, "/lib/node_modules/")[0]
 		return "npm-global", c.OwnerDetail, prefix + "/lib/node_modules/" + c.OwnerDetail
 	}
-	if nvm != "" {
+	if nvm != "" && (c.Channel == "nvm-node" || c.Channel == "npm-global") {
 		return "nvm-node", filepath.Base(nvm), nvm
 	}
 	if c.Channel == "pkg" {
 		return "pkg", c.OwnerDetail, filepath.Dir(filepath.Dir(p))
 	}
 	if c.Channel == "brew-cask" {
+		if i := strings.Index(p, ".app/"); i >= 0 {
+			return c.Channel, c.OwnerDetail, p[:i+4]
+		}
 		return c.Channel, c.OwnerDetail, c.OwnerDetail
 	}
 	if i := strings.Index(p, ".app/"); i >= 0 {
@@ -58,6 +61,17 @@ func unitIdentity(c model.Copy) (kind, owner, root string) {
 func buildInstallUnits(r *model.Report) {
 	units := map[string]*model.InstallUnit{}
 	runtimes := map[string]model.InstallUnit{}
+	caskApps := map[string]model.InstallUnit{}
+	for _, t := range r.Tools {
+		for _, c := range t.Copies {
+			if c.Channel == "brew-cask" {
+				k, o, root := unitIdentity(c)
+				if strings.HasSuffix(root, ".app") {
+					caskApps[root] = model.InstallUnit{Kind: k, OwnerDetail: o, Root: root}
+				}
+			}
+		}
+	}
 	for _, t := range r.Tools {
 		if t.Name != "node" {
 			continue
@@ -81,6 +95,9 @@ func buildInstallUnits(r *model.Report) {
 		for ci := range t.Copies {
 			c := &t.Copies[ci]
 			kind, owner, root := unitIdentity(*c)
+			if app, ok := caskApps[root]; ok {
+				kind, owner = app.Kind, app.OwnerDetail
+			}
 			builtinNpm := c.Channel == "npm-global" && (c.OwnerDetail == "npm" || c.OwnerDetail == "corepack" || c.OwnerDetail == "npx")
 			if builtinNpm {
 				prefix := strings.Split(c.RealPath, "/lib/node_modules/")[0]
@@ -96,7 +113,7 @@ func buildInstallUnits(r *model.Report) {
 				key = owner
 			}
 			c.UnitID = kind + ":" + key
-			component := builtinNpm || kind == "nvm-node" && (t.Name == "npm" || t.Name == "npx" || t.Name == "corepack" || c.OwnerDetail == "npm" || c.OwnerDetail == "corepack")
+			component := builtinNpm || (kind == "nvm-node" || kind == "brew-formula" && (owner == "node" || strings.HasPrefix(owner, "node@"))) && (t.Name == "npm" || t.Name == "npx" || t.Name == "corepack" || c.OwnerDetail == "npm" || c.OwnerDetail == "corepack")
 			if (kind == "python-framework" || kind == "brew-formula" && strings.HasPrefix(owner, "python")) && pythonHelper.MatchString(t.Name) {
 				component = true
 			}

@@ -77,6 +77,23 @@ func execute(args []string, out, errout io.Writer, cfg scan.Config) int {
 	renderStart := time.Now()
 	if cmd == "fix" {
 		r.Actions = rules.PlanFor(r, target)
+		if target != "" {
+			selected := map[string]bool{}
+			for _, tool := range r.Tools {
+				if tool.Name == target {
+					for _, copy := range tool.Copies {
+						selected[copy.UnitID] = true
+					}
+				}
+			}
+			units := []model.InstallUnit{}
+			for _, unit := range r.Units {
+				if selected[unit.ID] {
+					units = append(units, unit)
+				}
+			}
+			r.Units = units
+		}
 	}
 	if err := report.Write(out, r, cmd, all, j); err != nil {
 		fmt.Fprintf(errout, report.RuntimeError, err)
