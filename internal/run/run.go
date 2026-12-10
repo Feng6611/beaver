@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -64,17 +65,23 @@ func allowed(n string, a []string) bool {
 	case "plutil":
 		return len(a) == 5 && a[0] == "-convert" && a[1] == "xml1" && a[2] == "-o" && a[3] == "-"
 	case "zsh":
-		return (len(a) == 2 && ((a[0] == "-lic" && a[1] == "print -r -- $PATH") || (a[0] == "-xlic" && a[1] == "exit"))) || (len(a) == 2 && a[0] == "-ic" && strings.HasPrefix(a[1], "whence -w "))
+		return (len(a) == 2 && ((a[0] == "-lic" && a[1] == "print -r -- $PATH") || (a[0] == "-xlic" && a[1] == "exit"))) || (len(a) == 2 && a[0] == "-ic" && regexp.MustCompile(`^whence -w ([a-zA-Z0-9_][a-zA-Z0-9_.+-]*); alias [a-zA-Z0-9_][a-zA-Z0-9_.+-]*$`).MatchString(a[1]))
 	}
 	return false
 }
 
 // cappedBuffer drains output while retaining a bounded prefix.
-type cappedBuffer struct{ bytes.Buffer }
+type cappedBuffer struct {
+	bytes.Buffer
+	truncated bool
+}
 
 func (b *cappedBuffer) Write(p []byte) (int, error) {
 	n := len(p)
 	remaining := 8*1024*1024 - b.Len()
+	if len(p) > remaining {
+		b.truncated = true
+	}
 	if remaining > 0 {
 		if len(p) > remaining {
 			p = p[:remaining]
@@ -88,6 +95,16 @@ func (OS) Run(name string, args ...string) Result {
 	if !allowed(n, args) {
 		return Result{Err: fmt.Errorf(messages.CommandRejected, n)}
 	}
+	// System tools must not be resolved from the scanned PATH.
+	trusted := map[string]string{"ps": "/bin/ps", "launchctl": "/bin/launchctl", "pkgutil": "/usr/sbin/pkgutil", "plutil": "/usr/bin/plutil", "zsh": "/bin/zsh"}
+	if fixed, ok := trusted[n]; ok {
+		if name != n && name != fixed {
+			return Result{Err: fmt.Errorf(messages.CommandRejected, n)}
+		}
+		name = fixed
+	} else if n == "brew" && name != "/opt/homebrew/bin/brew" && name != "/usr/local/bin/brew" {
+		return Result{Err: fmt.Errorf(messages.CommandRejected, n)}
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), Timeout(n))
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
@@ -97,5 +114,8 @@ func (OS) Run(name string, args ...string) Result {
 	cmd.Stdout = &out
 	cmd.Stderr = &errout
 	err := cmd.Run()
+	if err == nil && (out.truncated || errout.truncated) {
+		err = fmt.Errorf("%s", messages.CommandOutputLimit)
+	}
 	return Result{Stdout: out.String(), Stderr: errout.String(), Err: err, TimedOut: ctx.Err() == context.DeadlineExceeded}
 }

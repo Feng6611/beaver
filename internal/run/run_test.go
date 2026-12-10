@@ -36,3 +36,17 @@ func TestRejectedExecution(t *testing.T) {
 		t.Fatal("executed scanned program")
 	}
 }
+
+func TestSpoofedSystemToolRejected(t *testing.T) {
+	if (OS{}).Run("/tmp/ps", "-axo", "pid=,comm=").Err == nil {
+		t.Fatal("untrusted executable accepted")
+	}
+}
+func TestCaptureLimit(t *testing.T) {
+	var b cappedBuffer
+	p := make([]byte, 9*1024*1024)
+	n, e := b.Write(p)
+	if e != nil || n != len(p) || !b.truncated || b.Len() != 8*1024*1024 {
+		t.Fatal("capture limit not enforced")
+	}
+}

@@ -111,6 +111,6 @@ const RuntimeError = "Runtime error: %v\n"
 const DiscoveryScope = "Discovery: PATH; nvm and Framework bins; Cellar bins; Caskroom depth 4; Applications depth 10; Application Support depth 6; exact ps executable paths. Deeper unobserved copies may exist."
 const PythonVersionSource = "Python Framework Info.plist (numeric release prefix)"
 const UnknownVersion = "unknown"
-const PartialMarker = "partial"
-const AppCountPrefix = "app:"
-const PackageCountPrefix = "package:"
+
+// Runner diagnostics: output was bounded rather than accepted as complete facts.
+const CommandOutputLimit = "command output exceeded capture limit"
