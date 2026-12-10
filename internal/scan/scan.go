@@ -150,7 +150,6 @@ func Scan(c Config) model.Report {
 			}
 			s.references(c)
 			c.Level, c.LevelReasons = rules.Classify(*c)
-			s.report.LevelCounts[c.Level]++
 			s.report.SourceCounts[c.Channel]++
 		}
 		if s.Why != "" {
@@ -177,6 +176,12 @@ func Scan(c Config) model.Report {
 	}
 	if s.Why != "" && len(s.report.Tools) == 0 {
 		s.report.Notes = append(s.report.Notes, messages.NoExecutablePrefix+s.Why+messages.NoExecutableSuffix)
+	}
+	synchronizeCopies(&s.report)
+	for _, t := range s.report.Tools {
+		for _, c := range t.Copies {
+			s.report.LevelCounts[c.Level]++
+		}
 	}
 	return s.report
 }
@@ -725,4 +730,38 @@ func (s *Scanner) pkgReceipt(real string) map[string]string {
 	}
 	s.pkgReceipts[real] = vals
 	return vals
+}
+
+// Preserve rule precedence while applying the strongest observed classification
+// and the union of references to every spelling of the same physical file.
+func synchronizeCopies(r *model.Report) {
+	rank := map[string]int{"protected": 0, "app-bundled": 1, "active": 2, "in-use": 3, "review": 4, "removable": 5, "untouched": 6}
+	groups := map[string][]*model.Copy{}
+	for i := range r.Tools {
+		for j := range r.Tools[i].Copies {
+			c := &r.Tools[i].Copies[j]
+			groups[c.RealPath] = append(groups[c.RealPath], c)
+		}
+	}
+	for _, group := range groups {
+		best := group[0]
+		refs := []model.Reference{}
+		seen := map[model.Reference]bool{}
+		for _, c := range group {
+			if rank[c.Level] < rank[best.Level] {
+				best = c
+			}
+			for _, ref := range c.References {
+				if !seen[ref] {
+					seen[ref] = true
+					refs = append(refs, ref)
+				}
+			}
+		}
+		for _, c := range group {
+			c.Level = best.Level
+			c.LevelReasons = append([]string{}, best.LevelReasons...)
+			c.References = append([]model.Reference{}, refs...)
+		}
+	}
 }

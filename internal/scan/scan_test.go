@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Feng6611/muster/internal/model"
 	"github.com/Feng6611/muster/internal/report"
 	"github.com/Feng6611/muster/internal/run"
 	"os"
@@ -280,5 +281,24 @@ func TestFrameworkReceiptUsesRealVolumeRelativePath(t *testing.T) {
 	}
 	if !absolute || !relative {
 		t.Fatal(r.calls)
+	}
+}
+
+func TestRealPathSharesStrictestLevelAndReferences(t *testing.T) {
+	ref := model.Reference{Kind: "path-reference", Location: "/fixture/config"}
+	r := model.Report{Tools: []model.Tool{{Name: "python3", Copies: []model.Copy{{RealPath: "/framework/python3", Level: "review"}, {RealPath: "/framework/python3", Level: "in-use", References: []model.Reference{ref}}}}, {Name: "python3.10", Copies: []model.Copy{{RealPath: "/framework/python3", Level: "removable"}}}}}
+	synchronizeCopies(&r)
+	for _, tool := range r.Tools {
+		for _, c := range tool.Copies {
+			if c.Level != "in-use" || len(c.References) != 1 || c.References[0] != ref {
+				t.Fatal(c)
+			}
+		}
+	}
+	// Active and system precedence still win exactly as in rules.Classify.
+	r.Tools[0].Copies[0].Level = "protected"
+	synchronizeCopies(&r)
+	if r.Tools[1].Copies[0].Level != "protected" {
+		t.Fatal("precedence changed")
 	}
 }
