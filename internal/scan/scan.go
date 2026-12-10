@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -41,6 +42,10 @@ type Scanner struct {
 	pathNames    map[string]bool
 	definingPATH bool
 	pkgReceipts  map[string]map[string]string
+	accessMu     sync.Mutex
+	denied       map[string]bool
+	unavailable  map[string]bool
+	excluded     map[string]bool
 }
 
 func Scan(c Config) model.Report {
@@ -99,7 +104,8 @@ func Scan(c Config) model.Report {
 	}
 	s.definingPATH = false
 	for _, pattern := range []string{s.Home + "/.nvm/versions/node/*/bin", "/Library/Frameworks/Python.framework/Versions/*/bin", s.brewPrefix + "/Cellar/*/*/bin", s.brewPrefix + "/Caskroom/*/*"} {
-		paths, _ := s.FS.Glob(pattern)
+		paths, e := s.FS.Glob(pattern)
+		s.accessError(pattern, e)
 		for _, p := range paths {
 			if strings.Contains(p, "/Caskroom/") {
 				if s.Why == "" {
@@ -190,6 +196,7 @@ func Scan(c Config) model.Report {
 			s.report.LevelCounts[c.Level]++
 		}
 	}
+	s.finalizeCoverage()
 	stage("synchronization")
 	return s.report
 }
@@ -214,11 +221,11 @@ func (s *Scanner) command(source, n string, a ...string) string {
 	}
 	return r.Stdout
 }
-func (s *Scanner) exists(p string) bool { _, e := s.FS.Stat(p); return e == nil }
+func (s *Scanner) exists(p string) bool { _, e := s.FS.Stat(p); s.accessError(p, e); return e == nil }
 func (s *Scanner) read(p string) string {
 	b, e := s.FS.ReadFile(p)
 	if e != nil && !os.IsNotExist(e) {
-		s.partial(messages.ReadSource + p)
+		s.accessError(p, e)
 	}
 	return string(b)
 }
@@ -229,7 +236,7 @@ func (s *Scanner) bin(p string) {
 	entries, e := s.FS.ReadDir(p)
 	if e != nil {
 		if !os.IsNotExist(e) {
-			s.partial(messages.DirectorySource + p)
+			s.accessError(p, e)
 		}
 		return
 	}
@@ -240,13 +247,16 @@ func (s *Scanner) bin(p string) {
 	}
 }
 func (s *Scanner) walk(p string, depth int, app bool) {
+	if s.skipPrivacy(p) {
+		return
+	}
 	if depth < 0 {
 		return
 	}
 	es, e := s.FS.ReadDir(p)
 	if e != nil {
 		if !os.IsNotExist(e) {
-			s.partial(messages.DirectorySource + p)
+			s.accessError(p, e)
 		}
 		return
 	}
@@ -271,6 +281,7 @@ func (s *Scanner) add(p string) {
 		return
 	}
 	info, e := s.FS.Stat(p)
+	s.accessError(p, e)
 	if e != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0111 == 0 {
 		return
 	}
@@ -289,7 +300,7 @@ func (s *Scanner) add(p string) {
 	s.copies[name][p] = true
 	real, e := s.FS.EvalSymlinks(p)
 	if e != nil {
-		s.partial(messages.SymlinkSource + p)
+		s.accessError(p, e)
 		return
 	}
 	c := model.Copy{Path: p, RealPath: real, PathIndex: -1, PathSource: "unknown", Channel: "manual", ChannelEvidence: messages.ManualEvidence, UpdateBy: "unknown", Resolution: "not-on-path", RunningPIDs: []int{}, References: []model.Reference{}, TakesWithIt: []string{}}
@@ -468,6 +479,7 @@ func (s *Scanner) classify(c *model.Copy) {
 }
 func (s *Scanner) packageCount(p string) []string {
 	es, e := s.FS.ReadDir(p)
+	s.accessError(p, e)
 	if e != nil {
 		return nil
 	}
@@ -475,6 +487,7 @@ func (s *Scanner) packageCount(p string) []string {
 }
 func (s *Scanner) nodePackages(c *model.Copy, prefix string) {
 	es, e := s.FS.ReadDir(prefix + "/lib/node_modules")
+	s.accessError(prefix+"/lib/node_modules", e)
 	if e != nil {
 		return
 	}
@@ -483,7 +496,8 @@ func (s *Scanner) nodePackages(c *model.Copy, prefix string) {
 			continue
 		}
 		if strings.HasPrefix(v.Name(), "@") {
-			subs, _ := s.FS.ReadDir(prefix + "/lib/node_modules/" + v.Name())
+			subs, e := s.FS.ReadDir(prefix + "/lib/node_modules/" + v.Name())
+			s.accessError(prefix+"/lib/node_modules/"+v.Name(), e)
 			for _, sub := range subs {
 				if strings.HasPrefix(sub.Name(), ".") {
 					continue
@@ -579,7 +593,7 @@ func (s *Scanner) pathFacts() {
 		if os.IsNotExist(e) {
 			kind = "path-missing-dir"
 		} else if e != nil {
-			s.partial(messages.PathStatSource + d)
+			s.accessError(d, e)
 		} else if !info.IsDir() {
 			kind = "path-not-a-dir"
 		}
@@ -597,7 +611,8 @@ func (s *Scanner) loadConfigs() {
 		q := filepath.Join(s.Home, p)
 		s.configs[q] = s.read(q)
 	}
-	agents, _ := s.FS.Glob(s.Home + "/Library/LaunchAgents/*.plist")
+	agents, e := s.FS.Glob(s.Home + "/Library/LaunchAgents/*.plist")
+	s.accessError(s.Home+"/Library/LaunchAgents/*.plist", e)
 	for _, p := range agents {
 		s.configs[p] = s.read(p)
 		if strings.HasPrefix(s.configs[p], "bplist") {
@@ -605,7 +620,8 @@ func (s *Scanner) loadConfigs() {
 		}
 	}
 	for _, d := range []string{s.Home + "/bin", s.Home + "/.local/bin"} {
-		es, _ := s.FS.ReadDir(d)
+		es, e := s.FS.ReadDir(d)
+		s.accessError(d, e)
 		for _, e := range es {
 			if e.IsDir() {
 				continue
@@ -613,7 +629,7 @@ func (s *Scanner) loadConfigs() {
 			p := filepath.Join(d, e.Name())
 			head, e := s.FS.ReadHead(p, 4096)
 			if e != nil && !os.IsNotExist(e) {
-				s.partial(messages.ReadSource + p)
+				s.accessError(p, e)
 			}
 			b := string(head)
 			if strings.HasPrefix(b, "#!") {
@@ -626,7 +642,7 @@ func (s *Scanner) loadConfigs() {
 		es, e := s.FS.ReadDir(p)
 		if e != nil {
 			if !os.IsNotExist(e) {
-				s.partial(messages.ProjectScanSource + p)
+				s.accessError(p, e)
 			}
 			return
 		}
@@ -690,6 +706,7 @@ func (s *Scanner) embedded(p string) bool {
 }
 func (s *Scanner) executableHeader(p string) bool {
 	b, e := s.FS.ReadHead(p, 4)
+	s.accessError(p, e)
 	if e != nil {
 		return false
 	}

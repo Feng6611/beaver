@@ -129,3 +129,8 @@ const TraceTimeout = "shell PATH trace: timeout"
 
 // Optional diagnostic timings, sent to stderr when MUSTER_PROFILE=1.
 const ProfileLine = "profile stage=%s elapsed=%s\n"
+
+// Reference coverage when filesystem access is denied or deliberately excluded.
+const PermissionDeniedSummary = "permission denied: %d filesystem locations not checked"
+const UnavailableSummary = "read unavailable: %d filesystem locations not checked"
+const PrivacyExcludedSummary = "known system privacy directories excluded: %d locations not checked"
