@@ -471,9 +471,15 @@ func (s *Scanner) nodePackages(c *model.Copy, prefix string) {
 		return
 	}
 	for _, v := range es {
+		if strings.HasPrefix(v.Name(), ".") {
+			continue
+		}
 		if strings.HasPrefix(v.Name(), "@") {
 			subs, _ := s.FS.ReadDir(prefix + "/lib/node_modules/" + v.Name())
 			for _, sub := range subs {
+				if strings.HasPrefix(sub.Name(), ".") {
+					continue
+				}
 				c.TakesWithIt = append(c.TakesWithIt, v.Name()+"/"+sub.Name())
 			}
 		} else {

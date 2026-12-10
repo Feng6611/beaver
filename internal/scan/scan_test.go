@@ -302,3 +302,13 @@ func TestRealPathSharesStrictestLevelAndReferences(t *testing.T) {
 		t.Fatal("precedence changed")
 	}
 }
+
+func TestAssociatedPackagesExcludeHiddenEntries(t *testing.T) {
+	cfg, _ := fixture(t)
+	s := Scanner{Config: cfg}
+	c := model.Copy{}
+	s.nodePackages(&c, "/usr/local")
+	if len(c.TakesWithIt) != 1 || c.TakesWithIt[0] != "pnpm" {
+		t.Fatal(c.TakesWithIt)
+	}
+}
