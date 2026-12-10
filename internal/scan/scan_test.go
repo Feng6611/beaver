@@ -300,7 +300,7 @@ func TestFrameworkReceiptUsesRealVolumeRelativePath(t *testing.T) {
 
 func TestRealPathSharesStrictestLevelAndReferences(t *testing.T) {
 	ref := model.Reference{Kind: "path-reference", Location: "/fixture/config"}
-	r := model.Report{Tools: []model.Tool{{Name: "python3", Copies: []model.Copy{{RealPath: "/framework/python3", Level: "review"}, {RealPath: "/framework/python3", Level: "in-use", References: []model.Reference{ref}}}}, {Name: "python3.10", Copies: []model.Copy{{RealPath: "/framework/python3", Level: "removable"}}}}}
+	r := model.Report{Tools: []model.Tool{{Name: "python3", Copies: []model.Copy{{RealPath: "/framework/python3", Channel: "pkg", Level: "review"}, {RealPath: "/framework/python3", Level: "in-use", References: []model.Reference{ref}}}}, {Name: "python3.10", Copies: []model.Copy{{RealPath: "/framework/python3", Level: "removable"}}}}}
 	synchronizeCopies(&r)
 	for _, tool := range r.Tools {
 		for _, c := range tool.Copies {
@@ -310,7 +310,7 @@ func TestRealPathSharesStrictestLevelAndReferences(t *testing.T) {
 		}
 	}
 	// Active and system precedence still win exactly as in rules.Classify.
-	r.Tools[0].Copies[0].Level = "protected"
+	r.Tools[0].Copies[0].Channel = "system"
 	synchronizeCopies(&r)
 	if r.Tools[1].Copies[0].Level != "protected" {
 		t.Fatal("precedence changed")
@@ -324,5 +324,14 @@ func TestAssociatedPackagesExcludeHiddenEntries(t *testing.T) {
 	s.nodePackages(&c, "/usr/local")
 	if len(c.TakesWithIt) != 1 || c.TakesWithIt[0] != "pnpm" {
 		t.Fatal(c.TakesWithIt)
+	}
+}
+
+func TestActiveLevelBelongsOnlyToResolvedEntry(t *testing.T) {
+	r := model.Report{Tools: []model.Tool{{Name: "2to3", Copies: []model.Copy{{RealPath: "/framework/2to3", Channel: "pkg", Resolution: "active"}, {RealPath: "/framework/2to3", Channel: "pkg", Resolution: "shadowed"}, {RealPath: "/framework/2to3", Channel: "pkg", Resolution: "not-on-path"}}}}}
+	synchronizeCopies(&r)
+	copies := r.Tools[0].Copies
+	if copies[0].Level != "active" || copies[1].Level != "in-use" || copies[2].Level != "in-use" {
+		t.Fatal(copies)
 	}
 }

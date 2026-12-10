@@ -765,13 +765,12 @@ func synchronizeCopies(r *model.Report) {
 		}
 	}
 	for _, group := range groups {
-		best := group[0]
 		refs := []model.Reference{}
 		seen := map[model.Reference]bool{}
+		hasActive, running := false, false
 		for _, c := range group {
-			if rank[c.Level] < rank[best.Level] {
-				best = c
-			}
+			hasActive = hasActive || c.Resolution == "active"
+			running = running || c.Running
 			for _, ref := range c.References {
 				if !seen[ref] {
 					seen[ref] = true
@@ -779,12 +778,30 @@ func synchronizeCopies(r *model.Report) {
 				}
 			}
 		}
+		sharedLevel := "untouched"
+		sharedReasons := []string{}
 		for _, c := range group {
-			c.Level = best.Level
-			c.LevelReasons = append([]string{}, best.LevelReasons...)
 			c.References = append([]model.Reference{}, refs...)
+			c.Running = running
+			c.Level, c.LevelReasons = rules.Classify(*c)
+			candidate, reasons := c.Level, c.LevelReasons
+			if candidate == "active" || (hasActive && rank[candidate] > rank["in-use"]) {
+				candidate = "in-use"
+				reasons = []string{messages.ReasonActiveAlias}
+			}
+			if rank[candidate] < rank[sharedLevel] {
+				sharedLevel = candidate
+				sharedReasons = reasons
+			}
+		}
+		for _, c := range group {
+			if rank[sharedLevel] < rank[c.Level] {
+				c.Level = sharedLevel
+				c.LevelReasons = append([]string{}, sharedReasons...)
+			}
 		}
 	}
+
 }
 
 // Manager startup is relatively expensive. Fetch each formula once, with four

@@ -138,3 +138,6 @@ const PrivacyExcludedSummary = "known system privacy directories excluded: %d lo
 // Action-only fix --plan output, with target id and path summaries.
 const PlanHeading = "muster fix --plan — scan_status=%s\n"
 const UncheckedPrefix = "not checked: "
+
+// Shared physical file is selected by another PATH spelling.
+const ReasonActiveAlias = "same executable selected by another active PATH entry"
