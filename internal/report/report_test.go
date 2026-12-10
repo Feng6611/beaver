@@ -42,3 +42,16 @@ func TestReferenceScopeAppearsOnce(t *testing.T) {
 		t.Fatal("scope nested in copies")
 	}
 }
+
+func TestEmptyResolutionDetailsOmitted(t *testing.T) {
+	r := model.Report{Tools: []model.Tool{{Name: "node", Copies: []model.Copy{{Path: "/other/node", PathIndex: -1, PathSource: "unknown", Resolution: "not-on-path"}}}}}
+	var b bytes.Buffer
+	if e := Write(&b, r, "why", true, false); e != nil {
+		t.Fatal(e)
+	}
+	for _, bad := range []string{"(active=)", "PATH[-1]", "same_file_as="} {
+		if strings.Contains(b.String(), bad) {
+			t.Fatalf("printed %q", bad)
+		}
+	}
+}

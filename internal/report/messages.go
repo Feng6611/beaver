@@ -3,9 +3,12 @@ package report
 
 // Rendering templates: plain text reports.
 const ReportHeading = "muster %s — scan_status=%s\nTerminal resolution\n"
-const ToolHeading = "\n%s (active=%s)\n"
+const ToolHeading = "\n%s%s\n"
+const ToolActiveSuffix = " (active=%s)"
 const CopyRow = "  %s %s  %s  %s  running=%t  %s [%s]\n"
-const CopyDetails = "    real_path=%s same_file_as=%s resolution=%s\n    owner=%s evidence=%s update_by=%s PATH[%d]=%s\n"
+const CopyDetails = "    real_path=%s resolution=%s\n    owner=%s evidence=%s update_by=%s\n"
+const CopySameFile = "    same_file_as=%s\n"
+const CopyPathIndex = "    PATH[%d]=%s\n"
 const ReferenceRow = "    reference: %s (%s)\n"
 const ReferenceScope = "\nReferences checked: %s\nReferences not checked: %s\n"
 const ImpactRow = "    takes_with_it=%s\n"

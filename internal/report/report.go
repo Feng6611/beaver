@@ -33,7 +33,11 @@ func Write(w io.Writer, r model.Report, command string, all, jsonOutput bool) er
 		if command == "doctor" && len(t.Copies) < 2 {
 			continue
 		}
-		fmt.Fprintf(&b, ToolHeading, clean(t.Name), clean(t.ActiveCopyID))
+		active := ""
+		if t.ActiveCopyID != "" {
+			active = fmt.Sprintf(ToolActiveSuffix, clean(t.ActiveCopyID))
+		}
+		fmt.Fprintf(&b, ToolHeading, clean(t.Name), active)
 		folded := 0
 		for _, c := range t.Copies {
 			if command == "list" && !all && c.Resolution != "active" && !c.Running && len(c.References) == 0 && len(c.TakesWithIt) == 0 && c.PathSource != "inherited" {
@@ -55,7 +59,13 @@ func Write(w io.Writer, r model.Report, command string, all, jsonOutput bool) er
 			}
 			fmt.Fprintf(&b, CopyRow, mark, clean(c.Path), c.Channel, clean(v), c.Running, LevelNames[c.Level], clean(c.ID))
 			if command != "list" || all {
-				fmt.Fprintf(&b, CopyDetails, clean(c.RealPath), clean(c.SameFileAs), c.Resolution, clean(c.OwnerDetail), clean(c.ChannelEvidence), c.UpdateBy, c.PathIndex, clean(c.PathSource))
+				fmt.Fprintf(&b, CopyDetails, clean(c.RealPath), c.Resolution, clean(c.OwnerDetail), clean(c.ChannelEvidence), c.UpdateBy)
+				if c.SameFileAs != "" {
+					fmt.Fprintf(&b, CopySameFile, clean(c.SameFileAs))
+				}
+				if c.OnPath && c.PathIndex >= 0 {
+					fmt.Fprintf(&b, CopyPathIndex, c.PathIndex, clean(c.PathSource))
+				}
 				for _, ref := range c.References {
 					fmt.Fprintf(&b, ReferenceRow, clean(ref.Location), ref.Kind)
 				}
