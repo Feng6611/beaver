@@ -45,6 +45,7 @@ func (f mappedFS) Glob(p string) ([]string, error) {
 
 type fakeRunner struct {
 	mu           sync.Mutex
+	noReceipt    bool
 	calls        []string
 	timeout      bool
 	traceTimeout bool
@@ -54,6 +55,9 @@ type fakeRunner struct {
 func (f *fakeRunner) Run(n string, a ...string) run.Result {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if n == "pkgutil" && f.noReceipt {
+		return run.Result{Stdout: "volume: /\npath: fixture"}
+	}
 	key := filepath.Base(n) + " " + strings.Join(a, " ")
 	f.calls = append(f.calls, key)
 	if n == "zsh" && f.traceTimeout {
@@ -333,5 +337,26 @@ func TestActiveLevelBelongsOnlyToResolvedEntry(t *testing.T) {
 	copies := r.Tools[0].Copies
 	if copies[0].Level != "active" || copies[1].Level != "in-use" || copies[2].Level != "in-use" {
 		t.Fatal(copies)
+	}
+}
+
+func TestFrameworkWithoutReceiptUsesLayoutEvidence(t *testing.T) {
+	cfg, r := fixture(t)
+	r.noReceipt = true
+	cfg.Why = "python3"
+	got := Scan(cfg)
+	found := false
+	for _, tool := range got.Tools {
+		for _, c := range tool.Copies {
+			if strings.HasPrefix(c.RealPath, "/Library/Frameworks/Python.framework/Versions/") {
+				found = true
+				if c.Channel != "manual" || c.OwnerDetail != "python.org Framework layout (no installer receipt)" || !strings.Contains(c.ChannelEvidence, "real_path under /Library/Frameworks/") {
+					t.Fatal(c)
+				}
+			}
+		}
+	}
+	if !found {
+		t.Fatal("missing Framework fixture")
 	}
 }

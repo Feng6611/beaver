@@ -141,3 +141,7 @@ const UncheckedPrefix = "not checked: "
 
 // Shared physical file is selected by another PATH spelling.
 const ReasonActiveAlias = "same executable selected by another active PATH entry"
+
+// Framework layout ownership is weaker evidence than an installer receipt.
+const FrameworkLayoutOwner = "python.org Framework layout (no installer receipt)"
+const FrameworkLayoutEvidence = "real_path under /Library/Frameworks/Python.framework/Versions/; pkgutil found no installer receipt for canonical and volume-relative paths"

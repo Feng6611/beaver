@@ -450,6 +450,10 @@ func (s *Scanner) classify(c *model.Copy) {
 	}
 	if strings.HasPrefix(p, "/usr/local/") || strings.Contains(p, "Python.framework/") {
 		vals := s.pkgReceipt(p)
+		if vals["pkgid"] == "" && vals["_lookup_failed"] == "" && strings.HasPrefix(p, "/Library/Frameworks/Python.framework/Versions/") {
+			c.OwnerDetail = messages.FrameworkLayoutOwner
+			c.ChannelEvidence = messages.FrameworkLayoutEvidence
+		}
 		if vals["pkgid"] != "" {
 			c.Channel = "pkg"
 			c.OwnerDetail = vals["pkgid"]
@@ -734,9 +738,12 @@ func (s *Scanner) pkgReceipt(real string) map[string]string {
 		r := s.Runner.Run("pkgutil", "--file-info", p)
 		if r.TimedOut {
 			s.partial(messages.PkgTimeout)
+			vals["_lookup_failed"] = "true"
 			break
 		}
 		if r.Err != nil {
+			vals["_lookup_failed"] = "true"
+			s.partial(messages.PkgEvidencePrefix + real + messages.CommandFailedSuffix)
 			continue
 		}
 		for _, line := range strings.Split(r.Stdout, "\n") {
