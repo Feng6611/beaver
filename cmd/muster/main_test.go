@@ -50,6 +50,16 @@ func TestOutputFailure(t *testing.T) {
 		t.Fatal("write failure must exit 1")
 	}
 }
+func TestWhyMultipleCopiesExits10(t *testing.T) {
+	r := model.Report{ScanStatus: "complete", Tools: []model.Tool{{Copies: []model.Copy{{Level: "active"}, {Level: "in-use"}}}}}
+	if got := exitCode(r, "why"); got != 10 {
+		t.Fatal(got)
+	}
+	r.ScanStatus = "partial"
+	if got := exitCode(r, "why"); got != 11 {
+		t.Fatal(got)
+	}
+}
 func TestExitPrecedence(t *testing.T) {
 	for _, tt := range []struct {
 		r    model.Report
@@ -59,7 +69,7 @@ func TestExitPrecedence(t *testing.T) {
 		{model.Report{ScanStatus: "partial", Findings: []model.Finding{{Kind: "path-duplicate"}}}, "doctor", 11},
 		{model.Report{ScanStatus: "complete", Findings: []model.Finding{{Kind: "path-duplicate"}}}, "doctor", 10},
 		{model.Report{ScanStatus: "complete", Tools: []model.Tool{{Copies: []model.Copy{{Level: "review"}}}}}, "why", 10},
-		{model.Report{ScanStatus: "complete", Tools: []model.Tool{{Copies: []model.Copy{{Level: "protected"}, {Level: "active"}}}}}, "why", 0},
+		{model.Report{ScanStatus: "complete", Tools: []model.Tool{{Copies: []model.Copy{{Level: "protected"}}}}}, "why", 0},
 		{model.Report{ScanStatus: "complete", Findings: []model.Finding{{Kind: "path-duplicate"}}}, "list", 0},
 	} {
 		if got := exitCode(tt.r, tt.cmd); got != tt.want {

@@ -80,6 +80,13 @@ func exitCode(r model.Report, cmd string) int {
 	if r.ScanStatus == "partial" {
 		return 11
 	}
+	if cmd == "why" {
+		for _, tool := range r.Tools {
+			if len(tool.Copies) > 1 {
+				return 10
+			}
+		}
+	}
 	if (cmd == "why" || cmd == "doctor") && rules.HasIssues(r) {
 		return 10
 	}
