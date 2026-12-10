@@ -7,7 +7,8 @@ const ToolHeading = "\n%s (active=%s)\n"
 const CopyRow = "  %s %s  %s  %s  running=%t  %s [%s]\n"
 const CopyDetails = "    real_path=%s same_file_as=%s resolution=%s\n    owner=%s evidence=%s update_by=%s PATH[%d]=%s\n"
 const ReferenceRow = "    reference: %s (%s)\n"
-const ReferenceScope = "    takes_with_it=%s\n    checked=%s\n    not_checked=%s\n"
+const ReferenceScope = "\nReferences checked: %s\nReferences not checked: %s\n"
+const ImpactRow = "    takes_with_it=%s\n"
 const FoldedCopies = "  … %d other copies (use list --all for full paths)\n"
 const ToolNote = "  note: %s\n"
 const OtherContextsHeading = "\nOther contexts"
@@ -114,3 +115,7 @@ const UnknownVersion = "unknown"
 
 // Runner diagnostics: output was bounded rather than accepted as complete facts.
 const CommandOutputLimit = "command output exceeded capture limit"
+
+// Report-level reference inventory labels.
+const UncheckedCrontab = "crontab"
+const CheckedBrewUses = "brew uses --installed "

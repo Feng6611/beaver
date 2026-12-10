@@ -59,7 +59,9 @@ func Write(w io.Writer, r model.Report, command string, all, jsonOutput bool) er
 				for _, ref := range c.References {
 					fmt.Fprintf(&b, ReferenceRow, clean(ref.Location), ref.Kind)
 				}
-				fmt.Fprintf(&b, ReferenceScope, clean(strings.Join(c.TakesWithIt, ", ")), clean(strings.Join(c.ReferencesChecked, "; ")), clean(strings.Join(c.ReferencesNotChecked, "; ")))
+				if len(c.TakesWithIt) > 0 {
+					fmt.Fprintf(&b, ImpactRow, clean(strings.Join(c.TakesWithIt, ", ")))
+				}
 			}
 		}
 		if folded > 0 {
@@ -76,6 +78,7 @@ func Write(w io.Writer, r model.Report, command string, all, jsonOutput bool) er
 	for _, f := range r.Findings {
 		fmt.Fprintf(&b, FindingRow, f.Kind, clean(f.Path), clean(f.Source))
 	}
+	fmt.Fprintf(&b, ReferenceScope, clean(strings.Join(r.ReferencesChecked, "; ")), clean(strings.Join(r.ReferencesNotChecked, "; ")))
 	fmt.Fprintf(&b, CountsSummary, r.SourceCounts, r.LevelCounts)
 	if command == "fix" {
 		fmt.Fprintln(&b, PlanNotice)

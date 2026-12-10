@@ -24,3 +24,21 @@ func TestRendering(t *testing.T) {
 		t.Fatal("terminal injection")
 	}
 }
+
+func TestReferenceScopeAppearsOnce(t *testing.T) {
+	r := model.Report{ReferencesChecked: []string{"/fixture/config"}, ReferencesNotChecked: []string{"crontab"}, Tools: []model.Tool{{Name: "node", Copies: []model.Copy{{Path: "/one/node"}, {Path: "/two/node"}}}}}
+	var b bytes.Buffer
+	if e := Write(&b, r, "why", true, false); e != nil {
+		t.Fatal(e)
+	}
+	if strings.Count(b.String(), "/fixture/config") != 1 {
+		t.Fatal("scope repeated")
+	}
+	b.Reset()
+	if e := Write(&b, r, "why", true, true); e != nil {
+		t.Fatal(e)
+	}
+	if strings.Count(b.String(), `"references_checked"`) != 1 || strings.Count(b.String(), `"references_not_checked"`) != 1 {
+		t.Fatal("scope nested in copies")
+	}
+}

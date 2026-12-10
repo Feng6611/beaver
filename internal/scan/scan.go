@@ -45,6 +45,12 @@ func Scan(c Config) model.Report {
 	s := &Scanner{Config: c, report: model.Report{Schema: 1, ScanStatus: "complete", SkippedSources: []string{}, Tools: []model.Tool{}, Findings: []model.Finding{}, SourceCounts: map[string]int{}, LevelCounts: map[string]int{}, OtherContexts: []string{}, Notes: []string{messages.HashNotice, messages.ReferenceCaution, messages.DiscoveryScope}, Actions: []model.Action{}, UntrustedText: []string{}}, sources: map[string]string{}, configs: map[string]string{}, processes: map[string][]int{}, copies: map[string]map[string]bool{}, tools: map[string]*model.Tool{}, casks: map[string]bool{}, uses: map[string][]string{}}
 	s.pathNames = map[string]bool{}
 	s.loadConfigs()
+	for p := range s.configs {
+		s.report.ReferencesChecked = append(s.report.ReferencesChecked, p)
+	}
+	sort.Strings(s.report.ReferencesChecked)
+	s.report.ReferencesChecked = append(s.report.ReferencesChecked, "LaunchAgents/*.plist", messages.CheckedShebangs, messages.CheckedProjects)
+	s.report.ReferencesNotChecked = []string{messages.UncheckedAppPaths, messages.UncheckedVenvs, messages.UncheckedProjects, messages.UncheckedCrontab}
 	s.shell()
 	s.dirs = filepath.SplitList(s.Path)
 	s.pathFacts()
@@ -271,7 +277,7 @@ func (s *Scanner) add(p string) {
 		s.partial(messages.SymlinkSource + p)
 		return
 	}
-	c := model.Copy{Path: p, RealPath: real, PathIndex: -1, PathSource: "unknown", Channel: "manual", ChannelEvidence: messages.ManualEvidence, UpdateBy: "unknown", Resolution: "not-on-path", RunningPIDs: []int{}, References: []model.Reference{}, ReferencesChecked: []string{}, ReferencesNotChecked: []string{messages.UncheckedAppPaths, messages.UncheckedVenvs, messages.UncheckedProjects, "crontab"}, TakesWithIt: []string{}}
+	c := model.Copy{Path: p, RealPath: real, PathIndex: -1, PathSource: "unknown", Channel: "manual", ChannelEvidence: messages.ManualEvidence, UpdateBy: "unknown", Resolution: "not-on-path", RunningPIDs: []int{}, References: []model.Reference{}, TakesWithIt: []string{}}
 	for i, d := range s.dirs {
 		if filepath.Clean(d) == filepath.Dir(p) {
 			c.OnPath = true
@@ -648,7 +654,6 @@ func (s *Scanner) references(c *model.Copy) {
 	}
 	sort.Strings(paths)
 	for _, p := range paths {
-		c.ReferencesChecked = append(c.ReferencesChecked, p)
 		selector := strings.TrimSpace(s.configs[p])
 		if c.Channel == "nvm-node" && (filepath.Base(p) == ".nvmrc" || strings.HasSuffix(p, "/.nvm/alias/default")) && (selector == c.OwnerDetail || "v"+selector == c.OwnerDetail) {
 			c.References = append(c.References, model.Reference{Kind: "version-selector", Location: p, Detail: messages.PathReferenceDetail})
@@ -660,7 +665,6 @@ func (s *Scanner) references(c *model.Copy) {
 			}
 		}
 	}
-	c.ReferencesChecked = append(c.ReferencesChecked, "LaunchAgents/*.plist", messages.CheckedShebangs, messages.CheckedProjects)
 	if c.Channel == "brew-formula" {
 		name := c.OwnerDetail
 		refs, ok := s.uses[name]
@@ -669,8 +673,9 @@ func (s *Scanner) references(c *model.Copy) {
 			out := s.command(messages.BrewUsesSource+name, brew, "uses", "--installed", name)
 			refs = strings.Fields(out)
 			s.uses[name] = refs
+			s.report.ReferencesChecked = append(s.report.ReferencesChecked, messages.CheckedBrewUses+name)
 		}
-		c.ReferencesChecked = append(c.ReferencesChecked, "brew uses --installed "+name)
+
 		for _, ref := range refs {
 			c.References = append(c.References, model.Reference{Kind: "brew-dependent", Location: ref, Detail: messages.BrewDependentDetail})
 		}

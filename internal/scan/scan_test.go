@@ -91,8 +91,8 @@ func TestAdaptersAndResolution(t *testing.T) {
 	for _, tool := range got.Tools {
 		for _, c := range tool.Copies {
 			seen[c.Channel] = true
-			if len(c.ReferencesChecked) == 0 || len(c.ReferencesNotChecked) != 4 {
-				t.Fatal(c)
+			if len(got.ReferencesChecked) == 0 || len(got.ReferencesNotChecked) != 4 {
+				t.Fatal("missing report reference scope")
 			}
 			switch c.Path {
 			case "/home/.nvm/versions/node/v22.22.1/bin/claude":
