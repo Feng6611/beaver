@@ -26,6 +26,8 @@ Tests inject fake command output and never launch scanned executables.
   trees; why matches only those names and requires Mach-O or shebang headers for
   embedded copies. Deep why discovery is bounded, supplemented by exact ps paths.
   Source statistics count executable copies, not all installed apps/packages.
+  Broad text and JSON views show tools with multiple distinct real files; why
+  and list --all retain aliases. Formula reference queries use four readers.
 - Cask bundle association uses an exact lowercased bundle-name/token match. Casks
   whose tokens differ from bundle names need stronger metadata association.
 - pkgutil ownership is probed for /usr/local and Python Framework executables;

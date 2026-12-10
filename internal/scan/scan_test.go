@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -43,6 +44,7 @@ func (f mappedFS) Glob(p string) ([]string, error) {
 }
 
 type fakeRunner struct {
+	mu           sync.Mutex
 	calls        []string
 	timeout      bool
 	traceTimeout bool
@@ -50,6 +52,8 @@ type fakeRunner struct {
 }
 
 func (f *fakeRunner) Run(n string, a ...string) run.Result {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	key := filepath.Base(n) + " " + strings.Join(a, " ")
 	f.calls = append(f.calls, key)
 	if n == "zsh" && f.traceTimeout {
@@ -182,6 +186,8 @@ type resourceFS struct {
 func (f *resourceFS) ReadDir(p string) ([]os.DirEntry, error) {
 	if strings.HasPrefix(p, "/Applications") {
 		f.appReads++
+	}
+	if p == "/Applications/Claude.app/Contents/Resources" {
 		es := make([]os.DirEntry, f.count)
 		for i := range es {
 			es[i] = namedResource{DirEntry: f.resource, name: fmt.Sprintf("preset-%d.lrtemplate", i)}

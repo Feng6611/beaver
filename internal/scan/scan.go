@@ -109,6 +109,7 @@ func Scan(c Config) model.Report {
 			}
 		}
 	}
+	s.collectBrewUses()
 	names := []string{}
 	for n := range s.tools {
 		names = append(names, n)
@@ -593,7 +594,11 @@ func (s *Scanner) loadConfigs() {
 				continue
 			}
 			p := filepath.Join(d, e.Name())
-			b := s.read(p)
+			head, e := s.FS.ReadHead(p, 4096)
+			if e != nil && !os.IsNotExist(e) {
+				s.partial(messages.ReadSource + p)
+			}
+			b := string(head)
 			if strings.HasPrefix(b, "#!") {
 				s.configs[p] = strings.SplitN(b, "\n", 2)[0]
 			}
@@ -744,6 +749,61 @@ func synchronizeCopies(r *model.Report) {
 			c.Level = best.Level
 			c.LevelReasons = append([]string{}, best.LevelReasons...)
 			c.References = append([]model.Reference{}, refs...)
+		}
+	}
+}
+
+// Manager startup is relatively expensive. Fetch each formula once, with four
+// independent readers, and merge in sorted order on the scanner goroutine.
+func (s *Scanner) collectBrewUses() {
+	owners := map[string]bool{}
+	for _, tool := range s.tools {
+		for _, c := range tool.Copies {
+			if c.Channel == "brew-formula" {
+				owners[c.OwnerDetail] = true
+			}
+		}
+	}
+	names := []string{}
+	for name := range owners {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	if len(names) == 0 {
+		return
+	}
+	type result struct {
+		name  string
+		value run.Result
+	}
+	jobs := make(chan string, len(names))
+	results := make(chan result, len(names))
+	for _, name := range names {
+		jobs <- name
+	}
+	close(jobs)
+	for i := 0; i < 4 && i < len(names); i++ {
+		go func() {
+			for name := range jobs {
+				results <- result{name, s.Runner.Run(s.brewPrefix+"/bin/brew", "uses", "--installed", name)}
+			}
+		}()
+	}
+	received := map[string]run.Result{}
+	for range names {
+		r := <-results
+		received[r.name] = r.value
+	}
+	for _, name := range names {
+		r := received[name]
+		s.report.ReferencesChecked = append(s.report.ReferencesChecked, messages.CheckedBrewUses+name)
+		s.uses[name] = []string{}
+		if r.TimedOut {
+			s.partial(messages.BrewUsesSource + name + messages.TimeoutSuffix)
+		} else if r.Err != nil {
+			s.partial(messages.BrewUsesSource + name + messages.CommandFailedSuffix)
+		} else {
+			s.uses[name] = strings.Fields(r.Stdout)
 		}
 	}
 }

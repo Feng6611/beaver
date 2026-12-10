@@ -55,3 +55,26 @@ func TestEmptyResolutionDetailsOmitted(t *testing.T) {
 		}
 	}
 }
+
+func TestBroadViewsMatchAcrossEncodings(t *testing.T) {
+	r := model.Report{Tools: []model.Tool{{Name: "single", Copies: []model.Copy{{Path: "/bin/single", RealPath: "/bin/single"}}}, {Name: "alias", Copies: []model.Copy{{Path: "/bin/alias", RealPath: "/real/alias"}, {Path: "/real/alias", RealPath: "/real/alias"}}}, {Name: "multiple", Copies: []model.Copy{{Path: "/one/multiple", RealPath: "/one/multiple"}, {Path: "/two/multiple", RealPath: "/two/multiple"}}}}}
+	for _, command := range []string{"doctor", "list"} {
+		var b bytes.Buffer
+		if e := Write(&b, r, command, false, true); e != nil {
+			t.Fatal(e)
+		}
+		var got model.Report
+		if e := json.Unmarshal(b.Bytes(), &got); e != nil {
+			t.Fatal(e)
+		}
+		if len(got.Tools) != 1 || got.Tools[0].Name != "multiple" {
+			t.Fatal(got.Tools)
+		}
+	}
+	if got := visibleReport(r, "why", false); len(got.Tools) != 3 {
+		t.Fatal("why lost aliases")
+	}
+	if got := visibleReport(r, "list", true); len(got.Tools) != 3 {
+		t.Fatal("list --all lost aliases")
+	}
+}
