@@ -1,0 +1,303 @@
+{
+  "schema": 1,
+  "scan_status": "complete",
+  "tools": [
+    {
+      "name": "node",
+      "copies": [
+        {
+          "id": "node#1",
+          "path": "/home/.nvm/versions/node/v22.22.1/bin/node",
+          "real_path": "/home/.nvm/versions/node/v22.22.1/bin/node",
+          "channel": "nvm-node",
+          "level": "active",
+          "on_path": true,
+          "resolution": "active",
+          "owner_detail": "",
+          "takes_with_it": [
+            "npm",
+            "corepack"
+          ]
+        },
+        {
+          "id": "node#2",
+          "path": "/home/.nvm/versions/node/v20.9.0/bin/node",
+          "real_path": "/home/.nvm/versions/node/v20.9.0/bin/node",
+          "channel": "nvm-node",
+          "level": "review",
+          "on_path": true,
+          "resolution": "shadowed",
+          "owner_detail": "",
+          "takes_with_it": [
+            "npm",
+            "corepack",
+            "@anthropic-ai/claude-code"
+          ]
+        },
+        {
+          "id": "node#3",
+          "path": "/home/.nvm/versions/node/v22.12.0/bin/node",
+          "real_path": "/home/.nvm/versions/node/v22.12.0/bin/node",
+          "channel": "nvm-node",
+          "level": "review",
+          "on_path": false,
+          "resolution": "not-on-path",
+          "owner_detail": "",
+          "takes_with_it": [
+            "npm",
+            "corepack"
+          ]
+        },
+        {
+          "id": "node#4",
+          "path": "/usr/local/bin/node",
+          "real_path": "/usr/local/bin/node",
+          "channel": "pkg",
+          "level": "review",
+          "on_path": true,
+          "resolution": "shadowed",
+          "owner_detail": "org.nodejs.node.pkg",
+          "takes_with_it": [
+            "pnpm",
+            "mcp-remote"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "npm",
+      "copies": [
+        {
+          "id": "npm#1",
+          "path": "/home/.nvm/versions/node/v22.22.1/bin/npm",
+          "real_path": "/home/.nvm/versions/node/v22.22.1/lib/node_modules/npm/bin/npm.js",
+          "channel": "npm-global",
+          "level": "active",
+          "on_path": true,
+          "resolution": "active",
+          "owner_detail": "npm",
+          "takes_with_it": []
+        },
+        {
+          "id": "npm#2",
+          "path": "/home/.nvm/versions/node/v20.9.0/bin/npm",
+          "real_path": "/home/.nvm/versions/node/v20.9.0/lib/node_modules/npm/bin/npm.js",
+          "channel": "npm-global",
+          "level": "removable",
+          "on_path": true,
+          "resolution": "shadowed",
+          "owner_detail": "npm",
+          "takes_with_it": []
+        },
+        {
+          "id": "npm#3",
+          "path": "/home/.nvm/versions/node/v22.12.0/bin/npm",
+          "real_path": "/home/.nvm/versions/node/v22.12.0/lib/node_modules/npm/bin/npm.js",
+          "channel": "npm-global",
+          "level": "removable",
+          "on_path": false,
+          "resolution": "not-on-path",
+          "owner_detail": "npm",
+          "takes_with_it": []
+        }
+      ]
+    },
+    {
+      "name": "npx",
+      "copies": [
+        {
+          "id": "npx#1",
+          "path": "/home/.nvm/versions/node/v22.22.1/bin/npx",
+          "real_path": "/home/.nvm/versions/node/v22.22.1/lib/node_modules/npm/bin/npx.js",
+          "channel": "npm-global",
+          "level": "active",
+          "on_path": true,
+          "resolution": "active",
+          "owner_detail": "npm",
+          "takes_with_it": []
+        },
+        {
+          "id": "npx#2",
+          "path": "/home/.nvm/versions/node/v20.9.0/bin/npx",
+          "real_path": "/home/.nvm/versions/node/v20.9.0/lib/node_modules/npm/bin/npx.js",
+          "channel": "npm-global",
+          "level": "removable",
+          "on_path": true,
+          "resolution": "shadowed",
+          "owner_detail": "npm",
+          "takes_with_it": []
+        },
+        {
+          "id": "npx#3",
+          "path": "/home/.nvm/versions/node/v22.12.0/bin/npx",
+          "real_path": "/home/.nvm/versions/node/v22.12.0/lib/node_modules/npm/bin/npx.js",
+          "channel": "npm-global",
+          "level": "removable",
+          "on_path": false,
+          "resolution": "not-on-path",
+          "owner_detail": "npm",
+          "takes_with_it": []
+        }
+      ]
+    },
+    {
+      "name": "corepack",
+      "copies": [
+        {
+          "id": "corepack#1",
+          "path": "/home/.nvm/versions/node/v22.22.1/bin/corepack",
+          "real_path": "/home/.nvm/versions/node/v22.22.1/lib/node_modules/corepack/bin/corepack.js",
+          "channel": "npm-global",
+          "level": "active",
+          "on_path": true,
+          "resolution": "active",
+          "owner_detail": "corepack",
+          "takes_with_it": []
+        },
+        {
+          "id": "corepack#2",
+          "path": "/home/.nvm/versions/node/v20.9.0/bin/corepack",
+          "real_path": "/home/.nvm/versions/node/v20.9.0/lib/node_modules/corepack/bin/corepack.js",
+          "channel": "npm-global",
+          "level": "removable",
+          "on_path": true,
+          "resolution": "shadowed",
+          "owner_detail": "corepack",
+          "takes_with_it": []
+        },
+        {
+          "id": "corepack#3",
+          "path": "/home/.nvm/versions/node/v22.12.0/bin/corepack",
+          "real_path": "/home/.nvm/versions/node/v22.12.0/lib/node_modules/corepack/bin/corepack.js",
+          "channel": "npm-global",
+          "level": "removable",
+          "on_path": false,
+          "resolution": "not-on-path",
+          "owner_detail": "corepack",
+          "takes_with_it": []
+        }
+      ]
+    },
+    {
+      "name": "claude",
+      "copies": [
+        {
+          "id": "claude#1",
+          "path": "/home/.nvm/versions/node/v22.22.1/bin/claude",
+          "real_path": "/home/.nvm/versions/node/v22.22.1/lib/node_modules/@anthropic-ai/claude-code/cli.js",
+          "channel": "npm-global",
+          "level": "active",
+          "on_path": true,
+          "resolution": "active",
+          "owner_detail": "@anthropic-ai/claude-code",
+          "takes_with_it": []
+        },
+        {
+          "id": "claude#2",
+          "path": "/home/.nvm/versions/node/v20.9.0/bin/claude",
+          "real_path": "/home/.nvm/versions/node/v20.9.0/lib/node_modules/@anthropic-ai/claude-code/cli.js",
+          "channel": "npm-global",
+          "level": "removable",
+          "on_path": true,
+          "resolution": "shadowed",
+          "owner_detail": "@anthropic-ai/claude-code",
+          "takes_with_it": []
+        },
+        {
+          "id": "claude#3",
+          "path": "/opt/homebrew/Caskroom/claude-code/2.1.274/claude",
+          "real_path": "/opt/homebrew/Caskroom/claude-code/2.1.274/claude",
+          "channel": "brew-cask",
+          "level": "removable",
+          "on_path": true,
+          "resolution": "shadowed",
+          "owner_detail": "claude-code",
+          "takes_with_it": []
+        }
+      ]
+    },
+    {
+      "name": "python3",
+      "copies": [
+        {
+          "id": "python3#1",
+          "path": "/opt/homebrew/Cellar/python@3.13/3.13.1/bin/python3",
+          "real_path": "/opt/homebrew/Cellar/python@3.13/3.13.1/bin/python3",
+          "channel": "brew-formula",
+          "level": "active",
+          "on_path": true,
+          "resolution": "active",
+          "owner_detail": "",
+          "takes_with_it": []
+        },
+        {
+          "id": "python3#2",
+          "path": "/Library/Frameworks/Python.framework/Versions/3.10/bin/python3",
+          "real_path": "/Library/Frameworks/Python.framework/Versions/3.10/bin/python3",
+          "channel": "manual",
+          "level": "review",
+          "on_path": true,
+          "resolution": "shadowed",
+          "owner_detail": "",
+          "takes_with_it": [
+            "Python user packages"
+          ]
+        },
+        {
+          "id": "python3#3",
+          "path": "/opt/homebrew/Cellar/python@3.10/3.10.16/bin/python3",
+          "real_path": "/opt/homebrew/Cellar/python@3.10/3.10.16/bin/python3",
+          "channel": "brew-formula",
+          "level": "removable",
+          "on_path": true,
+          "resolution": "shadowed",
+          "owner_detail": "",
+          "takes_with_it": []
+        }
+      ]
+    },
+    {
+      "name": "2to3-3.10",
+      "copies": [
+        {
+          "id": "2to3-3.10#1",
+          "path": "/opt/homebrew/Cellar/python@3.10/3.10.16/bin/2to3-3.10",
+          "real_path": "/opt/homebrew/Cellar/python@3.10/3.10.16/bin/2to3-3.10",
+          "channel": "brew-formula",
+          "level": "active",
+          "on_path": true,
+          "resolution": "active",
+          "owner_detail": "",
+          "takes_with_it": []
+        }
+      ]
+    },
+    {
+      "name": "pymupdf",
+      "copies": [
+        {
+          "id": "pymupdf#1",
+          "path": "/opt/homebrew/bin/pymupdf",
+          "real_path": "/opt/homebrew/Cellar/pymupdf/1/bin/pymupdf",
+          "channel": "brew-formula",
+          "level": "removable",
+          "on_path": true,
+          "resolution": "shadowed",
+          "owner_detail": "",
+          "takes_with_it": []
+        },
+        {
+          "id": "pymupdf#2",
+          "path": "/opt/homebrew/Cellar/pymupdf/1/bin/pymupdf",
+          "real_path": "/opt/homebrew/Cellar/pymupdf/1/bin/pymupdf",
+          "channel": "brew-formula",
+          "level": "removable",
+          "on_path": false,
+          "resolution": "not-on-path",
+          "owner_detail": "",
+          "takes_with_it": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,8 +1,11 @@
 package scan
 
 import (
+	"encoding/json"
 	"github.com/Feng6611/muster/internal/model"
 	"github.com/Feng6611/muster/internal/rules"
+	"os"
+	"strings"
 	"testing"
 )
 
@@ -86,5 +89,53 @@ func TestCaskBundleAndEmbeddedHelperShareUnit(t *testing.T) {
 	buildInstallUnits(&r)
 	if len(r.Units) != 1 || r.Units[0].Kind != "brew-cask" {
 		t.Fatal(r.Units)
+	}
+}
+
+func TestThirdReviewInstallationPlanRegression(t *testing.T) {
+	b, e := os.ReadFile("../../testdata/units/third-review.json")
+	if e != nil {
+		t.Fatal(e)
+	}
+	var r model.Report
+	if e = json.Unmarshal(b, &r); e != nil {
+		t.Fatal(e)
+	}
+	buildInstallUnits(&r)
+	actions := rules.Plan(r)
+	if len(actions) != 6 {
+		t.Fatalf("want two uninstall and four review units, got %+v", actions)
+	}
+	seen := map[string]bool{}
+	uninstall, review := 0, 0
+	for _, a := range actions {
+		if seen[a.UnitID] {
+			t.Fatal("duplicate action for unit", a.UnitID)
+		}
+		seen[a.UnitID] = true
+		if len(a.Copies) == 0 {
+			t.Fatal("missing involved copies")
+		}
+		switch a.Action {
+		case "uninstall":
+			uninstall++
+			if !strings.HasPrefix(a.UnitID, "npm-global:") && a.UnitID != "brew-cask:claude-code" {
+				t.Fatal("unexpected uninstall", a)
+			}
+		case "review":
+			review++
+			if a.Command != "" {
+				t.Fatal("review has executable command", a)
+			}
+		}
+		if strings.Contains(a.UnitID, "pymupdf") || strings.Contains(a.UnitID, "python@3.10") || strings.HasSuffix(a.UnitID, "/npm") || strings.HasSuffix(a.UnitID, "/corepack") {
+			t.Fatal("unsafe component/alias action", a)
+		}
+	}
+	if uninstall != 2 || review != 4 {
+		t.Fatal(actions)
+	}
+	if targeted := rules.PlanFor(r, "claude"); len(targeted) != 2 {
+		t.Fatal(targeted)
 	}
 }
