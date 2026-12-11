@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"path/filepath"
 	"slices"
@@ -163,7 +164,7 @@ func TestOutdatedExpandsDependencyInventoryOnlyWithAll(t *testing.T) {
 				t.Fatalf("expanded order:\n%s", got)
 			}
 		} else if strings.Contains(got, "aom") || strings.Contains(got, "zlib") || strings.Contains(got, "unknown-origin") ||
-			!strings.Contains(got, "2 Homebrew dependencies folded.") {
+			!strings.Contains(got, fmt.Sprintf(report.HiddenDependencies, 2)) {
 			t.Fatalf("dependency summary:\n%s", got)
 		}
 
