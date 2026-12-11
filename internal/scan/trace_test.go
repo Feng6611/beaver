@@ -2,6 +2,7 @@ package scan
 
 import (
 	"encoding/json"
+	"github.com/Feng6611/muster/internal/model"
 	"github.com/Feng6611/muster/internal/run"
 	"os"
 	"strings"
@@ -156,3 +157,16 @@ func TestTraceMissingFinalPathIsPartial(t *testing.T) {
 type missingMarkerRunner struct{}
 
 func (missingMarkerRunner) Run(string, ...string) run.Result { return run.Result{} }
+
+func TestDuplicateTraceRequiresAnEarlierExecutedLine(t *testing.T) {
+	const file = "/fixture/.zshrc"
+	const first = "+/fixture/.zshrc:9> export PATH=/bin:/valid\n"
+	const later = "+/fixture/.zshrc:12> export PATH=/bin:/valid:/valid\n"
+	earlier := []model.RCLocation{{Path: file, Line: 9}}
+	if !TraceHasPathExport(first+later, file, 12, "/valid", earlier) {
+		t.Fatal("executed duplicate was not verified")
+	}
+	if TraceHasPathExport(later+first, file, 12, "/valid", earlier) || TraceHasPathExport(later, file, 12, "/valid", earlier) {
+		t.Fatal("accepted the first effective line as a duplicate")
+	}
+}

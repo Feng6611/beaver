@@ -5,12 +5,18 @@ type Before struct {
 	Path    string `json:"path"`
 }
 
+type RCLocation struct {
+	Path string
+	Line int
+}
+
 type RCEdit struct {
-	Line      int    `json:"line"`
-	Text      string `json:"text"`
-	Reason    string `json:"reason"`
-	Directory string `json:"directory"`
-	Digest    string `json:"-"`
+	Line      int          `json:"line"`
+	Text      string       `json:"text"`
+	Reason    string       `json:"reason"`
+	Directory string       `json:"directory"`
+	Digest    string       `json:"-"`
+	Earlier   []RCLocation `json:"-"`
 }
 
 type Undo struct {

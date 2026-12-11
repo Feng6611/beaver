@@ -27,3 +27,50 @@ func TestRCPlanRetainsFirstDuplicateAndRefusesComplexLine(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+func TestRCPlanDisablesEveryInvalidAppend(t *testing.T) {
+	const rc = "/fixture/.zshrc"
+	body := []byte("export PATH=$PATH:/usr/bin/python\n" +
+		"export PATH=\"$PATH:/usr/bin/python\"\n" +
+		"export PATH=$PATH:/usr/bin/python\n" +
+		"export PATH=\"$PATH:/usr/bin/python\"\n" +
+		"export PATH=$PATH:/missing\n" +
+		"export PATH=\"$PATH:/valid\"\n" +
+		"export PATH=$PATH:/valid\n" +
+		"export PATH=$PATH:/valid; echo keep\n" +
+		"export PATH=$PATH:/my documents\n")
+	locations := func(lines ...int) []string {
+		out := []string{}
+		for _, line := range lines {
+			out = append(out, fmt.Sprintf(messages.StaticPathSource, rc, line))
+		}
+		return out
+	}
+	r := model.Report{Findings: []model.Finding{
+		{Kind: "path-duplicate", Path: "/usr/bin/python", SourceLocations: locations(1, 2, 3, 4)},
+		{Kind: "path-not-a-dir", Path: "/usr/bin/python", SourceLocations: locations(1, 2, 3, 4)},
+		{Kind: "path-missing-dir", Path: "/missing", SourceLocations: locations(5)},
+		{Kind: "path-duplicate", Path: "/valid", SourceLocations: locations(6, 7, 8)},
+		{Kind: "path-missing-dir", Path: "/my documents", SourceLocations: locations(9)},
+	}}
+	read := func(path string) ([]byte, error) {
+		if path == rc {
+			return body, nil
+		}
+		return nil, fs.ErrNotExist
+	}
+	actions := RCActionList(r, read, "/fixture", "")
+	wantLines := []int{1, 2, 3, 4, 5, 7}
+	wantReasons := []string{"path-not-a-dir", "path-not-a-dir", "path-not-a-dir", "path-not-a-dir", "path-missing-dir", "path-duplicate"}
+	if len(actions) != len(wantLines) {
+		t.Fatalf("actions: %+v", actions)
+	}
+	for i, a := range actions {
+		if a.Edit.Line != wantLines[i] || a.Edit.Reason != wantReasons[i] {
+			t.Fatalf("action %d: %+v", i, a.Edit)
+		}
+	}
+	if got := actions[len(actions)-1].Edit.Earlier; len(got) != 1 || got[0].Line != 6 || got[0].Path != rc {
+		t.Fatalf("first duplicate occurrence: %+v", got)
+	}
+}

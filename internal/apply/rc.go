@@ -89,7 +89,7 @@ func (e Engine) rcEdit(a model.Action, entry *model.HistoryEntry) (func() error,
 	entry.Undo = model.Undo{Action: "restore-rc", BackupPath: backup, Original: a.Edit.Text, Marker: marker, EditedHash: rules.Digest(edited), Identity: rules.Digest(body)}
 	return func() error {
 		before, err := e.probe(a.ActiveNames)
-		if err != nil || !scan.TraceHasPathExport(before.trace, a.Path, a.Edit.Line, a.Edit.Directory) {
+		if err != nil || !scan.TraceHasPathExport(before.trace, a.Path, a.Edit.Line, a.Edit.Directory, a.Edit.Earlier) {
 			return errors.New(messages.RCUnverified)
 		}
 		if err := e.checkPath(filepath.Dir(backup), true, true); err != nil {

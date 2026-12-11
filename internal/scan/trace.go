@@ -224,10 +224,11 @@ func traceWords(s string) ([]string, bool) {
 
 // TraceHasPathExport proves that the exact startup line ran a standalone PATH
 // export in the verification shell. Expanded values may be shell-quoted.
-func TraceHasPathExport(trace, file string, line int, dir string) bool {
+func TraceHasPathExport(trace, file string, line int, dir string, earlier []model.RCLocation) bool {
+	earlierRan := len(earlier) == 0
 	for _, output := range strings.Split(trace, "\n") {
 		m := xtraceLine.FindStringSubmatch(output)
-		if len(m) == 0 || m[1] != file || m[2] != strconv.Itoa(line) {
+		if len(m) == 0 {
 			continue
 		}
 		words, ok := traceWords(m[3])
@@ -239,9 +240,15 @@ func TraceHasPathExport(trace, file string, line int, dir string) bool {
 		}
 		if len(words) == 1 {
 			value, ok := strings.CutPrefix(words[0], "PATH=")
-			if ok && slices.Contains(filepath.SplitList(value), dir) {
+			if !ok || !slices.Contains(filepath.SplitList(value), dir) {
+				continue
+			}
+			if m[1] == file && m[2] == strconv.Itoa(line) && earlierRan {
 				return true
 			}
+			earlierRan = earlierRan || slices.ContainsFunc(earlier, func(location model.RCLocation) bool {
+				return m[1] == location.Path && m[2] == strconv.Itoa(location.Line)
+			})
 		}
 	}
 	return false
