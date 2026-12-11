@@ -76,6 +76,12 @@ func (r pipReceiptRunner) Run(name string, args ...string) run.Result {
 		if r.failed {
 			return run.Result{Err: errors.New("fixture error")}
 		}
+		switch args[0] {
+		case "--pkg-info":
+			return run.Result{Stdout: "volume: /\nlocation: /"}
+		case "--files":
+			return run.Result{Stdout: "opt/homebrew/bin/pymupdf"}
+		}
 		return run.Result{Stdout: "pkgid: fixture.python-script\npkg-version: 1.0"}
 	}
 	return r.Runner.Run(name, args...)

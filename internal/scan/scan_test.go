@@ -86,6 +86,14 @@ func (f *fakeRunner) Run(n string, a ...string) run.Result {
 		return run.Result{Stdout: "/opt/homebrew"}
 	case "pkgutil --file-info Library/Frameworks/Python.framework/Versions/3.10/bin/python3":
 		return run.Result{Stdout: "pkgid: org.python.Python.PythonFramework-3.10\npkg-version: v3.10.4"}
+	case "pkgutil --pkg-info org.nodejs.node.pkg":
+		return run.Result{Stdout: "volume: /\nlocation: /usr/local"}
+	case "pkgutil --files org.nodejs.node.pkg":
+		return run.Result{Stdout: "bin/node"}
+	case "pkgutil --pkg-info org.python.Python.PythonFramework-3.10":
+		return run.Result{Stdout: "volume: /\nlocation: /"}
+	case "pkgutil --files org.python.Python.PythonFramework-3.10":
+		return run.Result{Stdout: strings.TrimPrefix(frameworkPython, "/")}
 	case "pkgutil --file-info /usr/local/bin/node":
 		return run.Result{Stdout: "pkgid: org.nodejs.node.pkg\npkg-version: v20.5.1"}
 	}

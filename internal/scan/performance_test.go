@@ -74,6 +74,16 @@ func (r *performanceRunner) Run(n string, a ...string) run.Result {
 	r.mu.Unlock()
 	if name == "pkgutil" {
 		time.Sleep(r.delay)
+		switch a[0] {
+		case "--pkg-info":
+			return run.Result{Stdout: "volume: /\nlocation: /usr/local/lib"}
+		case "--files":
+			var files []string
+			for i := range 40 {
+				files = append(files, fmt.Sprintf("pkg%d", i))
+			}
+			return run.Result{Stdout: strings.Join(files, "\n")}
+		}
 		return run.Result{Stdout: "pkgid: fixture.package\npkg-version: 1.0"}
 	}
 	if name == "brew" {
@@ -166,7 +176,7 @@ func TestMetadataAndManagerCachesIgnoreAliases(t *testing.T) {
 			}
 		}
 	}
-	if receipts != 24 || r.counts["pkgutil"] != 40 || r.counts["brew"] != 2 {
+	if receipts != 24 || r.counts["pkgutil"] != 42 || r.counts["brew"] != 2 {
 		t.Fatalf("cache misses: receipts=%d calls=%v", receipts, r.counts)
 	}
 }

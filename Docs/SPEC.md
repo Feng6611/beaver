@@ -77,7 +77,7 @@ python.org Framework 版本或 MAS app。每个副本有且只有一个 `unit_id
 | brew cask | real_path 在 `Caskroom/<token>/<ver>/`，或 `/Applications/*.app` 与 `brew list --cask` 匹配 |
 | nvm node | `~/.nvm/versions/node/<ver>/`；版本取目录名；`~/.nvm/alias/default` |
 | npm 全局包 | real_path 在 `<node-prefix>/lib/node_modules/<pkg>/`；版本读该包 `package.json` |
-| pkg 安装包 | `pkgutil --file-info <path>`（pkgid、pkg-version） |
+| pkg 安装包 | `pkgutil --file-info <path>` 提供 pkgid、pkg-version，`--files` 确认成员 |
 | Mac App Store | `.app/Contents/_MASReceipt/receipt` 存在 |
 | Sparkle | `Info.plist` 有 `SUFeedURL` → update_by=self-updating |
 | app 内置 | 路径在某个 `.app` 内或 `~/Library/Application Support/<App>/` 下 |
@@ -105,7 +105,7 @@ python.org Framework 版本或 MAS app。每个副本有且只有一个 `unit_id
 - 脚本首行 shebang：`~/bin`、`~/.local/bin` 下的文件
 - 项目版本文件：在 `~` 下深度 ≤4、跳过 `Library`、`node_modules`、`.git` 的 `.nvmrc`、`.python-version`、`.tool-versions`
 - 读取本地全部 `Cellar/*/*/INSTALL_RECEIPT.json` 的 `runtime_dependencies`，构建反向依赖图；不调用 `brew uses`
-- 匹配规则：配置中出现该副本的 path、real_path 或其所属前缀目录（如 nvm 版本目录）。
+- 匹配规则：以完整路径匹配副本的 path 或 real_path，软链也解析到 real_path。直接引用 nvm 或 Python Framework 版本目录时匹配该版本。pkg 的安装位置不用于推断引用或成员。
 - `references_not_checked` 固定写入：app 内部写死的路径、所有虚拟环境、项目脚本、crontab。
 
 ### 4.6 连带（takes_with_it）

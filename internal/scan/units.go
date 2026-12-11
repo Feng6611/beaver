@@ -62,7 +62,7 @@ func unitIdentity(c model.Copy) (kind, owner, root string) {
 	}
 	return c.Channel, c.OwnerDetail, p
 }
-func buildInstallUnits(r *model.Report) {
+func buildInstallUnits(r *model.Report, pkgOwns func(id, path string) bool) {
 	units := map[string]*model.InstallUnit{}
 	runtimes := map[string]model.InstallUnit{}
 	ownedApps := map[string]model.InstallUnit{}
@@ -104,7 +104,7 @@ func buildInstallUnits(r *model.Report) {
 			builtinNpm := c.Channel == "npm-global" && (c.OwnerDetail == "npm" || c.OwnerDetail == "corepack" || c.OwnerDetail == "npx")
 			if builtinNpm {
 				prefix := strings.Split(c.RealPath, "/lib/node_modules/")[0]
-				if u, ok := runtimes[prefix]; ok {
+				if u, ok := runtimes[prefix]; ok && (u.Kind != "pkg" || pkgOwns != nil && pkgOwns(u.OwnerDetail, c.RealPath)) {
 					kind, owner, root = u.Kind, u.OwnerDetail, u.Root
 				}
 			}

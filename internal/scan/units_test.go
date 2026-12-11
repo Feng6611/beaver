@@ -39,7 +39,7 @@ func TestRuntimeComponentsShareRuntimeUnit(t *testing.T) {
 				pkg = "corepack"
 			}
 			r := model.Report{Tools: []model.Tool{{Name: "node", Copies: []model.Copy{{ID: "node#1", Path: "/home/.nvm/versions/node/v20.9.0/bin/node", RealPath: "/home/.nvm/versions/node/v20.9.0/bin/node", Channel: "nvm-node"}}}, {Name: name, Copies: []model.Copy{{ID: name + "#1", Path: "/home/.nvm/versions/node/v20.9.0/bin/" + name, RealPath: "/home/.nvm/versions/node/v20.9.0/lib/node_modules/" + pkg + "/bin/cli.js", Channel: "npm-global", OwnerDetail: pkg, Level: "removable"}}}}}
-			buildInstallUnits(&r)
+			buildInstallUnits(&r, nil)
 			if len(r.Units) != 1 || !r.Tools[1].Copies[0].RuntimeComponent || r.Tools[0].Copies[0].UnitID != r.Tools[1].Copies[0].UnitID || len(rules.Plan(r)) != 0 {
 				t.Fatal(r)
 			}
@@ -50,7 +50,7 @@ func TestPythonRuntimeComponents(t *testing.T) {
 	for _, name := range []string{"pip3", "pip3.10", "idle3", "pydoc3", "2to3", "2to3-3.10", "python3-config", "python3.10-config"} {
 		t.Run(name, func(t *testing.T) {
 			r := model.Report{Tools: []model.Tool{{Name: name, Copies: []model.Copy{{RealPath: "/opt/homebrew/Cellar/python@3.10/3.10/bin/" + name, Channel: "brew-formula", Level: "removable"}}}}}
-			buildInstallUnits(&r)
+			buildInstallUnits(&r, nil)
 			if !r.Tools[0].Copies[0].RuntimeComponent || len(rules.Plan(r)) != 0 {
 				t.Fatal(r)
 			}
@@ -60,14 +60,14 @@ func TestPythonRuntimeComponents(t *testing.T) {
 func TestPymupdfAliasesAreOneInstallation(t *testing.T) {
 	real := "/opt/homebrew/Cellar/pymupdf/1/bin/pymupdf"
 	r := model.Report{Tools: []model.Tool{{Name: "pymupdf", Copies: []model.Copy{{ID: "pymupdf#1", Path: "/opt/homebrew/bin/pymupdf", RealPath: real, Channel: "brew-formula", OnPath: true, Resolution: "shadowed", Level: "removable"}, {ID: "pymupdf#2", Path: real, RealPath: real, Channel: "brew-formula", Level: "removable"}}}}}
-	buildInstallUnits(&r)
+	buildInstallUnits(&r, nil)
 	if model.ProviderCount(r.Tools[0]) != 1 || len(r.Units) != 1 || len(rules.Plan(r)) != 0 {
 		t.Fatal(r)
 	}
 }
 func TestPythonFormulaWithActiveHelperHasNoAction(t *testing.T) {
 	r := model.Report{Tools: []model.Tool{{Name: "python3", Copies: []model.Copy{{ID: "old", RealPath: "/opt/homebrew/Cellar/python@3.10/3.10/bin/python3", Channel: "brew-formula", OnPath: true, Resolution: "shadowed", Level: "removable"}, {ID: "new", RealPath: "/opt/homebrew/Cellar/python@3.13/3.13/bin/python3", Channel: "brew-formula", OnPath: true, Resolution: "active"}}}, {Name: "2to3-3.10", Copies: []model.Copy{{ID: "helper", RealPath: "/opt/homebrew/Cellar/python@3.10/3.10/bin/2to3-3.10", Channel: "brew-formula", OnPath: true, Resolution: "active"}}}}}
-	buildInstallUnits(&r)
+	buildInstallUnits(&r, nil)
 	if len(rules.PlanFor(r, "python3")) != 0 {
 		t.Fatal(rules.Plan(r))
 	}
@@ -86,7 +86,7 @@ func TestLookalikePathsDoNotCreateManagerUnits(t *testing.T) {
 }
 func TestCaskBundleAndEmbeddedHelperShareUnit(t *testing.T) {
 	r := model.Report{Tools: []model.Tool{{Name: "main", Copies: []model.Copy{{Channel: "brew-cask", OwnerDetail: "test-cask", RealPath: "/Applications/Test.app/Contents/MacOS/Test"}}}, {Name: "helper", Copies: []model.Copy{{Channel: "app-bundled", RealPath: "/Applications/Test.app/Contents/Resources/helper"}}}}}
-	buildInstallUnits(&r)
+	buildInstallUnits(&r, nil)
 	if len(r.Units) != 1 || r.Units[0].Kind != "brew-cask" {
 		t.Fatal(r.Units)
 	}
@@ -101,7 +101,7 @@ func TestThirdReviewInstallationPlanRegression(t *testing.T) {
 	if e = json.Unmarshal(b, &r); e != nil {
 		t.Fatal(e)
 	}
-	buildInstallUnits(&r)
+	buildInstallUnits(&r, nil)
 	actions := rules.Plan(r)
 	if len(actions) != 6 {
 		t.Fatalf("want two uninstall and four review units, got %+v", actions)
@@ -142,7 +142,7 @@ func TestThirdReviewInstallationPlanRegression(t *testing.T) {
 
 func TestBuiltinAssociationUsesPhysicalRuntimePrefix(t *testing.T) {
 	r := model.Report{Tools: []model.Tool{{Name: "node", Copies: []model.Copy{{Path: "/usr/local/bin/node", RealPath: "/home/.nvm/versions/node/v20.9.0/bin/node", Channel: "nvm-node"}}}, {Name: "npm", Copies: []model.Copy{{Path: "/usr/local/bin/npm", RealPath: "/usr/local/lib/node_modules/npm/bin/npm-cli.js", Channel: "npm-global", OwnerDetail: "npm"}}}}}
-	buildInstallUnits(&r)
+	buildInstallUnits(&r, nil)
 	if r.Tools[0].Copies[0].UnitID == r.Tools[1].Copies[0].UnitID {
 		t.Fatal("PATH alias incorrectly proves runtime ownership")
 	}
@@ -152,8 +152,26 @@ func TestBuiltinAssociationUsesPhysicalRuntimePrefix(t *testing.T) {
 }
 func TestMASBundleHelpersBelongToMASUnit(t *testing.T) {
 	r := model.Report{Tools: []model.Tool{{Name: "helper", Copies: []model.Copy{{RealPath: "/Applications/Store.app/Contents/Resources/helper", Channel: "app-bundled", UpdateBy: "mas"}}}, {Name: "store", Copies: []model.Copy{{RealPath: "/Applications/Store.app/Contents/MacOS/store", Channel: "mas", UpdateBy: "mas"}}}}}
-	buildInstallUnits(&r)
+	buildInstallUnits(&r, nil)
 	if len(r.Units) != 1 || r.Units[0].Kind != "mas" {
 		t.Fatal(r.Units)
+	}
+}
+
+func TestPkgRuntimeDoesNotOwnUnlistedNpm(t *testing.T) {
+	const id = "org.nodejs.node.pkg"
+	const listed = "/usr/local/lib/node_modules/npm/bin/npm-cli.js"
+	for _, test := range []struct{ path, unit string }{
+		{listed, "pkg:" + id},
+		{"/usr/local/lib/node_modules/npm/bin/npx-cli.js", "npm-global:/usr/local/lib/node_modules/npm"},
+	} {
+		r := model.Report{Tools: []model.Tool{
+			{Name: "node", Copies: []model.Copy{{RealPath: "/usr/local/bin/node", Channel: "pkg", OwnerDetail: id}}},
+			{Name: "npm", Copies: []model.Copy{{RealPath: test.path, Channel: "npm-global", OwnerDetail: "npm"}}},
+		}}
+		buildInstallUnits(&r, func(receipt, path string) bool { return receipt == id && path == listed })
+		if got := r.Tools[1].Copies[0].UnitID; got != test.unit {
+			t.Errorf("%s: got %s, want %s", test.path, got, test.unit)
+		}
 	}
 }

@@ -37,6 +37,7 @@ type Scanner struct {
 	dirs         []string
 	sources      map[string]string
 	configs      map[string]string
+	configRefs   map[string][]model.Reference
 	processes    map[string][]int
 	copies       map[string]map[string]bool
 	tools        map[string]*model.Tool
@@ -46,6 +47,7 @@ type Scanner struct {
 	pathNames    map[string]bool
 	definingPATH bool
 	pkgReceipts  map[string]map[string]string
+	pkgFileLists sync.Map
 	accessMu     sync.Mutex
 	denied       map[string]bool
 	unavailable  map[string]bool
@@ -201,7 +203,7 @@ func Scan(c Config) model.Report {
 			s.report.LevelCounts[c.Level]++
 		}
 	}
-	buildInstallUnits(&s.report)
+	buildInstallUnits(&s.report, s.pkgOwns)
 	s.finalizeCoverage()
 	sort.Strings(s.report.SkippedSources)
 	stage("synchronization")
@@ -718,44 +720,6 @@ func (s *Scanner) loadConfigs() {
 	}
 	visit(s.Home, 0)
 }
-func (s *Scanner) references(c *model.Copy) {
-	keys := []string{c.Path, c.RealPath}
-	if root := treeRoot(c.RealPath, "/Python.framework/Versions/", 1); root != "" {
-		keys = append(keys, root)
-	}
-	if c.Channel == "nvm-node" {
-		keys = append(keys, s.Home+"/.nvm/versions/node/"+c.OwnerDetail)
-	}
-	if c.Channel == "npm-global" {
-		keys = append(keys, strings.Split(c.RealPath, "/lib/node_modules/")[0])
-	}
-	paths := []string{}
-	for p := range s.configs {
-		paths = append(paths, p)
-	}
-	sort.Strings(paths)
-	for _, p := range paths {
-		selector := strings.TrimSpace(s.configs[p])
-		if c.Channel == "nvm-node" && (filepath.Base(p) == ".nvmrc" || strings.HasSuffix(p, "/.nvm/alias/default")) && (selector == c.OwnerDetail || "v"+selector == c.OwnerDetail) {
-			c.References = append(c.References, model.Reference{Kind: "version-selector", Location: p, Detail: messages.PathReferenceDetail})
-		}
-		for _, key := range keys {
-			if key != "" && strings.Contains(s.configs[p], key) {
-				c.References = append(c.References, model.Reference{Kind: "path-reference", Location: p, Detail: messages.PathReferenceDetail})
-				break
-			}
-		}
-	}
-	if c.Channel == "brew-formula" {
-		name := c.OwnerDetail
-		refs := s.uses[name]
-
-		for _, ref := range refs {
-			c.References = append(c.References, model.Reference{Kind: "brew-dependent", Location: ref, Detail: messages.BrewReceiptDependent})
-		}
-	}
-}
-
 func (s *Scanner) embedded(p string) bool {
 	return strings.Contains(p, ".app/") || strings.HasPrefix(p, s.Home+"/Library/Application Support/")
 }
@@ -800,13 +764,13 @@ func (s *Scanner) pkgReceipt(real string) map[string]string {
 			s.partial(messages.PkgEvidencePrefix + real + messages.CommandFailedSuffix)
 			continue
 		}
-		for _, line := range strings.Split(r.Stdout, "\n") {
-			kv := strings.SplitN(line, ":", 2)
-			if len(kv) == 2 {
-				vals[strings.TrimSpace(kv[0])] = strings.TrimSpace(kv[1])
-			}
+		for k, v := range pkgFields(r.Stdout) {
+			vals[k] = v
 		}
-		if vals["pkgid"] != "" {
+		if id := vals["pkgid"]; id != "" {
+			if !s.pkgOwns(id, real) {
+				delete(vals, "pkgid")
+			}
 			break
 		}
 	}
