@@ -149,14 +149,24 @@ func (x execution) upgrade(cfg scan.Config, args []string) int {
 	}
 	actions := upgradeActions(rows, r, m)
 	if plan {
-		display, opts := updateText(result.Visible(false))
-		opts.TTY = x.tty
-		if err := report.WriteUpdates(x.out, display, opts); err != nil {
-			return x.fail(err)
+		title := report.UpgradePlan
+		if len(only) == 0 {
+			display, opts := updateText(result.Visible(false))
+			opts.TTY = x.tty
+			if err := report.WriteUpdates(x.out, display, opts); err != nil {
+				return x.fail(err)
+			}
+		} else if result.Status == "partial" {
+			title += " · " + report.PartialBadge
 		}
-		fmt.Fprintln(x.out, report.UpgradePlan, "·", report.PlanNoteNoExecution)
+		fmt.Fprintln(x.out, title, "·", report.PlanNoteNoExecution)
 		for i, action := range actions {
 			fmt.Fprintf(x.out, "  %d  %s  [%s · %s]\n", i+1, actionLabel(action), action.Risk, report.Irreversible)
+			if len(only) > 0 {
+				for _, reason := range action.Reasons {
+					fmt.Fprintf(x.out, "     ↳ %s\n", report.SafeText(reason))
+				}
+			}
 		}
 		return updateExit(result)
 	}

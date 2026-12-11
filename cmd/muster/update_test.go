@@ -190,3 +190,21 @@ func TestUpdateNumberingMatchesVisibleChoices(t *testing.T) {
 		t.Fatalf("code %d, commands %v\n%s\n%s", code, r.writes, out, errout)
 	}
 }
+
+func TestUpgradePlanOnlyShowsRequestedActions(t *testing.T) {
+	cfg, x, r, out, errout := versionCLI(t)
+	if code := runCLI([]string{"upgrade", "--plan", "--only", "patch"}, cfg, x); code != 0 || len(r.writes) != 0 {
+		t.Fatalf("code %d, writes %v\n%s\n%s", code, r.writes, out, errout)
+	}
+	got := out.String()
+	for _, want := range []string{"Upgrade plan", "upgrade --formula patch", "1.2.0 → 1.2.1 (patch)"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q:\n%s", want, got)
+		}
+	}
+	for _, unexpected := range []string{"Available updates", "major", "pinned", "Homebrew dependencies", "unknown-origin"} {
+		if strings.Contains(got, unexpected) {
+			t.Fatalf("unexpected %q:\n%s", unexpected, got)
+		}
+	}
+}
