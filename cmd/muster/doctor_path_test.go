@@ -62,11 +62,11 @@ func TestDoctorReportsVerifiedPATHRepairUntilShellRestart(t *testing.T) {
 			var out, errout bytes.Buffer
 			x := execution{out: &out, err: &errout, engine: apply.Engine{Home: cfg.Home, FS: f}}
 			if code := runCLI([]string{"doctor"}, cfg, x); code != tc.wantCode ||
-				strings.Count(out.String(), report.TODO_FixedNeedsNewShell) != tc.pending {
+				strings.Count(out.String(), report.FixedNeedsNewShell) != tc.pending {
 				t.Fatalf("exit %d; out %q; err %q", code, out.String(), errout.String())
 			}
 			if tc.pending == 2 {
-				for _, want := range []string{"· ~/.local/bin  " + report.TODO_FixedNeedsNewShell, "· " + invalid + "  " + report.TODO_FixedNeedsNewShell, fmt.Sprintf(report.SummaryIssuesPlural, 0)} {
+				for _, want := range []string{"· ~/.local/bin  " + report.FixedNeedsNewShell, "· " + invalid + "  " + report.FixedNeedsNewShell, fmt.Sprintf(report.SummaryIssuesPlural, 0)} {
 					if !strings.Contains(out.String(), want) {
 						t.Fatalf("missing %q in %s", want, out.String())
 					}

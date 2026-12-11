@@ -488,8 +488,8 @@ func (p *textRenderer) doctor(r model.Report) {
 		fmt.Fprintln(p, p.style(fmt.Sprintf("    %s %s  %s%s", mark, p.path(f.Path, max(40, p.width-10-utf8.RuneCountInString(label+suffix))), label, suffix), style))
 	}
 	for _, dir := range r.PathRestartPending {
-		path := p.path(dir, max(40, p.width-10-utf8.RuneCountInString(TODO_FixedNeedsNewShell)))
-		fmt.Fprintln(p, p.style(fmt.Sprintf("    · %s  %s", path, TODO_FixedNeedsNewShell), "2"))
+		path := p.path(dir, max(40, p.width-10-utf8.RuneCountInString(FixedNeedsNewShell)))
+		fmt.Fprintln(p, p.style(fmt.Sprintf("    · %s  %s", path, FixedNeedsNewShell), "2"))
 	}
 	if staticSources {
 		fmt.Fprintf(p, "    %s\n", StaticPathFootnote)

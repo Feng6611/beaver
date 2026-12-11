@@ -320,4 +320,4 @@ const (
 	UndoUsage             = "muster undo [<id>] [--yes]"
 )
 
-const TODO_FixedNeedsNewShell = "Startup files repaired. Open a new terminal."
+const FixedNeedsNewShell = "fixed (new shell)"
