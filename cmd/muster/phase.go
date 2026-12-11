@@ -101,35 +101,45 @@ func (x execution) scan(cfg scan.Config) (model.Report, bool) {
 	return r, true
 }
 
-func removalPlan(cfg scan.Config, request rules.Removal) planner {
-	return func(r model.Report, m model.Managers) []model.Action {
-		actions := []model.Action{}
-		for _, a := range rules.RemovalActions(r, m, request) {
-			if !apply.Allowed(a.Action, a.Argv, m) || !apply.Allowed(a.Undo.Action, a.Undo.Argv, m) {
+type removalAssessment struct {
+	actions []model.Action
+	blocked map[string]string
+}
+
+func assessRemoval(cfg scan.Config, r model.Report, m model.Managers, request rules.Removal) removalAssessment {
+	out := removalAssessment{blocked: map[string]string{}}
+	for _, action := range rules.RemovalActions(r, m, request) {
+		if !apply.Allowed(action.Action, action.Argv, m) || !apply.Allowed(action.Undo.Action, action.Undo.Argv, m) {
+			continue
+		}
+		if filepath.Base(action.Argv[0]) == "brew" {
+			origin, blocked := update.BrewOrigin(cfg, action.Argv)
+			if blocked != "" {
+				out.blocked[action.UnitID] = blocked
 				continue
 			}
-			if filepath.Base(a.Argv[0]) == "brew" {
-				origin, blocked := update.BrewOrigin(cfg, a.Argv)
-				if blocked != "" {
-					continue
-				}
-				a.Undo.Origin = origin
-			}
-			actions = append(actions, a)
+			action.Undo.Origin = origin
 		}
-		// Keep the active provider until shadowed copies have been handled.
-		slices.SortStableFunc(actions, func(a, b model.Action) int {
-			active := report.LevelNames["active"]
-			switch {
-			case slices.Contains(a.Reasons, active) && !slices.Contains(b.Reasons, active):
-				return 1
-			case !slices.Contains(a.Reasons, active) && slices.Contains(b.Reasons, active):
-				return -1
-			default:
-				return 0
-			}
-		})
-		return actions
+		out.actions = append(out.actions, action)
+	}
+	// Keep the active provider until shadowed copies have been handled.
+	slices.SortStableFunc(out.actions, func(a, b model.Action) int {
+		active := report.LevelNames["active"]
+		switch {
+		case slices.Contains(a.Reasons, active) && !slices.Contains(b.Reasons, active):
+			return 1
+		case !slices.Contains(a.Reasons, active) && slices.Contains(b.Reasons, active):
+			return -1
+		default:
+			return 0
+		}
+	})
+	return out
+}
+
+func removalPlan(cfg scan.Config, request rules.Removal) planner {
+	return func(r model.Report, m model.Managers) []model.Action {
+		return assessRemoval(cfg, r, m, request).actions
 	}
 }
 
@@ -141,8 +151,10 @@ func rcPlanner(cfg scan.Config, removedRoot string) planner {
 
 func previewFix(cfg scan.Config, r model.Report, target string) []model.Action {
 	actions := []model.Action{}
+	var blocked map[string]string
 	if r.ScanStatus != "partial" {
-		actions = removalPlan(cfg, rules.Removal{Target: target})(r, scan.Managers(cfg, r))
+		assessment := assessRemoval(cfg, r, scan.Managers(cfg, r), rules.Removal{Target: target})
+		actions, blocked = assessment.actions, assessment.blocked
 		if target == "" {
 			for _, a := range rcPlanner(cfg, "")(r, model.Managers{}) {
 				// A startup edit has no standalone shell command.
@@ -155,7 +167,11 @@ func previewFix(cfg scan.Config, r model.Report, target string) []model.Action {
 		if !slices.ContainsFunc(actions, func(candidate model.Action) bool { return candidate.UnitID == a.UnitID }) {
 			if a.Command != "" {
 				a.Command, a.Action, a.Reversible = "", "review", false
-				a.Reasons = []string{fmt.Sprintf(report.RemoveUnsupported, a.UnitID, a.Path)}
+				reason := blocked[a.UnitID]
+				if reason == "" {
+					reason = fmt.Sprintf(report.RemoveUnsupported, a.UnitID, a.Path)
+				}
+				a.Reasons = []string{reason}
 			}
 			actions = append(actions, a)
 		}
@@ -256,7 +272,8 @@ func (x execution) remove(cfg scan.Config, args []string) int {
 		return 11
 	}
 	plan := removalPlan(cfg, request)
-	actions := plan(r, scan.Managers(cfg, r))
+	assessment := assessRemoval(cfg, r, scan.Managers(cfg, r), request)
+	actions := assessment.actions
 	selected := rules.Targets(r, request.Target)
 	if request.Unit != "" && !selected[request.Unit] {
 		return x.fail(fmt.Errorf(report.UnknownUnit, request.Unit))
@@ -275,6 +292,9 @@ func (x execution) remove(cfg scan.Config, args []string) int {
 				fmt.Fprintf(x.out, report.RemoveKept+"\n", report.SafeText(u.ID))
 			default:
 				fmt.Fprintf(x.out, report.RemoveUnsupported+"\n", report.SafeText(u.ID), u.Kind)
+			}
+			if reason := assessment.blocked[u.ID]; reason != "" {
+				fmt.Fprintf(x.out, "  ↳ %s\n", reason)
 			}
 			for _, note := range u.Notes {
 				fmt.Fprintf(x.out, "  ↳ %s\n", report.SafeText(note))
