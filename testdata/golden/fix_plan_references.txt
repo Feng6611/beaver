@@ -1,0 +1,11 @@
+fix --plan                                                                 dry run — nothing changed
+
+  ✓ Safe to remove
+
+  ! Needs your decision
+    framework unknown (unknown) /Library/Framewo…0/bin/python3.10  referenced by ~/Library/Application Support/Code/User/settings.json
+
+  ◆ 3 kept untouched  (--verbose to list)
+    /opt/homebrew/Cellar/llvm/1/bin/clang  Dependency
+    /opt/homebrew/Cellar/sqlite/1/bin/sqlite3  Dependency
+    ~/Library/Python/3.10/bin/pymupdf  Python shebang script; automatic uninstall unsupported

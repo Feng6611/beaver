@@ -32,6 +32,14 @@ func TestUnitSafetyRules(t *testing.T) {
 		{"unique PATH provider", func(r *model.Report) { r.Tools[0].Copies[1].OnPath = false }, "none"},
 		{"installer review", func(r *model.Report) { r.Units[0].Kind = "pkg" }, "review"},
 		{"associated packages", func(r *model.Report) { r.Tools[0].Copies[0].TakesWithIt = []string{"another package"} }, "review"},
+		{"dependency installed automatically", func(r *model.Report) {
+			r.Units[0].Kind = "brew-formula"
+			r.Tools[0].Copies[0].ChannelEvidence = "INSTALL_RECEIPT.json installed_on_request=false"
+		}, "none"},
+		{"receipt reverse dependency", func(r *model.Report) {
+			r.Units[0].Kind = "brew-formula"
+			r.Tools[0].Copies[0].References = []model.Reference{{Kind: "brew-dependent", Location: "fontforge"}}
+		}, "none"},
 		{"missing dependency graph", func(r *model.Report) {
 			r.Units[0].Kind = "brew-formula"
 			r.ReferencesNotChecked = []string{"brew dependency receipts incomplete: 1"}

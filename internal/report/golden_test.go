@@ -2,6 +2,7 @@ package report
 
 import (
 	"bytes"
+
 	"flag"
 	"fmt"
 	"os"
@@ -60,11 +61,14 @@ func TestTextGolden(t *testing.T) {
 		{"why_summary", "why", false, false, false}, {"why", "why", false, false, false}, {"why_all", "why", true, false, false},
 		{"doctor", "doctor", false, false, false}, {"doctor_verbose", "doctor", false, true, false},
 		{"list", "list", false, false, false}, {"list_all", "list", true, false, false},
-		{"fix_plan", "fix", false, false, false}, {"fix_plan_verbose", "fix", false, true, false},
+		{"fix_plan_references", "fix", false, true, false}, {"fix_plan", "fix", false, false, false}, {"fix_plan_verbose", "fix", false, true, false},
 		{"why_partial", "why", false, false, true}, {"doctor_clear", "doctor", false, false, false}, {"doctor_updates", "doctor", false, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := textFixture()
+			if tc.name == "fix_plan_references" {
+				r = planReviewFixture()
+			}
 			if tc.name == "why_summary" {
 				r = whySummaryFixture()
 			}
@@ -78,6 +82,7 @@ func TestTextGolden(t *testing.T) {
 			if tc.name == "doctor_updates" {
 				r.Findings = append(r.Findings, model.Finding{Kind: "tap-untrusted", Path: "example-tool"})
 			}
+
 			if tc.name == "doctor_clear" {
 				r = model.Report{ScanStatus: "complete"}
 			}

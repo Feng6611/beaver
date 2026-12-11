@@ -111,6 +111,17 @@ func planUnits(r model.Report) []model.InstallUnit {
 	}
 	out := []model.InstallUnit{}
 	for _, u := range r.Units {
+		// A version-specific Framework command can be the only spelling of its
+		// runtime. Its configuration references still require an explicit decision.
+		if u.Kind == "python-framework" {
+			for _, c := range unitMembers(r, u) {
+				for _, ref := range c.References {
+					if ref.Kind != "brew-dependent" {
+						ids[u.ID] = true
+					}
+				}
+			}
+		}
 		if ids[u.ID] {
 			out = append(out, u)
 		}

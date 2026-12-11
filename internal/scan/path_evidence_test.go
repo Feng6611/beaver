@@ -26,3 +26,14 @@ func TestPathStaticLocationsAndJSONCompatibility(t *testing.T) {
 		t.Fatal("text evidence changed JSON")
 	}
 }
+
+func TestFrameworkRootReference(t *testing.T) {
+	root := "/Library/Frameworks/Python.framework/Versions/3.10"
+	location := "/fixture/Library/Application Support/Code/User/settings.json"
+	s := Scanner{Config: Config{Home: "/fixture"}, configs: map[string]string{location: `{"python.defaultInterpreterPath":"` + root + `"}`}}
+	c := model.Copy{Path: root + "/bin/python3.10", RealPath: root + "/bin/python3.10", Channel: "pkg"}
+	s.references(&c)
+	if len(c.References) != 1 || c.References[0].Location != location {
+		t.Fatal(c.References)
+	}
+}
