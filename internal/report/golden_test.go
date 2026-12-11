@@ -2,7 +2,7 @@ package report
 
 import (
 	"bytes"
-
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -59,13 +59,14 @@ func TestTextGolden(t *testing.T) {
 		all, verbose, partial bool
 	}{
 		{"why_summary", "why", false, false, false}, {"why", "why", false, false, false}, {"why_all", "why", true, false, false},
-		{"doctor", "doctor", false, false, false}, {"doctor_verbose", "doctor", false, true, false},
+		{"doctor_clean", "doctor", false, false, false}, {"doctor", "doctor", false, false, false}, {"doctor_verbose", "doctor", false, true, false},
 		{"list", "list", false, false, false}, {"list_all", "list", true, false, false},
 		{"fix_plan_references", "fix", false, true, false}, {"fix_plan", "fix", false, false, false}, {"fix_plan_verbose", "fix", false, true, false},
 		{"why_partial", "why", false, false, true}, {"doctor_clear", "doctor", false, false, false}, {"doctor_updates", "doctor", false, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := textFixture()
+
 			if tc.name == "fix_plan_references" {
 				r = planReviewFixture()
 			}
@@ -82,7 +83,16 @@ func TestTextGolden(t *testing.T) {
 			if tc.name == "doctor_updates" {
 				r.Findings = append(r.Findings, model.Finding{Kind: "tap-untrusted", Path: "example-tool"})
 			}
-
+			if tc.name == "doctor_clean" {
+				fixture, err := os.ReadFile("../../testdata/units/clean.json")
+				if err != nil {
+					t.Fatal(err)
+				}
+				r = model.Report{}
+				if err = json.Unmarshal(fixture, &r); err != nil {
+					t.Fatal(err)
+				}
+			}
 			if tc.name == "doctor_clear" {
 				r = model.Report{ScanStatus: "complete"}
 			}

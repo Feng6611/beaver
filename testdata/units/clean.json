@@ -1,0 +1,9 @@
+{
+  "scan_status": "complete",
+  "tools": [
+    {"name": "node", "copies": [{"id": "node#1", "unit_id": "node", "channel": "nvm-node", "path": "/fixture/.nvm/versions/node/v22/bin/node", "on_path": true, "resolution": "active", "level": "active"}]},
+    {"name": "python3", "copies": [{"id": "python3#1", "unit_id": "python", "channel": "brew-formula", "path": "/fixture/brew/bin/python3", "on_path": true, "resolution": "active", "level": "active"}]},
+    {"name": "git", "copies": [{"id": "git#1", "unit_id": "git", "channel": "system", "path": "/usr/bin/git", "on_path": true, "resolution": "active", "level": "protected"}]}
+  ],
+  "findings": []
+}
