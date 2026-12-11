@@ -16,8 +16,8 @@ func TestPathStaticLocationsAndJSONCompatibility(t *testing.T) {
 		"/fixture/.zshrc":    "export PATH=$HOME/.local/bin:$PATH\n# PATH=~/.local/bin\nexport PATH=~/.local/bin:$PATH\n",
 		"/fixture/.zprofile": "export PATH=$HOME/.local/bin:$PATH\n",
 	}}
-	got := s.pathSourceLocations("/fixture/.local/bin")
-	if len(got) != 3 || !strings.Contains(got[0], ".zprofile:1") || !strings.Contains(got[2], ".zshrc:3") {
+	got, count := s.pathSourceLocations("/fixture/.local/bin")
+	if count != 3 || len(got) != 3 || !strings.Contains(got[0], ".zprofile:1") || !strings.Contains(got[2], ".zshrc:3") {
 		t.Fatal(got)
 	}
 	before := model.Finding{Kind: "path-duplicate", Path: "/fixture/.local/bin", Source: "unknown"}

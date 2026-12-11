@@ -76,6 +76,7 @@ type Report struct {
 	SkippedSources       []string                  `json:"skipped_sources"`
 	Tools                []Tool                    `json:"tools"`
 	Findings             []Finding                 `json:"findings"`
+	PathRestartPending   []string                  `json:"path_restart_pending,omitempty"`
 	SourceCounts         map[string]int            `json:"source_counts"`
 	LevelCounts          map[string]int            `json:"level_counts"`
 	OtherContexts        []string                  `json:"other_contexts"`

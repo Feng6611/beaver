@@ -40,9 +40,17 @@ func runCLI(args []string, cfg scan.Config, x execution) int {
 				return 1
 			}
 		}
+		if args[0] == "doctor" {
+			cfg.RepairedPaths = map[string]bool{}
+		}
 		for _, record := range records {
 			if record.Status == "pending" {
 				fmt.Fprintf(x.err, report.PendingHistory+"\n", record.ID, report.SafeText(record.Action))
+			}
+			if cfg.RepairedPaths != nil && record.Status == "done" && record.Action == "rc-disable-line" && record.Undo.Action == "restore-rc" {
+				if dir := rules.RCPath(record.Undo.Original, cfg.Home); dir != "" {
+					cfg.RepairedPaths[dir] = true
+				}
 			}
 		}
 	}

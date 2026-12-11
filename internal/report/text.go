@@ -445,13 +445,13 @@ func (p *textRenderer) doctor(r model.Report) {
 			issues++
 		}
 	}
-	if issues == 0 && hidden == 0 && r.ScanStatus != "partial" {
+	if issues == 0 && hidden == 0 && len(r.PathRestartPending) == 0 && r.ScanStatus != "partial" {
 		fmt.Fprintln(p, DoctorAllClear)
 		return
 	}
 	p.title(DoctorTitle, count(issues, SummaryIssuesSingular, SummaryIssuesPlural)+" · "+fmt.Sprintf(SummaryScanned, len(r.Tools)), r)
 	p.multi(r, SectionDuplicates, true)
-	if len(findings) > 0 || hidden > 0 {
+	if len(findings) > 0 || hidden > 0 || len(r.PathRestartPending) > 0 {
 		fmt.Fprintf(p, "\n  %s\n", SectionPath)
 	}
 	staticSources := false
@@ -486,6 +486,10 @@ func (p *textRenderer) doctor(r model.Report) {
 		}
 
 		fmt.Fprintln(p, p.style(fmt.Sprintf("    %s %s  %s%s", mark, p.path(f.Path, max(40, p.width-10-utf8.RuneCountInString(label+suffix))), label, suffix), style))
+	}
+	for _, dir := range r.PathRestartPending {
+		path := p.path(dir, max(40, p.width-10-utf8.RuneCountInString(TODO_FixedNeedsNewShell)))
+		fmt.Fprintln(p, p.style(fmt.Sprintf("    · %s  %s", path, TODO_FixedNeedsNewShell), "2"))
 	}
 	if staticSources {
 		fmt.Fprintf(p, "    %s\n", StaticPathFootnote)

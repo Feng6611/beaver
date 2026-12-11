@@ -20,12 +20,13 @@ import (
 )
 
 type Config struct {
-	FS         FS
-	Runner     run.Runner
-	Home, Path string
-	Why        string
-	TraceShell bool
-	Profile    func(string, time.Duration)
+	FS            FS
+	Runner        run.Runner
+	Home, Path    string
+	Why           string
+	TraceShell    bool
+	RepairedPaths map[string]bool // Completed PATH edits from the execution journal.
+	Profile       func(string, time.Duration)
 }
 type Scanner struct {
 	reportMu    sync.Mutex
@@ -612,7 +613,7 @@ func (s *Scanner) shell() {
 			}
 			line = strings.NewReplacer("${HOME}", s.Home, "$HOME", s.Home, "~", s.Home).Replace(line)
 			for _, d := range dirs {
-				if strings.Contains(line, d) && s.sources[d] == "" {
+				if s.sources[d] == "" && pathMentions(line, d) > 0 {
 					s.sources[d] = fmt.Sprintf(messages.StaticPathSource, p, i+1)
 				}
 			}
@@ -620,62 +621,109 @@ func (s *Scanner) shell() {
 	}
 }
 
-// pathSourceLocations lists every matching static declaration, without claiming
-// those lines ran or assigning a dynamic PATH occurrence to a particular line.
-func (s *Scanner) pathSourceLocations(dir string) []string {
-	paths := []string{}
-	for path := range s.configs {
-		if strings.HasSuffix(path, ".zshrc") || strings.HasSuffix(path, ".zprofile") || strings.HasSuffix(path, ".zshenv") || strings.HasSuffix(path, ".zlogin") || strings.HasSuffix(path, ".bash_profile") {
-			paths = append(paths, path)
-		}
-	}
-	sort.Strings(paths)
-	out := []string{}
-	for _, path := range paths {
+var startupFiles = []string{".bash_profile", ".zlogin", ".zprofile", ".zshenv", ".zshrc"}
+
+// pathSourceLocations lists still-present declarations. A PATH assignment
+// can mention the same directory more than once on a single line.
+func (s *Scanner) pathSourceLocations(dir string) (locations []string, occurrences int) {
+	expand := strings.NewReplacer("${HOME}", s.Home, "$HOME", s.Home, "~", s.Home)
+	for _, name := range startupFiles {
+		path := filepath.Join(s.Home, name)
 		for i, line := range strings.Split(s.configs[path], "\n") {
 			if strings.HasPrefix(strings.TrimSpace(line), "#") || !strings.Contains(line, "PATH") {
 				continue
 			}
-			line = strings.NewReplacer("${HOME}", s.Home, "$HOME", s.Home, "~", s.Home).Replace(line)
-			if strings.Contains(line, dir) {
-				out = append(out, fmt.Sprintf(messages.StaticPathSource, path, i+1))
+			if matches := pathMentions(expand.Replace(line), dir); matches > 0 {
+				locations = append(locations, fmt.Sprintf(messages.StaticPathSource, path, i+1))
+				occurrences += matches
 			}
 		}
 	}
-	return out
+	return locations, occurrences
+}
+
+func pathMentions(line, dir string) int {
+	if dir == "" {
+		return 0
+	}
+	const delimiters = "=:\"' \t();"
+	count := 0
+	for offset := 0; offset < len(line); {
+		index := strings.Index(line[offset:], dir)
+		if index < 0 {
+			break
+		}
+		start := offset + index
+		end := start + len(dir)
+		if (start == 0 || strings.ContainsRune(delimiters, rune(line[start-1]))) &&
+			(end == len(line) || strings.ContainsRune(delimiters, rune(line[end]))) {
+			count++
+		}
+		offset = end
+	}
+	return count
 }
 
 func (s *Scanner) pathFacts() {
-	seen := map[string]bool{}
-	for _, d := range filepath.SplitList(s.Path) {
+	dirs := filepath.SplitList(s.Path)
+	occurrences := map[string]int{}
+	for _, dir := range dirs {
+		occurrences[dir]++
+	}
+	seen, pending := map[string]bool{}, map[string]bool{}
+	for _, d := range dirs {
+		if pending[d] {
+			continue
+		}
 		source := s.sources[d]
 		if source == "" {
 			source = "unknown"
 		}
-		if seen[d] {
-			s.report.Findings = append(s.report.Findings, model.Finding{Kind: "path-duplicate", Path: d, Source: source, SourceLocations: s.pathSourceLocations(d)})
-		}
-		seen[d] = true
-		info, e := s.FS.Stat(d)
+		info, err := s.FS.Stat(d)
 		kind := ""
-		if os.IsNotExist(e) {
+		if os.IsNotExist(err) {
 			kind = "path-missing-dir"
-		} else if e != nil {
-			s.accessError(d, e)
+		} else if err != nil {
+			s.accessError(d, err)
 		} else if !info.IsDir() {
 			kind = "path-not-a-dir"
 		}
+		if kind == "" && occurrences[d] == 1 && source != "inherited" {
+			continue
+		}
+		locations, declarations := s.pathSourceLocations(d)
+		if s.RepairedPaths[d] && s.readableStartupFiles() &&
+			!strings.HasPrefix(source, "/etc/paths") &&
+			(kind != "" && declarations == 0 || kind == "" && err == nil && occurrences[d] > 1 && declarations <= 1) {
+			s.report.PathRestartPending = append(s.report.PathRestartPending, d)
+			pending[d] = true
+			continue
+		}
+		if seen[d] {
+			s.report.Findings = append(s.report.Findings, model.Finding{Kind: "path-duplicate", Path: d, Source: source, SourceLocations: locations})
+		}
+		seen[d] = true
 		if kind != "" {
-			s.report.Findings = append(s.report.Findings, model.Finding{Kind: kind, Path: d, Source: source, SourceLocations: s.pathSourceLocations(d)})
+			s.report.Findings = append(s.report.Findings, model.Finding{Kind: kind, Path: d, Source: source, SourceLocations: locations})
 		}
 		if source == "inherited" {
-			s.report.Findings = append(s.report.Findings, model.Finding{Kind: "path-inherited", Path: d, Source: source, SourceLocations: s.pathSourceLocations(d)})
+			s.report.Findings = append(s.report.Findings, model.Finding{Kind: "path-inherited", Path: d, Source: source, SourceLocations: locations})
 		}
 	}
 }
+
+func (s *Scanner) readableStartupFiles() bool {
+	for _, name := range startupFiles {
+		path := filepath.Join(s.Home, name)
+		if s.denied[path] || s.unavailable[path] {
+			return false
+		}
+	}
+	return true
+}
 func (s *Scanner) loadConfigs() {
-	paths := []string{".nvm/alias/default", ".claude.json", "Library/Application Support/Claude/claude_desktop_config.json", ".cursor/mcp.json", ".codex/config.toml", "Library/Application Support/Code/User/settings.json", "Library/Application Support/Cursor/User/settings.json", ".zshrc", ".zprofile", ".zshenv", ".zlogin", ".bash_profile"}
-	for _, p := range paths {
+	paths := []string{".nvm/alias/default", ".claude.json", "Library/Application Support/Claude/claude_desktop_config.json", ".cursor/mcp.json", ".codex/config.toml", "Library/Application Support/Code/User/settings.json", "Library/Application Support/Cursor/User/settings.json"}
+	for _, p := range append(paths, startupFiles...) {
 		q := filepath.Join(s.Home, p)
 		s.configs[q] = s.read(q)
 	}
