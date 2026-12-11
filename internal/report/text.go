@@ -362,8 +362,9 @@ func (p *textRenderer) list(r model.Report) {
 
 type pathFinding struct {
 	model.Finding
-	count   int
-	sources []string
+	count      int
+	duplicates int
+	sources    []string
 }
 
 func pathFindings(r model.Report, verbose bool) ([]pathFinding, int) {
@@ -374,11 +375,14 @@ func pathFindings(r model.Report, verbose bool) ([]pathFinding, int) {
 		if !strings.HasPrefix(f.Kind, "path-") {
 			continue
 		}
-		if f.Kind == "path-missing-dir" && (f.Source == "/etc/paths" || strings.HasPrefix(f.Source, "/etc/paths:") || strings.HasPrefix(f.Source, "/etc/paths.d/")) && len(f.SourceLocations) == 0 && !verbose {
+		if f.Kind == "path-missing-dir" && (f.Source == "/etc/paths" || strings.HasPrefix(f.Source, "/etc/paths:") || strings.HasPrefix(f.Source, "/etc/paths.d/")) && !verbose {
 			hidden[f.Path] = true
 			continue
 		}
 		key := f.Kind + "\x00" + f.Path
+		if f.Kind == "path-duplicate" || f.Kind == "path-missing-dir" || f.Kind == "path-not-a-dir" {
+			key = "invalid\x00" + f.Path
+		}
 		idx, ok := indexes[key]
 		if !ok {
 			idx = len(out)
@@ -386,13 +390,13 @@ func pathFindings(r model.Report, verbose bool) ([]pathFinding, int) {
 			out = append(out, pathFinding{Finding: f})
 		}
 		out[idx].count++
+		if f.Kind == "path-duplicate" {
+			out[idx].duplicates++
+		} else if out[idx].Kind == "path-duplicate" {
+			out[idx].Kind = f.Kind
+		}
 		out[idx].sources = append(out[idx].sources, f.SourceLocations...)
 		out[idx].sources = append(out[idx].sources, f.Source)
-	}
-	for i := range out {
-		if out[i].Kind == "path-duplicate" {
-			out[i].count++
-		}
 	}
 	return out, len(hidden)
 }
@@ -422,6 +426,7 @@ func (p *textRenderer) doctor(r model.Report) {
 	if len(findings) > 0 || hidden > 0 {
 		fmt.Fprintf(p, "\n  %s\n", SectionPath)
 	}
+	staticSources := false
 	for _, f := range findings {
 		label := UnknownVersion
 		mark, style := "!", "33"
@@ -440,22 +445,22 @@ func (p *textRenderer) doctor(r model.Report) {
 			mark, style = "·", "2"
 		}
 		suffix := ""
-		if f.Kind == "path-duplicate" {
-			suffix = fmt.Sprintf("  ×%d", f.count)
-		}
-		sources := []string{}
-		seen := map[string]bool{}
-		for _, s := range f.sources {
-			key := strings.Split(s, " (")[0]
-			if s != "" && s != "unknown" && s != "inherited" && !seen[key] {
-				seen[key] = true
-				sources = append(sources, p.home(s))
+		if f.duplicates > 0 {
+			if f.Kind != "path-duplicate" {
+				suffix = " · " + PathDuplicate
 			}
+			suffix += fmt.Sprintf(" ×%d", f.duplicates+1)
 		}
-		if len(sources) > 0 {
-			suffix += "  " + strings.Join(sources, ", ")
+		sources, static := p.pathSources(f.sources)
+		staticSources = staticSources || static
+		if sources != "" {
+			suffix += "  " + sources
 		}
-		fmt.Fprintln(p, p.style(fmt.Sprintf("    %s %s  %s%s", mark, p.path(f.Path, max(3, p.width-10-utf8.RuneCountInString(label+suffix))), label, suffix), style))
+
+		fmt.Fprintln(p, p.style(fmt.Sprintf("    %s %s  %s%s", mark, p.path(f.Path, max(40, p.width-10-utf8.RuneCountInString(label+suffix))), label, suffix), style))
+	}
+	if staticSources {
+		fmt.Fprintf(p, "    %s\n", TODO_StaticPathFootnote)
 	}
 	if hidden > 0 {
 		fmt.Fprintf(p, "    · %s %d  (%s)\n", TODO_SystemMissingPathsCount, hidden, HintVerbose)

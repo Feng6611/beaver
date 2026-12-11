@@ -4,10 +4,11 @@ doctor                                                                          
     node  5 units   ● ChannelNvm 22.1                 ! 1 review  ✓ 1 removable  ◆ 1
 
   PATH
-    ! ~/.local/bin  duplicate  ×3  ~/.zshrc:9, ~/.zprofile:2, ~/.zshrc:12
-    ! /usr/bin/python  not a directory  ~/.zshrc:10
+    ! ~/.local/bin  duplicate ×3  ~/.zprofile:2, ~/.zshrc:9, 12
+    ! /usr/bin/python  not a directory · duplicate ×4  ~/.zshrc:9-12
     ! /opt/pmk  MissingPath  /etc/paths.d/pmk:1
     ! /System/cryptex  MissingPath  /etc/paths:3
     ! ~/missing  MissingPath  ~/.zshrc:20
+    StaticPathFootnote
 
   Next:  NextDoctorCommands

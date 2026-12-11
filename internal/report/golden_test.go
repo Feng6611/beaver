@@ -3,6 +3,7 @@ package report
 import (
 	"bytes"
 	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,9 +27,15 @@ func textFixture() model.Report {
 	r := model.Report{Schema: 1, ScanStatus: "complete", Tools: []model.Tool{{Name: "node", ActiveCopyID: "node#1", Copies: copies}, {Name: "solo", Copies: []model.Copy{{ID: "solo#1", UnitID: "solo", Path: "/usr/bin/solo", Channel: "system", Level: "protected", OnPath: true, Resolution: "active"}}}}, SourceCounts: map[string]int{"nvm-node": 2, "pkg": 1, "manual": 1, "system": 1, "app-bundled": 1}, Findings: []model.Finding{
 		{Kind: "path-duplicate", Path: "/fixture/.local/bin", Source: "/fixture/.zshrc:9", SourceLocations: []string{"/fixture/.zshrc:9", "/fixture/.zprofile:2"}},
 		{Kind: "path-duplicate", Path: "/fixture/.local/bin", Source: "/fixture/.zshrc:12"},
+		{Kind: "path-not-a-dir", Path: "/usr/bin/python", Source: "/fixture/.zshrc:9", SourceLocations: []string{fmt.Sprintf(StaticPathSource, "/fixture/.zshrc", 9)}},
 		{Kind: "path-not-a-dir", Path: "/usr/bin/python", Source: "/fixture/.zshrc:10"},
-		{Kind: "path-missing-dir", Path: "/opt/pmk", Source: "/etc/paths.d/pmk:1"},
-		{Kind: "path-missing-dir", Path: "/System/cryptex", Source: "/etc/paths:3"},
+		{Kind: "path-not-a-dir", Path: "/usr/bin/python", Source: "/fixture/.zshrc:11"},
+		{Kind: "path-not-a-dir", Path: "/usr/bin/python", Source: "/fixture/.zshrc:12"},
+		{Kind: "path-duplicate", Path: "/usr/bin/python", Source: "/fixture/.zshrc:10"},
+		{Kind: "path-duplicate", Path: "/usr/bin/python", Source: "/fixture/.zshrc:11"},
+		{Kind: "path-duplicate", Path: "/usr/bin/python", Source: "/fixture/.zshrc:12"},
+		{Kind: "path-missing-dir", Path: "/opt/pmk", Source: "/etc/paths.d/pmk:1", SourceLocations: []string{fmt.Sprintf(StaticPathSource, "/etc/paths.d/pmk", 1)}},
+		{Kind: "path-missing-dir", Path: "/System/cryptex", Source: "/etc/paths:3", SourceLocations: []string{fmt.Sprintf(StaticPathSource, "/etc/paths", 3)}},
 		{Kind: "path-missing-dir", Path: "/fixture/missing", Source: "/fixture/.zshrc:20"},
 	}}
 	for _, c := range copies {
@@ -118,7 +125,7 @@ func TestTextPresentationBoundaries(t *testing.T) {
 	b.Reset()
 	_ = WriteWithOptions(&b, r, "doctor", TextOptions{Home: "/fixture"}, false)
 	text = b.String()
-	if strings.Count(text, "duplicate") != 1 || !strings.Contains(text, "×3") || !strings.Contains(text, "~/.zshrc:12") || strings.Contains(text, "/opt/pmk") {
+	if strings.Count(text, "duplicate") != 2 || !strings.Contains(text, "×3") || !strings.Contains(text, "~/.zshrc:9-12") || strings.Contains(text, "/opt/pmk") {
 		t.Fatal(text)
 	}
 	for _, cmd := range []string{"why", "doctor", "list", "fix"} {
