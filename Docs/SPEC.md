@@ -65,7 +65,7 @@ python.org Framework 版本或 MAS app。每个副本有且只有一个 `unit_id
 - alias/function 层：`zsh -ic 'whence -w <cmd>; alias <cmd>'`，命中则在工具上记 `shell_alias`/`shell_function`
   （如 `python` 是 `python3` 的 alias）。
 - hash 层：工具看不到用户当前 shell 的 hash 表，只在输出里提示“改动后开新终端或执行 `hash -r`”。
-- 记录 PATH 中的重复目录、不存在的目录、指向文件而非目录的条目。
+- 记录 PATH 中的重复目录、不存在的目录、指向文件而非目录的条目。静态匹配 `/etc/paths` 与 `/etc/paths.d/*` 时记录文件和行号，doctor 默认折叠其中不存在的目录，`--verbose` 展开。
 - 其他上下文：GUI app 与 launchd 不读 shell 配置，用 `launchctl getenv PATH`（可能为空）记录其 PATH；
   `#!/usr/bin/env node` 的脚本在不同上下文会解析到不同 node。输出分两栏：**终端生效** 与 **其他上下文**
   （app 内置副本、被 launchd/MCP/IDE 以绝对路径引用的副本）。

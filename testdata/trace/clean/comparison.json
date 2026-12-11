@@ -3,8 +3,8 @@
   "clean_path":"/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin:/from-paths-d/bin:/fresh-terminal/bin",
   "sources":{
     "/opt/homebrew/bin":"/home/.zprofile:4",
-    "/usr/bin":"/etc/paths",
-    "/from-paths-d/bin":"/etc/paths.d/40-fixture",
+    "/usr/bin":"/etc/paths:1",
+    "/from-paths-d/bin":"/etc/paths.d/40-fixture:1",
     "/parent-only/bin":"inherited"
   },
   "new_path":"/fresh-terminal/bin",

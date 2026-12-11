@@ -1,13 +1,15 @@
 package scan
 
 import (
-	"github.com/Feng6611/muster/internal/model"
-	messages "github.com/Feng6611/muster/internal/report"
-	"github.com/Feng6611/muster/internal/run"
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/Feng6611/muster/internal/model"
+	messages "github.com/Feng6611/muster/internal/report"
+	"github.com/Feng6611/muster/internal/run"
 )
 
 var xtraceLine = regexp.MustCompile(`^\++(.+):([0-9]+)>\s?(.*)$`)
@@ -51,8 +53,8 @@ func parseShellTrace(trace, initial string, helperPaths map[string]string) (map[
 			if sources[dir] != "" {
 				continue
 			}
-			if helperPending && helperPaths[dir] != "" {
-				sources[dir] = helperPaths[dir]
+			if source := helperPaths[filepath.Clean(dir)]; helperPending && source != "" {
+				sources[dir] = source
 			} else if !previous[dir] {
 				sources[dir] = origin
 			}
@@ -146,10 +148,10 @@ func (s *Scanner) pathHelperOrigins() map[string]string {
 	files = append(files, paths...)
 	for _, p := range files {
 		body := s.read(p)
-		for _, line := range strings.Split(body, "\n") {
-			dir := strings.TrimSpace(line)
-			if dir != "" && filepath.IsAbs(dir) && out[dir] == "" {
-				out[dir] = p
+		for i, line := range strings.Split(body, "\n") {
+			dir := filepath.Clean(strings.TrimSpace(line))
+			if filepath.IsAbs(dir) && out[dir] == "" {
+				out[dir] = fmt.Sprintf("%s:%d", p, i+1)
 			}
 		}
 	}

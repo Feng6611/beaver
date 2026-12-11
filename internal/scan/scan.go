@@ -588,6 +588,13 @@ func (s *Scanner) shell() {
 		return
 	}
 	s.report.Notes = append(s.report.Notes, messages.TraceDisabled)
+	systemOrigins := s.pathHelperOrigins()
+	dirs := filepath.SplitList(s.Path)
+	for _, dir := range dirs {
+		if source := systemOrigins[filepath.Clean(dir)]; source != "" {
+			s.sources[dir] = source
+		}
+	}
 	// Static occurrences are evidence of declarations, never proof of runtime origin.
 	staticPaths := []string{}
 	for p := range s.configs {
@@ -604,7 +611,7 @@ func (s *Scanner) shell() {
 				continue
 			}
 			line = strings.ReplaceAll(strings.ReplaceAll(line, "$HOME", s.Home), "~", s.Home)
-			for _, d := range filepath.SplitList(s.Path) {
+			for _, d := range dirs {
 				if strings.Contains(line, d) && s.sources[d] == "" {
 					s.sources[d] = fmt.Sprintf(messages.StaticPathSource, p, i+1)
 				}
