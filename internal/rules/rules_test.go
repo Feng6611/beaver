@@ -24,6 +24,7 @@ func TestPriority(t *testing.T) {
 		{"npm", model.Copy{Channel: "npm-global"}, "removable"},
 		{"nvm", model.Copy{Channel: "nvm-node"}, "removable"},
 		{"manual", model.Copy{Channel: "manual"}, "untouched"},
+		{"pip script", model.Copy{Channel: "pip-script"}, "untouched"},
 		{"unknown", model.Copy{Channel: "unknown"}, "untouched"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -32,5 +33,17 @@ func TestPriority(t *testing.T) {
 				t.Fatalf("%s %v", got, reasons)
 			}
 		})
+	}
+}
+
+func TestPipScriptUsesManualClassificationRules(t *testing.T) {
+	for _, c := range []model.Copy{{}, {Resolution: "active"}, {Running: true}, {References: []model.Reference{{Location: "fixture"}}}, {TakesWithIt: []string{"impact"}}} {
+		c.Channel = "manual"
+		want, _ := Classify(c)
+		c.Channel = "pip-script"
+		got, _ := Classify(c)
+		if got != want {
+			t.Fatalf("manual=%s pip-script=%s", want, got)
+		}
 	}
 }

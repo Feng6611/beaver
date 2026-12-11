@@ -74,6 +74,10 @@ func assessUnit(r model.Report, u model.InstallUnit) unitAssessment {
 	if !a.candidate {
 		a.reasons = append(a.reasons, messages.UnitNotDuplicate)
 	}
+	if u.Kind == "pip-script" {
+		a.blocked = true
+		a.reasons = append(a.reasons, messages.UnitPipScript)
+	}
 	if protected {
 		a.blocked = true
 		a.reasons = append(a.reasons, messages.UnitProtected)

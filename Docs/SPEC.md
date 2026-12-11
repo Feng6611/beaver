@@ -82,6 +82,7 @@ python.org Framework 版本或 MAS app。每个副本有且只有一个 `unit_id
 | Sparkle | `Info.plist` 有 `SUFeedURL` → update_by=self-updating |
 | app 内置 | 路径在某个 `.app` 内或 `~/Library/Application Support/<App>/` 下 |
 | 系统 | `/usr/bin`、`/bin`、`/usr/sbin`、`/System`、`/Library/Developer/CommandLineTools` |
+| pip 脚本 | 不属于 brew/pkg/运行时单元，首行直接指定绝对 python 解释器路径；channel=pip-script，owner_detail=解释器路径，update_by=pip；不推断包名或版本，不生成卸载 action |
 | 其余 | `manual`（有可执行文件但无任何归属证据）或 `unknown` |
 
 ### 4.3 运行状态
@@ -121,7 +122,7 @@ python.org Framework 版本或 MAS app。每个副本有且只有一个 `unit_id
 | `in-use` 正在运行/被引用 | running=true，或 references 非空 |
 | `review` 需要确认 | takes_with_it 非空，或 channel ∈ {pkg}，或 python Framework |
 | `removable` 可以移除 | channel ∈ {brew-formula, brew-cask, npm-global, nvm-node} 且未被以上规则命中 |
-| `untouched` 不碰 | channel ∈ {manual, unknown} |
+| `untouched` 不碰 | channel ∈ {manual, unknown, pip-script} |
 
 另有针对 PATH 的发现（不属于某个副本）：`path-duplicate`、`path-missing-dir`、`path-not-a-dir`、
 `path-inherited`，各附 `文件:行号` 或 `inherited`。

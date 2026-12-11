@@ -169,3 +169,7 @@ const BrewGraphGapSummary = "brew dependency receipts incomplete: %d unreadable,
 const CleanShellPathPrefix = "clean login shell PATH="
 const CleanShellComparison = "Active command resolution uses the current process PATH; clean-shell-only directories are reported separately."
 const TraceMissingPath = "shell PATH trace failed: final PATH marker missing"
+
+// Python entry-point scripts outside an installer-owned runtime boundary.
+const PipScriptEvidence = "Python interpreter from shebang: %s; no brew or pkg ownership evidence found"
+const UnitPipScript = "Python shebang script; automatic uninstall is unsupported"

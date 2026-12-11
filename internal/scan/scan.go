@@ -503,6 +503,7 @@ func (s *Scanner) classify(c *model.Copy) {
 			c.TakesWithIt = append(c.TakesWithIt, s.packageCount(s.Home+"/Library/Python/"+v[0]+"."+v[1]+"/lib/python/site-packages")...)
 		}
 	}
+	s.classifyPipScript(c)
 }
 func (s *Scanner) packageCount(p string) []string {
 	es, e := s.FS.ReadDir(p)

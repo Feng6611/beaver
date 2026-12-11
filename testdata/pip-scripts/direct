@@ -1,0 +1,2 @@
+#!/opt/homebrew/opt/python@3.13/bin/python3.13
+raise SystemExit('fixture must never run')

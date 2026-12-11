@@ -16,6 +16,7 @@ func TestUnitSafetyRules(t *testing.T) {
 		want   string
 	}{
 		{"duplicate package", func(r *model.Report) {}, "uninstall"},
+		{"pip script never removed", func(r *model.Report) { r.Units[0].Kind = "pip-script" }, "none"},
 		{"runtime-only components", func(r *model.Report) { r.Tools[0].Copies[0].RuntimeComponent = true }, "none"},
 		{"same installation aliases", func(r *model.Report) {
 			r.Tools[0].Copies[1].UnitID = "old"

@@ -1,0 +1,7 @@
+[
+ {"file":"direct","interpreter":"/opt/homebrew/opt/python@3.13/bin/python3.13"},
+ {"file":"arguments","interpreter":"/opt/homebrew/opt/python@3.13/bin/python3.13"},
+ {"file":"env","interpreter":""},
+ {"file":"shell","interpreter":""},
+ {"file":"lookalike","interpreter":""}
+]

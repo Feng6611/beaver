@@ -106,3 +106,19 @@ planning rather than assuming no dependents. No brew uses command is allowed.
 The fixture's brew calls fall from 26 to 2 (prefix and cask inventory only).
 Current stage timings are recorded in performance-r3.txt; earlier r2 logs are
 historical measurements of the implementation before this graph replacement.
+
+## Fourth-review source detection
+
+Clean shell tracing no longer inherits the current process PATH. It keeps only
+identity/locale, uses a system PATH baseline, closes stdin, enforces the existing
+10-second timeout, and prints a final PATH marker using a shell builtin. Origins
+are observed from assignments; path_helper additions are mapped to /etc/paths
+or /etc/paths.d. Current-only paths are inherited, clean-only paths produce
+path-not-in-current-session, and current active/shadowed resolution is unchanged.
+
+Unowned regular scripts with a direct absolute Python shebang are pip-script;
+owner_detail is the interpreter path and update_by is pip. Brew/pkg ownership
+wins; failed ownership lookups do not establish pip-script. env shebangs stay
+unknown/manual because they do not name a fixed interpreter. No interpreter or
+script is executed. Classification follows manual rules (untouched when inactive
+and unreferenced), and automatic uninstall is always blocked for these units.
