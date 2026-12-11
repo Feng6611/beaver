@@ -68,3 +68,30 @@ func attentionFixture() model.Report {
 	}
 	return r
 }
+
+func TestNodeHelpersSharePrimaryUnitGroup(t *testing.T) {
+	r := model.Report{UnitAssessments: map[string]model.UnitAssessment{
+		"nvm-old":  {InPlan: true, Action: &model.Action{Action: "review"}},
+		"pkg-node": {InPlan: true, Action: &model.Action{Action: "review"}},
+	}}
+	for name, ids := range map[string][]string{
+		"node":     {"nvm-current", "nvm-old", "pkg-node"},
+		"npm":      {"nvm-current", "nvm-old", "manual-npm"},
+		"npx":      {"nvm-current", "nvm-old"},
+		"corepack": {"nvm-current", "nvm-old", "pkg-node"},
+	} {
+		tool := model.Tool{Name: name}
+		for _, id := range ids {
+			tool.Copies = append(tool.Copies, model.Copy{UnitID: id, RuntimeComponent: name != "node" && id != "manual-npm"})
+		}
+		r.Tools = append(r.Tools, tool)
+	}
+	got, _ := attentionTools(r, false)
+	if len(got) != 1 || got[0].Name != "node +3" || model.ProviderCount(got[0]) != 3 {
+		t.Fatalf("folded tools: %+v", got)
+	}
+	expanded, _ := attentionTools(r, true)
+	if len(expanded) != 4 {
+		t.Fatalf("expanded tools: %+v", expanded)
+	}
+}

@@ -10,7 +10,24 @@ import (
 func attentionTools(r model.Report, all bool) ([]model.Tool, int) {
 	groups := map[string][]model.Tool{}
 	hidden := 0
-	for _, t := range sortedTools(r) {
+	tools := sortedTools(r)
+	nodeUnits := map[string]bool{}
+	var nodeKey string
+	for _, tool := range tools {
+		if tool.Name == "node" && model.ProviderCount(tool) >= 2 {
+			a, b, _ := unitLevels(r, tool)
+			if all || a > 0 || b > 0 {
+				for _, copy := range tool.Copies {
+					if !copy.RuntimeComponent {
+						nodeUnits[copy.UnitID] = true
+					}
+				}
+				nodeKey = primaryUnitKey(nodeUnits)
+			}
+			break
+		}
+	}
+	for _, t := range tools {
 		if model.ProviderCount(t) < 2 {
 			continue
 		}
@@ -19,16 +36,20 @@ func attentionTools(r model.Report, all bool) ([]model.Tool, int) {
 			hidden++
 			continue
 		}
-		ids := []string{}
-		seen := map[string]bool{}
+		units := map[string]bool{}
+		runtimeHelper := t.Name == "npm" || t.Name == "npx" || t.Name == "corepack"
+		sharesNodeUnit := false
 		for _, c := range t.Copies {
-			if !seen[c.UnitID] {
-				ids = append(ids, c.UnitID)
-				seen[c.UnitID] = true
-			}
+			units[c.UnitID] = true
+			sharesNodeUnit = sharesNodeUnit || nodeUnits[c.UnitID] && c.RuntimeComponent
 		}
-		sort.Strings(ids)
-		groups[strings.Join(ids, "\x00")] = append(groups[strings.Join(ids, "\x00")], t)
+		key := primaryUnitKey(units)
+		if nodeKey != "" && (t.Name == "node" || runtimeHelper && sharesNodeUnit) {
+			// Package receipts can own node but only some of its helper paths.
+			// Group helpers by their primary runtime's installation units.
+			key = nodeKey
+		}
+		groups[key] = append(groups[key], t)
 	}
 	out := []model.Tool{}
 	for _, group := range groups {
@@ -72,4 +93,13 @@ func attentionTools(r model.Report, all bool) ([]model.Tool, int) {
 		return out[i].Name < out[j].Name
 	})
 	return out, hidden
+}
+
+func primaryUnitKey(units map[string]bool) string {
+	ids := make([]string, 0, len(units))
+	for id := range units {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	return strings.Join(ids, "\x00")
 }
