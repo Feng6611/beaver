@@ -2,10 +2,12 @@ package scan
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
-	"strings"
 	"sync"
 	"testing"
+
+	messages "github.com/Feng6611/muster/internal/report"
 )
 
 type deniedFS struct {
@@ -52,11 +54,8 @@ func TestPermissionDenialIsCoverageNotPartial(t *testing.T) {
 	}
 	found := 0
 	for _, v := range got.ReferencesNotChecked {
-		if strings.HasPrefix(v, "permission denied:") {
+		if v == fmt.Sprintf(messages.PermissionDeniedSummary, 4) {
 			found++
-			if !strings.Contains(v, "4 filesystem") {
-				t.Fatal(v)
-			}
 		}
 	}
 	if found != 1 {

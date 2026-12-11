@@ -356,7 +356,7 @@ func TestFrameworkWithoutReceiptUsesLayoutEvidence(t *testing.T) {
 		for _, c := range tool.Copies {
 			if strings.HasPrefix(c.RealPath, "/Library/Frameworks/Python.framework/Versions/") {
 				found = true
-				if c.Channel != "manual" || c.OwnerDetail != "python.org Framework layout (no installer receipt)" || !strings.Contains(c.ChannelEvidence, "real_path under /Library/Frameworks/") {
+				if c.Channel != "manual" || c.OwnerDetail != report.FrameworkLayoutOwner || c.ChannelEvidence != report.FrameworkLayoutEvidence {
 					t.Fatal(c)
 				}
 			}
