@@ -1,0 +1,128 @@
+package main
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+
+	"github.com/Feng6611/muster/internal/apply"
+	"github.com/Feng6611/muster/internal/model"
+	"github.com/Feng6611/muster/internal/report"
+)
+
+type execution struct {
+	in       *bufio.Reader
+	out, err io.Writer
+	engine   apply.Engine
+	tty      bool
+	yes      bool
+	force    bool
+	explicit map[string]bool
+	argv     []string
+}
+
+func actionLabel(action model.Action) string {
+	if len(action.Argv) > 0 {
+		return report.ActionCommand(action.Argv)
+	}
+	return report.ActionCommand(append([]string{action.Action, action.Path}, action.Undo.TrashPath))
+}
+
+func (x execution) confirm(actions []model.Action) (bool, error) {
+	fmt.Fprintln(x.out, report.TODO_ExecutionPlan)
+	prompt := !x.yes
+	for i, action := range actions {
+		reversible := report.TODO_Irreversible
+		if action.Reversible {
+			reversible = report.ReversibleBadge
+		}
+		fmt.Fprintf(x.out, "  %d  %s  [%s · %s]\n", i+1, actionLabel(action), action.Risk, reversible)
+		for _, reason := range append(append([]string{}, action.Reasons...), action.TakesWithIt...) {
+			fmt.Fprintf(x.out, "     ↳ %s\n", report.SafeText(reason))
+		}
+		if len(action.Undo.Argv) > 1 && action.Undo.Argv[1] == "install" && strings.HasSuffix(action.Undo.Argv[0], "/brew") {
+			fmt.Fprintf(x.out, "     ↳ "+report.TODO_BrewReinstall+"\n", report.SafeText(action.Before.Version))
+		}
+	}
+	for _, action := range actions {
+		if action.Decision && (!x.force || !x.explicit[action.UnitID]) {
+			return false, fmt.Errorf(report.TODO_RequireForce, report.SafeText(action.UnitID))
+		}
+		if action.Risk != "low" || action.RequiresTTY || action.Decision {
+			if !x.tty {
+				return false, errors.New(report.TODO_TTYOnly)
+			}
+			prompt = true
+		}
+	}
+	if !x.tty {
+		if !x.yes {
+			return false, errors.New(report.TODO_RequireYes)
+		}
+		return true, nil
+	}
+	if prompt && !x.ask(report.TODO_ConfirmPlan, "y") {
+		return false, nil
+	}
+	for _, action := range actions {
+		if action.Decision && !x.ask(fmt.Sprintf(report.TODO_ConfirmUnit, report.SafeText(action.UnitID)), action.UnitID) {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+func (x execution) ask(prompt, expected string) bool {
+	fmt.Fprint(x.out, prompt)
+	line, err := x.in.ReadString('\n')
+	return err == nil && strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r") == expected
+}
+
+func (x execution) run(actions []model.Action, refresh apply.Refresh) int {
+	if len(actions) == 0 {
+		fmt.Fprintln(x.out, report.TODO_NoActions)
+		return 0
+	}
+	approved, err := x.confirm(actions)
+	if err != nil {
+		fmt.Fprintf(x.err, report.RuntimeError, err)
+		return 1
+	}
+	done, failed, skipped := 0, 0, 0
+	undo := ""
+	if !approved {
+		skipped = len(actions)
+	} else {
+		for i, action := range actions {
+			record, err := x.engine.Apply(action, x.argv, refresh)
+			status := record.Status
+			switch {
+			case err == nil:
+				done++
+				if record.Undo.Action != "" {
+					undo = record.ID
+				}
+			case errors.Is(err, apply.ErrChanged):
+				skipped++
+				status = "skipped"
+			default:
+				failed++
+				status = "failed"
+			}
+			fmt.Fprintf(x.out, report.TODO_ExecutionProgress, i+1, len(actions), actionLabel(action), status)
+			if err != nil {
+				fmt.Fprintf(x.err, report.RuntimeError, report.SafeText(err.Error()))
+			}
+		}
+	}
+	fmt.Fprintf(x.out, report.TODO_ExecutionSummary, done, failed, skipped)
+	if undo != "" {
+		fmt.Fprintf(x.out, report.TODO_UndoNext, undo)
+	}
+	if failed > 0 || approved && skipped > 0 {
+		return 1
+	}
+	return 0
+}

@@ -54,7 +54,7 @@ func (e Engine) Apply(action model.Action, commandLine []string, refresh Refresh
 		return model.HistoryEntry{}, err
 	}
 	if !reflect.DeepEqual(action, current) {
-		return model.HistoryEntry{}, fmt.Errorf("%w: %s", ErrChanged, action.UnitID)
+		return model.HistoryEntry{}, fmt.Errorf("%w %s", ErrChanged, action.UnitID)
 	}
 	if !allowed(action.Action, action.Argv, managers) {
 		return model.HistoryEntry{}, fmt.Errorf(messages.TODO_WriteRejected, action.Action)
