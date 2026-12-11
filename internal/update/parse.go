@@ -20,8 +20,27 @@ type brewOutdated struct {
 	Pinned    bool     `json:"pinned"`
 }
 
+// brewName accepts a formula's string name and a cask's list of display names.
+type brewName string
+
+func (n *brewName) UnmarshalJSON(b []byte) error {
+	var s string
+	if json.Unmarshal(b, &s) == nil {
+		*n = brewName(s)
+		return nil
+	}
+	var list []string
+	if err := json.Unmarshal(b, &list); err != nil {
+		return err
+	}
+	if len(list) > 0 {
+		*n = brewName(list[0])
+	}
+	return nil
+}
+
 type brewInstalled struct {
-	Name        string            `json:"name"`
+	Name        brewName          `json:"name"`
 	Token       string            `json:"token"`
 	Tap         string            `json:"tap"`
 	Version     string            `json:"version"`
@@ -34,7 +53,7 @@ func (i brewInstalled) shortName() string {
 	if i.Token != "" {
 		return i.Token
 	}
-	return i.Name
+	return string(i.Name)
 }
 
 // A formula is a single unit even if several versions are installed. A
