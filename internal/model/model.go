@@ -45,6 +45,14 @@ type Finding struct {
 	Source          string   `json:"source"`
 }
 type Action struct {
+	Argv        []string   `json:"argv,omitempty"`
+	Before      Before     `json:"before,omitzero"`
+	Undo        Undo       `json:"undo,omitzero"`
+	Edit        RCEdit     `json:"rc_edit,omitzero"`
+	Decision    bool       `json:"decision,omitempty"`
+	Evidence    string     `json:"-"`
+	UndoID      string     `json:"-"`
+	Data        []byte     `json:"-"`
 	UnitID      string     `json:"unit_id"`
 	Copies      []UnitCopy `json:"copies"`
 	Reasons     []string   `json:"reasons"`

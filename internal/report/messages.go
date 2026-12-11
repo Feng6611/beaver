@@ -246,3 +246,13 @@ const (
 	NextDoctorCommands      = "muster fix --plan  ·  muster why <cmd>"
 	ReasonSoleProvider      = "sole provider of %s"
 )
+
+// Phase two copy for editorial review.
+const (
+	TODO_WriteRejected  = "Write operation rejected: %s."
+	TODO_StateUnsafe    = "Path is outside the allowed write boundary or is unsafe: %s."
+	TODO_HistoryInvalid = "Invalid history record at line %d."
+	TODO_PendingHistory = "Previous execution interrupted: %s (%s)."
+	TODO_Revalidate     = "State changed since confirmation: %s. Review a new plan."
+	TODO_ManagerFailed  = "%s failed: %w"
+)
