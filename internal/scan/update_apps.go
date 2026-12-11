@@ -21,7 +21,7 @@ func UpdateBundles(c Config) []model.Update {
 			info := s.plist(filepath.Join(path, "Contents", "Info.plist"))
 			if info["SUFeedURL"] != "" {
 				out = append(out, model.Update{Name: strings.TrimSuffix(app.Name(), ".app"), Kind: "sparkle",
-					UnitID: "sparkle:" + path, Path: path, Current: info["CFBundleShortVersionString"], Blocked: messages.TODO_SelfUpdating})
+					UnitID: "sparkle:" + path, Path: path, Current: info["CFBundleShortVersionString"], Blocked: messages.SelfUpdating})
 			}
 		}
 	}

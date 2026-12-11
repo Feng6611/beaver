@@ -18,7 +18,7 @@ import (
 	"github.com/Feng6611/muster/internal/run"
 )
 
-var ErrChanged = errors.New(messages.TODO_Revalidate)
+var ErrChanged = errors.New(messages.Revalidate)
 
 type Refresh func(model.Action) (model.Action, Managers, error)
 
@@ -67,7 +67,7 @@ func (e Engine) Apply(action model.Action, commandLine []string, refresh Refresh
 	}
 	for _, record := range records {
 		if record.Status == "pending" && (record.UnitID == action.UnitID || record.Before.Path != "" && record.Before.Path == action.Before.Path) {
-			return model.HistoryEntry{}, fmt.Errorf(messages.TODO_PendingHistory, record.ID, record.Action)
+			return model.HistoryEntry{}, fmt.Errorf(messages.PendingHistory, record.ID, record.Action)
 		}
 	}
 	current, managers, err := refresh(action)
@@ -135,7 +135,7 @@ func (e Engine) prepare(action model.Action, managers Managers, entry *model.His
 				result := e.Writer.WriteCommand(action.Argv)
 				entry.OutputTail = outputTail(result.Stdout + "\n" + result.Stderr)
 				if result.Err != nil {
-					return fmt.Errorf(messages.TODO_ManagerFailed, filepath.Base(action.Argv[0]), result.Err)
+					return fmt.Errorf(messages.ManagerFailed, filepath.Base(action.Argv[0]), result.Err)
 				}
 				return nil
 			}, nil
@@ -145,7 +145,7 @@ func (e Engine) prepare(action model.Action, managers Managers, entry *model.His
 }
 
 func fmtRejected(action string) error {
-	return fmt.Errorf(messages.TODO_WriteRejected, action)
+	return fmt.Errorf(messages.WriteRejected, action)
 }
 
 func outputTail(output string) string {
@@ -159,11 +159,11 @@ func (e Engine) checkPath(path string, directory, create bool) error {
 	rel, err := filepath.Rel(home, path)
 	if err != nil || !filepath.IsAbs(home) || filepath.Clean(home) != home ||
 		home == "/" || rel == "." || rel == ".." || strings.HasPrefix(rel, "../") || filepath.Clean(path) != path {
-		return fmt.Errorf(messages.TODO_StateUnsafe, path)
+		return fmt.Errorf(messages.StateUnsafe, path)
 	}
 	real, err := e.FS.EvalSymlinks(home)
 	if err != nil || real != home {
-		return fmt.Errorf(messages.TODO_StateUnsafe, home)
+		return fmt.Errorf(messages.StateUnsafe, home)
 	}
 	current := home
 	parts := strings.Split(rel, string(filepath.Separator))
@@ -181,7 +181,7 @@ func (e Engine) checkPath(path string, directory, create bool) error {
 			return err
 		}
 		if wantDir && !info.IsDir() || !wantDir && !info.Mode().IsRegular() {
-			return fmt.Errorf(messages.TODO_StateUnsafe, current)
+			return fmt.Errorf(messages.StateUnsafe, current)
 		}
 	}
 	return nil

@@ -41,7 +41,7 @@ func (e Engine) History() ([]model.HistoryEntry, error) {
 		}
 		var record model.HistoryEntry
 		if json.Unmarshal(line, &record) != nil || record.Schema != 1 || !recordID.MatchString(record.ID) {
-			return nil, fmt.Errorf(messages.TODO_HistoryInvalid, i+1)
+			return nil, fmt.Errorf(messages.HistoryInvalid, i+1)
 		}
 		pos, exists := index[record.ID]
 		switch {
@@ -53,12 +53,12 @@ func (e Engine) History() ([]model.HistoryEntry, error) {
 			if record.Status == "done" && record.UndoID != "" {
 				original, ok := index[record.UndoID]
 				if !ok || records[original].Status != "done" {
-					return nil, fmt.Errorf(messages.TODO_HistoryInvalid, i+1)
+					return nil, fmt.Errorf(messages.HistoryInvalid, i+1)
 				}
 				records[original].Status = "undone"
 			}
 		default:
-			return nil, fmt.Errorf(messages.TODO_HistoryInvalid, i+1)
+			return nil, fmt.Errorf(messages.HistoryInvalid, i+1)
 		}
 	}
 	slices.Reverse(records)

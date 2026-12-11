@@ -125,11 +125,11 @@ func Check(cfg scan.Config, engine apply.Engine, r model.Report, managers model.
 				continue
 			}
 			if u.Blocked == "" && !installedCaskSafe(cfg, managers.Brew, u.Name) {
-				result.Updates[i].Blocked = messages.TODO_CaskInstaller
+				result.Updates[i].Blocked = messages.CaskInstaller
 			}
 			for _, bundle := range bundles {
 				if result.Updates[i].Blocked != messages.TapUntrusted && (u.Path == bundle.Path || strings.EqualFold(u.Name, bundle.Name)) {
-					result.Updates[i].Blocked = messages.TODO_SelfUpdating
+					result.Updates[i].Blocked = messages.SelfUpdating
 					break
 				}
 			}
@@ -147,17 +147,17 @@ func Check(cfg scan.Config, engine apply.Engine, r model.Report, managers model.
 	if source == "" {
 		for _, u := range r.Units {
 			if u.Kind == "nvm-node" {
-				result.Updates = append(result.Updates, model.Update{Name: u.OwnerDetail, UnitID: u.ID, Path: u.Root, Current: strings.TrimPrefix(u.OwnerDetail, "v"), Kind: u.Kind, Blocked: messages.TODO_NvmUpdate})
+				result.Updates = append(result.Updates, model.Update{Name: u.OwnerDetail, UnitID: u.ID, Path: u.Root, Current: strings.TrimPrefix(u.OwnerDetail, "v"), Kind: u.Kind, Blocked: messages.NvmUpdate})
 			}
 		}
 	}
 	seen := map[string]bool{}
 	for i, u := range result.Updates {
 		if seen[u.UnitID] {
-			result.Updates[i].Blocked = messages.TODO_UnverifiedUpdate
+			result.Updates[i].Blocked = messages.UnverifiedUpdate
 			for k := range i {
 				if result.Updates[k].UnitID == u.UnitID {
-					result.Updates[k].Blocked = messages.TODO_UnverifiedUpdate
+					result.Updates[k].Blocked = messages.UnverifiedUpdate
 					result.Updates[k].Selected = false
 				}
 			}
@@ -167,7 +167,7 @@ func Check(cfg scan.Config, engine apply.Engine, r model.Report, managers model.
 		if result.Updates[i].Blocked == "" {
 			action, ok := rules.UpgradeAction(result.Updates[i], r, managers, true)
 			if !ok || !apply.Allowed(action.Action, action.Argv, managers) {
-				result.Updates[i].Blocked = messages.TODO_UnverifiedUpdate
+				result.Updates[i].Blocked = messages.UnverifiedUpdate
 				result.Updates[i].Selected = false
 			}
 		}

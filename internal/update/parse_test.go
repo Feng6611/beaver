@@ -34,7 +34,7 @@ func TestBrewPolicyMetadata(t *testing.T) {
 	got, ok := brew(r, "/opt/homebrew/bin/brew")
 	if !ok || len(got) != 4 || rules.Change(got[0].Current, got[0].Latest) != "major" ||
 		got[1].Blocked != messages.TapUntrusted || got[2].Blocked != "" || got[2].Path != "/Applications/Trusted App.app" ||
-		got[3].Blocked != messages.TODO_SelfUpdating {
+		got[3].Blocked != messages.SelfUpdating {
 		t.Fatalf("ok=%v %+v", ok, got)
 	}
 }
@@ -51,7 +51,7 @@ func TestNpmAndMasResults(t *testing.T) {
 		t.Fatalf("%+v %t", rows, ok)
 	}
 	rows, ok = mas(r, "mas")
-	if !ok || len(rows) != 1 || rows[0].UnitID != "mas:12345678" || rows[0].Blocked != messages.TODO_MasPrivileges {
+	if !ok || len(rows) != 1 || rows[0].UnitID != "mas:12345678" || rows[0].Blocked != messages.MasPrivileges {
 		t.Fatalf("%+v %t", rows, ok)
 	}
 }

@@ -54,7 +54,7 @@ func EvaluateUpdate(u model.Update, r model.Report) model.Update {
 	u.Change = Change(u.Current, u.Latest)
 	if u.Blocked == "" {
 		if u.Change == "unknown" {
-			u.Blocked = messages.TODO_UnverifiedUpdate
+			u.Blocked = messages.UnverifiedUpdate
 		}
 		for _, t := range r.Tools {
 			for _, c := range t.Copies {
@@ -62,10 +62,10 @@ func EvaluateUpdate(u model.Update, r model.Report) model.Update {
 					continue
 				}
 				if c.UpdateBy == "self-updating(Sparkle)" {
-					u.Blocked = messages.TODO_SelfUpdating
+					u.Blocked = messages.SelfUpdating
 				} else if u.Blocked == "" && (c.Running || len(c.TakesWithIt) > 0 ||
 					slices.ContainsFunc(c.References, func(ref model.Reference) bool { return ref.Kind != "brew-dependent" })) {
-					u.Blocked = messages.TODO_UpdateInUse
+					u.Blocked = messages.UpdateInUse
 				}
 			}
 		}
@@ -91,7 +91,7 @@ func UpgradeAction(u model.Update, r model.Report, managers model.Managers, expl
 	encoded, _ := json.Marshal(u)
 	a := model.Action{UnitID: u.UnitID, Action: "upgrade-unit", Argv: argv, Path: u.Path,
 		Before: model.Before{Path: u.Path, Version: u.Current}, Risk: "low",
-		Reasons:  []string{fmt.Sprintf(messages.TODO_UpdateVersion, u.Current, u.Latest, u.Change)},
+		Reasons:  []string{fmt.Sprintf(messages.UpdateVersion, u.Current, u.Latest, u.Change)},
 		Evidence: Digest(encoded), Command: messages.ActionCommand(argv)}
 	for _, unit := range r.Units {
 		if unit.ID == u.UnitID {

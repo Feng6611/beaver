@@ -17,7 +17,7 @@ import (
 )
 
 func (x execution) usage() int {
-	fmt.Fprint(x.err, report.TODO_UsagePhaseTwo)
+	fmt.Fprint(x.err, report.UsagePhaseTwo)
 	return 2
 }
 
@@ -42,7 +42,7 @@ func runCLI(args []string, cfg scan.Config, x execution) int {
 		}
 		for _, record := range records {
 			if record.Status == "pending" {
-				fmt.Fprintf(x.err, report.TODO_PendingHistory+"\n", record.ID, report.SafeText(record.Action))
+				fmt.Fprintf(x.err, report.PendingHistory+"\n", record.ID, report.SafeText(record.Action))
 			}
 		}
 	}
@@ -77,7 +77,7 @@ func refresh(cfg scan.Config, plan planner) apply.Refresh {
 	return func(action model.Action) (model.Action, apply.Managers, error) {
 		r := scan.Scan(cfg)
 		if r.ScanStatus == "partial" {
-			return model.Action{}, apply.Managers{}, fmt.Errorf("%w %s", apply.ErrChanged, report.TODO_IncompleteWriteScan)
+			return model.Action{}, apply.Managers{}, fmt.Errorf("%w %s", apply.ErrChanged, report.IncompleteWriteScan)
 		}
 		m := scan.Managers(cfg, r)
 		for _, candidate := range plan(r, m) {
@@ -92,7 +92,7 @@ func refresh(cfg scan.Config, plan planner) apply.Refresh {
 func (x execution) scan(cfg scan.Config) (model.Report, bool) {
 	r := scan.Scan(cfg)
 	if r.ScanStatus == "partial" {
-		fmt.Fprintln(x.err, report.TODO_IncompleteWriteScan)
+		fmt.Fprintln(x.err, report.IncompleteWriteScan)
 		for _, reason := range r.SkippedSources {
 			fmt.Fprintln(x.err, report.SafeText(reason))
 		}
@@ -155,7 +155,7 @@ func previewFix(cfg scan.Config, r model.Report, target string) []model.Action {
 		if !slices.ContainsFunc(actions, func(candidate model.Action) bool { return candidate.UnitID == a.UnitID }) {
 			if a.Command != "" {
 				a.Command, a.Action, a.Reversible = "", "review", false
-				a.Reasons = []string{fmt.Sprintf(report.TODO_RemoveUnsupported, a.UnitID, a.Path)}
+				a.Reasons = []string{fmt.Sprintf(report.RemoveUnsupported, a.UnitID, a.Path)}
 			}
 			actions = append(actions, a)
 		}
@@ -175,7 +175,7 @@ func (x execution) fix(cfg scan.Config) int {
 		return 11
 	}
 	if !x.tty && len(rcPlanner(cfg, "")(r, model.Managers{})) > 0 {
-		fmt.Fprintln(x.err, report.TODO_TTYOnly)
+		fmt.Fprintln(x.err, report.TTYOnly)
 	}
 	plan := removalPlan(cfg, rules.Removal{})
 	return x.run(plan(r, scan.Managers(cfg, r)), refresh(cfg, plan))
@@ -205,7 +205,7 @@ func (x execution) runRC(cfg scan.Config, removedRoot string) int {
 		if len(actions) == 0 {
 			return 0
 		}
-		fmt.Fprintln(x.out, report.TODO_ShellEditWarning)
+		fmt.Fprintln(x.out, report.ShellEditWarning)
 		check := refresh(cfg, func(r model.Report, m model.Managers) []model.Action {
 			if removedRoot != "" {
 				if _, err := cfg.FS.Stat(removedRoot); !errors.Is(err, fs.ErrNotExist) {
@@ -259,7 +259,7 @@ func (x execution) remove(cfg scan.Config, args []string) int {
 	actions := plan(r, scan.Managers(cfg, r))
 	selected := rules.Targets(r, request.Target)
 	if request.Unit != "" && !selected[request.Unit] {
-		return x.fail(fmt.Errorf(report.TODO_UnknownUnit, request.Unit))
+		return x.fail(fmt.Errorf(report.UnknownUnit, request.Unit))
 	}
 	x.explicit = map[string]bool{request.Unit: true}
 	for _, a := range actions {
@@ -272,9 +272,9 @@ func (x execution) remove(cfg scan.Config, args []string) int {
 		if selected[u.ID] && (request.Unit == "" || request.Unit == u.ID) {
 			switch u.Kind {
 			case "brew-formula", "brew-cask", "npm-global":
-				fmt.Fprintf(x.out, report.TODO_RemoveKept+"\n", report.SafeText(u.ID))
+				fmt.Fprintf(x.out, report.RemoveKept+"\n", report.SafeText(u.ID))
 			default:
-				fmt.Fprintf(x.out, report.TODO_RemoveUnsupported+"\n", report.SafeText(u.ID), u.Kind)
+				fmt.Fprintf(x.out, report.RemoveUnsupported+"\n", report.SafeText(u.ID), u.Kind)
 			}
 			for _, note := range u.Notes {
 				fmt.Fprintf(x.out, "  ↳ %s\n", report.SafeText(note))
@@ -285,7 +285,7 @@ func (x execution) remove(cfg scan.Config, args []string) int {
 	if code != 0 || len(completed) == 0 {
 		return code
 	}
-	fmt.Fprintf(x.out, report.TODO_ManualCleanup+"\n", request.Target)
+	fmt.Fprintf(x.out, report.ManualCleanup+"\n", request.Target)
 	if !x.tty {
 		return 0
 	}
@@ -306,7 +306,7 @@ func (x execution) remove(cfg scan.Config, args []string) int {
 		actions := trash(r, model.Managers{})
 		if len(actions) != 0 {
 			fmt.Fprintln(x.out, report.ActionCommand([]string{actions[0].Path}))
-			if x.ask(report.TODO_SharedData, "y") {
+			if x.ask(report.SharedData, "y") {
 				return x.run(actions, refresh(cfg, trash))
 			}
 		}

@@ -60,21 +60,21 @@ func BrewOrigin(c scan.Config, argv []string) (origin, blocked string) {
 	var view struct{ Formulae, Casks []brewInstalled }
 	res := c.Runner.Run(path, "info", "--json=v2", flag, token)
 	if res.Err != nil || res.TimedOut || json.Unmarshal([]byte(res.Stdout), &view) != nil {
-		return "", messages.TODO_UnverifiedTap
+		return "", messages.UnverifiedTap
 	}
 	list, kind, official := view.Formulae, "formulae", "homebrew/core"
 	if flag == "--cask" {
 		list, kind, official = view.Casks, "casks", "homebrew/cask"
 	}
 	if len(list) != 1 || list[0].shortName() != token || list[0].Tap == "" {
-		return "", messages.TODO_UnverifiedTap
+		return "", messages.UnverifiedTap
 	}
 	meta := list[0]
 	if meta.Tap != official && !trusted(c.Runner, path, meta.Tap, kind, token) {
 		return "", messages.TapUntrusted
 	}
 	if flag == "--cask" && (!caskArtifactsSafe(meta) || verb != "install" && !installedCaskSafe(c, path, token)) {
-		return "", messages.TODO_CaskInstaller
+		return "", messages.CaskInstaller
 	}
 	return meta.Tap, ""
 }

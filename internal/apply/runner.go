@@ -24,7 +24,7 @@ type osWriter struct{}
 
 func (osWriter) WriteCommand(argv []string) run.Result {
 	if filepath.Base(argv[0]) == "mas" {
-		return run.Result{Err: errors.New(messages.TODO_MasPrivileges)}
+		return run.Result{Err: errors.New(messages.MasPrivileges)}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()

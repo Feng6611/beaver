@@ -29,7 +29,7 @@ func (e Engine) PathIdentity(path string) string {
 
 func (e Engine) trash(a model.Action, entry *model.HistoryEntry) (func() error, error) {
 	if a.Path != filepath.Join(e.Home, ".claude") {
-		return nil, fmt.Errorf(messages.TODO_StateUnsafe, a.Path)
+		return nil, fmt.Errorf(messages.StateUnsafe, a.Path)
 	}
 	if a.Evidence == "" || e.PathIdentity(a.Path) != a.Evidence {
 		return nil, ErrChanged
@@ -52,7 +52,7 @@ func (e Engine) trash(a model.Action, entry *model.HistoryEntry) (func() error, 
 func (e Engine) trashRestore(a model.Action) (func() error, error) {
 	src := a.Undo.TrashPath
 	if a.Path != filepath.Join(e.Home, ".claude") || filepath.Dir(src) != filepath.Join(e.Home, ".Trash") {
-		return nil, fmt.Errorf(messages.TODO_StateUnsafe, src)
+		return nil, fmt.Errorf(messages.StateUnsafe, src)
 	}
 	if a.Undo.Identity == "" || e.PathIdentity(src) != a.Undo.Identity {
 		return nil, ErrChanged

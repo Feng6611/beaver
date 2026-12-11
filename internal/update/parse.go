@@ -92,23 +92,23 @@ func brew(r run.Runner, path string) ([]model.Update, bool) {
 			}
 			switch {
 			case len(metadata) != 1:
-				u.Blocked = messages.TODO_UnverifiedTap
+				u.Blocked = messages.UnverifiedTap
 			default:
 				meta := metadata[0]
 				u.Tap = meta.Tap
 				switch {
 				case meta.Tap == "":
-					u.Blocked = messages.TODO_UnverifiedTap
+					u.Blocked = messages.UnverifiedTap
 				case strings.Contains(item.Name, "/") && item.Name != meta.Tap+"/"+name:
-					u.Blocked = messages.TODO_UnverifiedTap
+					u.Blocked = messages.UnverifiedTap
 				case thirdParty(meta) && !slices.Contains(trust["taps"], meta.Tap) && !slices.Contains(trust[input.trustKey], meta.Tap+"/"+name):
 					u.Blocked = messages.TapUntrusted
 				case item.Pinned:
-					u.Blocked = messages.TODO_BrewPinned
+					u.Blocked = messages.BrewPinned
 				case meta.AutoUpdates:
-					u.Blocked = messages.TODO_SelfUpdating
+					u.Blocked = messages.SelfUpdating
 				case input.kind == "brew-cask" && !caskArtifactsSafe(meta):
-					u.Blocked = messages.TODO_CaskInstaller
+					u.Blocked = messages.CaskInstaller
 				}
 				if app := meta.appPath(); app != "" {
 					u.Path = app
@@ -123,7 +123,7 @@ func brew(r run.Runner, path string) ([]model.Update, bool) {
 			}
 			var version string
 			_ = json.Unmarshal(meta.Installed, &version)
-			blocked := messages.TODO_SelfUpdating
+			blocked := messages.SelfUpdating
 			if thirdParty(meta) && !slices.Contains(trust["taps"], meta.Tap) && !slices.Contains(trust[input.trustKey], meta.Tap+"/"+meta.shortName()) {
 				blocked = messages.TapUntrusted
 			}
@@ -181,7 +181,7 @@ func npm(r run.Runner, executable, prefix string) ([]model.Update, bool) {
 		path := filepath.Join(prefix, "lib", "node_modules", name)
 		u := model.Update{Name: name, Kind: "npm-global", Path: path, Scope: prefix, UnitID: "npm-global:" + path, Current: row.Current, Latest: row.Latest}
 		if slices.Contains([]string{"npm", "npx", "corepack"}, name) {
-			u.Blocked = messages.TODO_NvmUpdate
+			u.Blocked = messages.NvmUpdate
 		}
 		out = append(out, u)
 	}
@@ -219,7 +219,7 @@ func mas(r run.Runner, path string) ([]model.Update, bool) {
 			continue
 		}
 		out = append(out, model.Update{Name: match[2], Kind: "mas", Scope: path, UnitID: "mas:" + match[1],
-			Current: match[3], Latest: match[4], Blocked: messages.TODO_MasPrivileges})
+			Current: match[3], Latest: match[4], Blocked: messages.MasPrivileges})
 	}
 	return out, ok
 }

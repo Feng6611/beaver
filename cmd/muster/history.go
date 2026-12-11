@@ -33,9 +33,9 @@ func (x execution) history(args []string) int {
 		}
 		return 0
 	}
-	fmt.Fprintln(x.out, report.TODO_HistoryTitle)
+	fmt.Fprintln(x.out, report.HistoryTitle)
 	if len(records) == 0 {
-		fmt.Fprintln(x.out, report.TODO_HistoryEmpty)
+		fmt.Fprintln(x.out, report.HistoryEmpty)
 	}
 	for _, record := range records {
 		command := record.Action
@@ -67,7 +67,7 @@ func (x execution) undo(cfg scan.Config, args []string) int {
 		return r.Status == "done" && r.Undo.Action != "" && (len(args) == 0 || args[0] == r.ID)
 	})
 	if i < 0 {
-		return x.fail(errors.New(report.TODO_UndoUnavailable))
+		return x.fail(errors.New(report.UndoUnavailable))
 	}
 	record := records[i]
 	regenerate := func(_ model.Action) (model.Action, model.Managers, error) {
@@ -83,7 +83,7 @@ func (x execution) undo(cfg scan.Config, args []string) int {
 					return model.Action{}, m, errors.New(blocked)
 				}
 				if origin != record.Undo.Origin {
-					return model.Action{}, m, fmt.Errorf(report.TODO_UndoConflict, record.Before.Path)
+					return model.Action{}, m, fmt.Errorf(report.UndoConflict, record.Before.Path)
 				}
 			}
 		}

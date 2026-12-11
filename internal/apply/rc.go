@@ -18,7 +18,7 @@ import (
 
 func (e Engine) rcPath(path string) error {
 	if filepath.Dir(path) != e.Home || !slices.Contains([]string{".zshenv", ".zprofile", ".zshrc", ".zlogin"}, filepath.Base(path)) {
-		return fmt.Errorf(messages.TODO_StateUnsafe, path)
+		return fmt.Errorf(messages.StateUnsafe, path)
 	}
 	return e.checkPath(path, false, false)
 }
@@ -31,25 +31,25 @@ type shellState struct {
 
 func (e Engine) probe(names []string) (shellState, error) {
 	if e.Reader == nil {
-		return shellState{}, errors.New(messages.TODO_RCUnverified)
+		return shellState{}, errors.New(messages.RCUnverified)
 	}
 	args := []string{"-xlic", run.VerifyTraceScript, "muster"}
 	for _, name := range names {
 		if !run.VerificationName(name) {
-			return shellState{}, errors.New(messages.TODO_RCUnverified)
+			return shellState{}, errors.New(messages.RCUnverified)
 		}
 		args = append(args, name)
 	}
 	r := e.Reader.Run("zsh", args...)
 	if r.Err != nil || r.TimedOut {
-		return shellState{}, errors.New(messages.TODO_RCUnverified)
+		return shellState{}, errors.New(messages.RCUnverified)
 	}
 	const end = "__MUSTER_RESOLUTION_END__"
 	_, body, ok := strings.Cut(r.Stdout, run.TracePathMarker)
 	path, rest, newline := strings.Cut(body, "\n")
 	resolution, _, ended := strings.Cut(rest, end+"\n")
 	if !ok || !newline || !ended || strings.Count(resolution, "__MUSTER_RESOLUTION__=") != len(names) {
-		return shellState{}, errors.New(messages.TODO_RCUnverified)
+		return shellState{}, errors.New(messages.RCUnverified)
 	}
 	state := shellState{dirs: map[string]bool{}, resolution: resolution, trace: r.Stderr}
 	for _, dir := range strings.Split(path, ":") {
@@ -82,7 +82,7 @@ func (e Engine) rcEdit(a model.Action, entry *model.HistoryEntry) (func() error,
 	if info.Mode()&(fs.ModeSetuid|fs.ModeSetgid|fs.ModeSticky) != 0 {
 		return nil, ErrChanged
 	}
-	marker := fmt.Sprintf(messages.TODO_RCMarker, entry.Time, a.Edit.Reason, a.Edit.Text)
+	marker := fmt.Sprintf(messages.RCMarker, entry.Time, a.Edit.Reason, a.Edit.Text)
 	lines[a.Edit.Line-1] = marker
 	edited := []byte(strings.Join(lines, "\n"))
 	backup := filepath.Join(e.state(), "backups", entry.ID, filepath.Base(a.Path))
@@ -90,7 +90,7 @@ func (e Engine) rcEdit(a model.Action, entry *model.HistoryEntry) (func() error,
 	return func() error {
 		before, err := e.probe(a.ActiveNames)
 		if err != nil || !scan.TraceHasPathExport(before.trace, a.Path, a.Edit.Line, a.Edit.Directory) {
-			return errors.New(messages.TODO_RCUnverified)
+			return errors.New(messages.RCUnverified)
 		}
 		if err := e.checkPath(filepath.Dir(backup), true, true); err != nil {
 			return err
@@ -113,12 +113,12 @@ func (e Engine) rcEdit(a model.Action, entry *model.HistoryEntry) (func() error,
 			return nil
 		}
 		if err := e.rcPath(a.Path); err != nil {
-			return fmt.Errorf(messages.TODO_RCRollbackFailed, backup, err)
+			return fmt.Errorf(messages.RCRollbackFailed, backup, err)
 		}
 		if err := e.FS.Replace(a.Path, edited, body, info.Mode()); err != nil {
-			return fmt.Errorf(messages.TODO_RCRollbackFailed, backup, err)
+			return fmt.Errorf(messages.RCRollbackFailed, backup, err)
 		}
-		return errors.New(messages.TODO_RCRolledBack)
+		return errors.New(messages.RCRolledBack)
 	}, nil
 }
 

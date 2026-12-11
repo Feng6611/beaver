@@ -19,14 +19,14 @@ var commandName = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_.+-]*$`)
 
 func execute(args []string, out, errout io.Writer, cfg scan.Config) int {
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
-		fmt.Fprint(out, report.TODO_UsagePhaseTwo)
+		fmt.Fprint(out, report.UsagePhaseTwo)
 		return 0
 	}
 	if len(args) == 1 && args[0] == "--version" {
 		fmt.Fprintln(out, report.Version)
 		return 0
 	}
-	usage := func() int { fmt.Fprint(errout, report.TODO_UsagePhaseTwo); return 2 }
+	usage := func() int { fmt.Fprint(errout, report.UsagePhaseTwo); return 2 }
 	if len(args) == 0 {
 		return usage()
 	}

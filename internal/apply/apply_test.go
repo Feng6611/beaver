@@ -3,6 +3,7 @@ package apply
 import (
 	"bytes"
 	"errors"
+	messages "github.com/Feng6611/muster/internal/report"
 	"io/fs"
 	"path/filepath"
 	"slices"
@@ -179,7 +180,7 @@ func TestRCVerificationFailureRollsBack(t *testing.T) {
 	if !bytes.Equal(restored, body) || !bytes.Equal(backup, body) {
 		t.Fatalf("restored %q backup %q", restored, backup)
 	}
-	if !strings.Contains(record.OutputTail, "Restored") {
+	if !strings.Contains(record.OutputTail, messages.RCRolledBack) {
 		t.Fatal(record.OutputTail)
 	}
 }

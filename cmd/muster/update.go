@@ -22,7 +22,7 @@ func (x execution) checkUpdates(cfg scan.Config, live, persist bool) (model.Repo
 	m := scan.Managers(cfg, r)
 	result, err := update.Check(cfg, x.engine, r, m, live, persist, "")
 	if err != nil {
-		fmt.Fprintf(x.err, report.TODO_CacheUnavailable+"\n", report.SafeText(err.Error()))
+		fmt.Fprintf(x.err, report.CacheUnavailable+"\n", report.SafeText(err.Error()))
 	}
 	return r, m, result
 }
@@ -58,7 +58,7 @@ func updateExit(result update.Result) int {
 }
 
 func (x execution) printUpdates(result update.Result, choosing bool) {
-	title := report.TODO_UpdateTitle
+	title := report.UpdateTitle
 	if result.Status == "partial" {
 		title += " · " + report.PartialBadge
 	}
@@ -68,7 +68,7 @@ func (x execution) printUpdates(result update.Result, choosing bool) {
 		group := update.Group(item)
 		if group != previous {
 			fmt.Fprintln(x.out, "  "+map[string]string{
-				"1": "✓ " + report.TODO_UpgradePlan,
+				"1": "✓ " + report.UpgradePlan,
 				"2": "! " + report.GroupDecide,
 				"3": "◆ " + report.SectionUpdatesBlocked,
 			}[group])
@@ -96,10 +96,10 @@ func (x execution) printUpdates(result update.Result, choosing bool) {
 		}
 	}
 	if len(result.Updates) == 0 {
-		fmt.Fprintln(x.out, report.TODO_NoUpdates)
+		fmt.Fprintln(x.out, report.NoUpdates)
 	}
 	for _, source := range result.SkippedSources {
-		fmt.Fprintf(x.out, report.TODO_UpdateSourceFailed+"\n", report.SafeText(source))
+		fmt.Fprintf(x.out, report.UpdateSourceFailed+"\n", report.SafeText(source))
 	}
 }
 
@@ -118,13 +118,13 @@ func chooseUpgrade(result update.Result, only []string) ([]model.Update, error) 
 		for i, item := range result.Updates {
 			if item.UnitID == name || item.Name == name {
 				if index >= 0 {
-					return nil, fmt.Errorf(report.TODO_UpdateAmbiguous, name)
+					return nil, fmt.Errorf(report.UpdateAmbiguous, name)
 				}
 				index = i
 			}
 		}
 		if index < 0 {
-			return nil, fmt.Errorf(report.TODO_UpdateUnknownName, name)
+			return nil, fmt.Errorf(report.UpdateUnknownName, name)
 		}
 		item := result.Updates[index]
 		if item.Blocked != "" {
@@ -170,21 +170,21 @@ func (x execution) upgrade(cfg scan.Config, args []string) int {
 		return x.fail(err)
 	}
 	if applyNow && r.ScanStatus == "partial" {
-		fmt.Fprintln(x.err, report.TODO_IncompleteWriteScan)
+		fmt.Fprintln(x.err, report.IncompleteWriteScan)
 		return 11
 	}
 	actions := upgradeActions(rows, r, m)
 	if plan {
 		x.printUpdates(result, false)
-		fmt.Fprintln(x.out, report.TODO_UpgradePlan, "·", report.PlanNoteNoExecution)
+		fmt.Fprintln(x.out, report.UpgradePlan, "·", report.PlanNoteNoExecution)
 		for i, action := range actions {
-			fmt.Fprintf(x.out, "  %d  %s  [%s · %s]\n", i+1, actionLabel(action), action.Risk, report.TODO_Irreversible)
+			fmt.Fprintf(x.out, "  %d  %s  [%s · %s]\n", i+1, actionLabel(action), action.Risk, report.Irreversible)
 		}
 		return updateExit(result)
 	}
 	if result.Status == "partial" {
 		for _, source := range result.SkippedSources {
-			fmt.Fprintf(x.err, report.TODO_UpdateSourceFailed+"\n", report.SafeText(source))
+			fmt.Fprintf(x.err, report.UpdateSourceFailed+"\n", report.SafeText(source))
 		}
 	}
 	return x.applyUpgrades(cfg, m, result, rows, actions)
@@ -233,7 +233,7 @@ func (x execution) interactiveUpdate(cfg scan.Config, args []string) int {
 		return x.usage()
 	}
 	if !x.tty {
-		return x.fail(errors.New(report.TODO_UpdateNeedsTTY))
+		return x.fail(errors.New(report.UpdateNeedsTTY))
 	}
 	r, m, result := x.checkUpdates(cfg, true, false)
 	if r.ScanStatus == "partial" {
@@ -249,7 +249,7 @@ func (x execution) interactiveUpdate(cfg scan.Config, args []string) int {
 		if !slices.ContainsFunc(result.Updates, func(u model.Update) bool { return u.Blocked == "" }) {
 			return updateExit(result)
 		}
-		fmt.Fprint(x.out, report.TODO_UpdateSelection)
+		fmt.Fprint(x.out, report.UpdateSelection)
 		line, err := x.in.ReadString('\n')
 		if err != nil {
 			return updateExit(result)
@@ -275,7 +275,7 @@ func (x execution) interactiveUpdate(cfg scan.Config, args []string) int {
 			indices = append(indices, i-1)
 		}
 		if !valid {
-			fmt.Fprintln(x.err, report.TODO_InvalidSelection)
+			fmt.Fprintln(x.err, report.InvalidSelection)
 			continue
 		}
 		for _, i := range indices {
