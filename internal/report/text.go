@@ -393,14 +393,21 @@ func pathFindings(r model.Report, verbose bool) ([]pathFinding, int) {
 	out := []pathFinding{}
 	indexes := map[string]int{}
 	hidden := map[string]bool{}
+	if !verbose {
+		for _, f := range r.Findings {
+			if f.Kind == "path-missing-dir" && (f.Source == "/etc/paths" || strings.HasPrefix(f.Source, "/etc/paths:") || strings.HasPrefix(f.Source, "/etc/paths.d/")) {
+				hidden[f.Path] = true
+			}
+		}
+	}
 	for _, f := range r.Findings {
 		if !strings.HasPrefix(f.Kind, "path-") {
 			continue
 		}
-		if f.Kind == "path-missing-dir" && (f.Source == "/etc/paths" || strings.HasPrefix(f.Source, "/etc/paths:") || strings.HasPrefix(f.Source, "/etc/paths.d/")) && !verbose {
-			hidden[f.Path] = true
+		if hidden[f.Path] && (f.Kind == "path-missing-dir" || f.Kind == "path-duplicate") {
 			continue
 		}
+
 		key := f.Kind + "\x00" + f.Path
 		if f.Kind == "path-duplicate" || f.Kind == "path-missing-dir" || f.Kind == "path-not-a-dir" {
 			key = "invalid\x00" + f.Path

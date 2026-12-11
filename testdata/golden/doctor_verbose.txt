@@ -6,9 +6,9 @@ doctor                                                                          
   PATH
     ! ~/.local/bin  duplicate ×3  ~/.zprofile:2, ~/.zshrc:9, 12
     ! /usr/bin/python  not a directory · duplicate ×4  ~/.zshrc:9-12
-    ! /opt/pmk  MissingPath  /etc/paths.d/pmk:1
+    ! /opt/pmk  MissingPath · duplicate ×2  /etc/paths.d/pmk:1
     ! /System/cryptex  MissingPath  /etc/paths:3
-    ! ~/missing  MissingPath  ~/.zshrc:20
+    ! ~/a-very-long-directory-name/ano…ame/yet-another-directory/missing  MissingPath  ~/.zshrc:20
     StaticPathFootnote
 
   Next:  NextDoctorCommands

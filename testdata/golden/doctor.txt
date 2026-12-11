@@ -6,7 +6,7 @@ doctor                                                                          
   PATH
     ! ~/.local/bin  duplicate ×3  ~/.zprofile:2, ~/.zshrc:9, 12
     ! /usr/bin/python  not a directory · duplicate ×4  ~/.zshrc:9-12
-    ! ~/missing  MissingPath  ~/.zshrc:20
+    ! ~/a-very-long-directory-name/ano…ame/yet-another-directory/missing  MissingPath  ~/.zshrc:20
     StaticPathFootnote
     · SystemMissingPathsCount 2  (--verbose to list)
 

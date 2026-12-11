@@ -36,8 +36,9 @@ func textFixture() model.Report {
 		{Kind: "path-duplicate", Path: "/usr/bin/python", Source: "/fixture/.zshrc:11"},
 		{Kind: "path-duplicate", Path: "/usr/bin/python", Source: "/fixture/.zshrc:12"},
 		{Kind: "path-missing-dir", Path: "/opt/pmk", Source: "/etc/paths.d/pmk:1", SourceLocations: []string{fmt.Sprintf(StaticPathSource, "/etc/paths.d/pmk", 1)}},
+		{Kind: "path-duplicate", Path: "/opt/pmk", Source: "/etc/paths.d/pmk:1"},
 		{Kind: "path-missing-dir", Path: "/System/cryptex", Source: "/etc/paths:3", SourceLocations: []string{fmt.Sprintf(StaticPathSource, "/etc/paths", 3)}},
-		{Kind: "path-missing-dir", Path: "/fixture/missing", Source: "/fixture/.zshrc:20"},
+		{Kind: "path-missing-dir", Path: "/fixture/a-very-long-directory-name/another-long-directory-name/yet-another-directory/missing", Source: "/fixture/.zshrc:20"},
 	}}
 	for _, c := range copies {
 		r.Units = append(r.Units, model.InstallUnit{ID: c.UnitID, Root: filepath.Dir(c.Path), Kind: c.Channel, Copies: []model.UnitCopy{{Name: "node", ID: c.ID, Path: c.Path}}})
