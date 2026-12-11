@@ -65,11 +65,11 @@ func TestPymupdfAliasesAreOneInstallation(t *testing.T) {
 		t.Fatal(r)
 	}
 }
-func TestPythonFormulaWithActiveHelperHasNoAction(t *testing.T) {
+func TestPythonFormulaWithActiveHelperRequiresReview(t *testing.T) {
 	r := model.Report{Tools: []model.Tool{{Name: "python3", Copies: []model.Copy{{ID: "old", RealPath: "/opt/homebrew/Cellar/python@3.10/3.10/bin/python3", Channel: "brew-formula", OnPath: true, Resolution: "shadowed", Level: "removable"}, {ID: "new", RealPath: "/opt/homebrew/Cellar/python@3.13/3.13/bin/python3", Channel: "brew-formula", OnPath: true, Resolution: "active"}}}, {Name: "2to3-3.10", Copies: []model.Copy{{ID: "helper", RealPath: "/opt/homebrew/Cellar/python@3.10/3.10/bin/2to3-3.10", Channel: "brew-formula", OnPath: true, Resolution: "active"}}}}}
 	buildInstallUnits(&r, nil)
-	if len(rules.PlanFor(r, "python3")) != 0 {
-		t.Fatal(rules.Plan(r))
+	if actions := rules.PlanFor(r, "python3"); len(actions) != 1 || actions[0].Action != "review" || actions[0].Command != "" {
+		t.Fatal(actions)
 	}
 	if len(r.Units[0].Notes) == 0 {
 		t.Fatal("blocked unit lacks explanation")
@@ -103,8 +103,8 @@ func TestThirdReviewInstallationPlanRegression(t *testing.T) {
 	}
 	buildInstallUnits(&r, nil)
 	actions := rules.Plan(r)
-	if len(actions) != 6 {
-		t.Fatalf("want two uninstall and four review units, got %+v", actions)
+	if len(actions) != 7 {
+		t.Fatalf("want two uninstall and five review units, got %+v", actions)
 	}
 	seen := map[string]bool{}
 	uninstall, review := 0, 0
@@ -128,11 +128,11 @@ func TestThirdReviewInstallationPlanRegression(t *testing.T) {
 				t.Fatal("review has executable command", a)
 			}
 		}
-		if strings.Contains(a.UnitID, "pymupdf") || strings.Contains(a.UnitID, "python@3.10") || strings.HasSuffix(a.UnitID, "/npm") || strings.HasSuffix(a.UnitID, "/corepack") {
+		if strings.Contains(a.UnitID, "pymupdf") || strings.HasSuffix(a.UnitID, "/npm") || strings.HasSuffix(a.UnitID, "/corepack") {
 			t.Fatal("unsafe component/alias action", a)
 		}
 	}
-	if uninstall != 2 || review != 4 {
+	if uninstall != 2 || review != 5 {
 		t.Fatal(actions)
 	}
 	if targeted := rules.PlanFor(r, "claude"); len(targeted) != 2 {

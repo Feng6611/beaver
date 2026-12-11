@@ -3,7 +3,7 @@ fix --plan                                                                 dry r
   ✓ Safe to remove
 
   ! Needs your decision
-    framework unknown (unknown) /Library/Framewo…0/bin/python3.10  referenced by ~/Library/Application Support/Code/User/settings.json
+    python3.10 unknown (unknown) /Library/Framewo…0/bin/python3.10  referenced by ~/Library/Application Support/Code/User/settings.json
 
   ◆ 3 kept untouched  (--verbose to list)
     /opt/homebrew/Cellar/llvm/1/bin/clang  Dependency

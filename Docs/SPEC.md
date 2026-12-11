@@ -132,9 +132,10 @@ python.org Framework 版本或 MAS app。每个副本有且只有一个 `unit_id
 - 相同命令名由至少两个不同安装单元提供才构成重复；同一 real_path 的 PATH/Cellar 别名是同一次安装。
 - fix --plan 按完整扫描结果评估每个安装单元，最多一条 action；指定命令只过滤目标单元，不能缩小安全扫描上下文。
 - npm/npx/corepack 及 Python 的 pip、idle、pydoc、2to3、python-config 等运行时组件不单独卸载，仅随所属运行时处理。
-- 单元内或其物理删除范围内有 active/in-use/运行中/引用副本时，不生成卸载 action，只给说明。
+- 主程序生效或运行中，以及受保护、app 内置或仍被依赖的单元，归入不动组。引用、运行时附带组件的使用和连带包影响归入决定组；引用来源优先显示。决定组不提供卸载命令。
 - 卸载会让任一命令失去 PATH 提供者时，不生成卸载 action。包安装、Framework 或有连带影响的运行时可给 review 说明。
 - 缺少可信管理边界或本地依赖覆盖不完整时，不猜测卸载命令。
+- doctor 的可移除与待决定计数使用 fix --plan 的单元评估结果。
 
 ## 6. 超时
 集中在 `internal/run`：`brew` 20s、`npm` 15s、`pkgutil` 5s、`zsh -xlic` 10s、其他 5s；环境变量

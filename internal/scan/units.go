@@ -137,7 +137,8 @@ func buildInstallUnits(r *model.Report, pkgOwns func(id, path string) bool) {
 	for _, id := range ids {
 		r.Units = append(r.Units, *units[id])
 	}
+	r.UnitAssessments = rules.AssessUnits(*r)
 	for i := range r.Units {
-		r.Units[i].Notes = rules.UnitSafetyReasons(*r, r.Units[i])
+		r.Units[i].Notes = r.UnitAssessments[r.Units[i].ID].Notes
 	}
 }

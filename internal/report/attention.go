@@ -14,31 +14,7 @@ func attentionTools(r model.Report, all bool) ([]model.Tool, int) {
 		if model.ProviderCount(t) < 2 {
 			continue
 		}
-		levels := map[string]string{}
-		for _, c := range t.Copies {
-			dependency := false
-			for _, u := range r.Units {
-				if u.ID == c.UnitID {
-					dependency = BrewDependency(r, u)
-					break
-				}
-			}
-			if dependency {
-				c.Level = "protected"
-			}
-			if levels[c.UnitID] == "protected" {
-				c.Level = "protected"
-			}
-			levels[c.UnitID] = c.Level
-		}
-		adjusted := t
-		adjusted.Copies = append([]model.Copy{}, t.Copies...)
-		for i := range adjusted.Copies {
-			if levels[adjusted.Copies[i].UnitID] == "protected" {
-				adjusted.Copies[i].Level = "protected"
-			}
-		}
-		a, b, _ := unitLevels(adjusted)
+		a, b, _ := unitLevels(r, t)
 		if !all && a == 0 && b == 0 {
 			hidden++
 			continue
@@ -52,7 +28,7 @@ func attentionTools(r model.Report, all bool) ([]model.Tool, int) {
 			}
 		}
 		sort.Strings(ids)
-		groups[strings.Join(ids, "\x00")] = append(groups[strings.Join(ids, "\x00")], adjusted)
+		groups[strings.Join(ids, "\x00")] = append(groups[strings.Join(ids, "\x00")], t)
 	}
 	out := []model.Tool{}
 	for _, group := range groups {
@@ -76,8 +52,8 @@ func attentionTools(r model.Report, all bool) ([]model.Tool, int) {
 		out = append(out, t)
 	}
 	sort.Slice(out, func(i, j int) bool {
-		ai, bi, _ := unitLevels(out[i])
-		aj, bj, _ := unitLevels(out[j])
+		ai, bi, _ := unitLevels(r, out[i])
+		aj, bj, _ := unitLevels(r, out[j])
 		rank := func(a, b int) int {
 			if b > 0 {
 				return 2

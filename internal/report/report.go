@@ -99,30 +99,9 @@ func planUnits(r model.Report) []model.InstallUnit {
 	for _, a := range r.Actions {
 		ids[a.UnitID] = true
 	}
-	for _, t := range r.Tools {
-		if model.ProviderCount(t) < 2 {
-			continue
-		}
-		for _, c := range t.Copies {
-			if !c.RuntimeComponent {
-				ids[c.UnitID] = true
-			}
-		}
-	}
 	out := []model.InstallUnit{}
 	for _, u := range r.Units {
-		// A version-specific Framework command can be the only spelling of its
-		// runtime. Its configuration references still require an explicit decision.
-		if u.Kind == "python-framework" {
-			for _, c := range unitMembers(r, u) {
-				for _, ref := range c.References {
-					if ref.Kind != "brew-dependent" {
-						ids[u.ID] = true
-					}
-				}
-			}
-		}
-		if ids[u.ID] {
+		if ids[u.ID] || r.UnitAssessments[u.ID].InPlan {
 			out = append(out, u)
 		}
 	}

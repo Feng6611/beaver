@@ -1,7 +1,7 @@
 doctor                                                                          6 issues · 2 scanned
 
   Multiple units
-    node  5 units   ● ChannelNvm 22.1                 ! 1 review  ✓ 1 removable  ◆ 1
+    node  5 units   ● ChannelNvm 22.1                 ! 2 review  ✓ 1 removable  ◆ 1
 
   PATH
     ! ~/.local/bin  duplicate ×3  ~/.zprofile:2, ~/.zshrc:9, 12

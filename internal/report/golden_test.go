@@ -50,6 +50,13 @@ func textFixture() model.Report {
 		{UnitID: "old", Command: "npm --prefix '/fixture/prefix with space' uninstall --global '@scope/pkg'", Reversible: true, Copies: []model.UnitCopy{{Name: "node", Path: copies[2].Path}}},
 		{UnitID: "pkg", Action: "review", Path: "/usr/local/bin", TakesWithIt: copies[1].TakesWithIt},
 	}
+	r.UnitAssessments = map[string]model.UnitAssessment{
+		"active":   {InPlan: true, KeptReason: UnitUsed},
+		"pkg":      {InPlan: true, ReferenceLocation: "/fixture/a.json", Action: &r.Actions[1]},
+		"old":      {InPlan: true, Action: &r.Actions[0]},
+		"app":      {InPlan: true, Protected: true, KeptReason: UnitProtected},
+		"unlinked": {InPlan: true},
+	}
 	return r
 }
 func TestTextGolden(t *testing.T) {

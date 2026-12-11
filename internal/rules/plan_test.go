@@ -107,3 +107,32 @@ func TestEveryUninstallUsesInstallationManager(t *testing.T) {
 		}
 	}
 }
+
+func TestPrimaryUseAndProtectedUnitsStayKept(t *testing.T) {
+	for _, tc := range []struct {
+		name, kind, command string
+		change              func(*model.Copy)
+	}{
+		{"running versioned python", "python-framework", "python3.10", func(c *model.Copy) { c.Running = true }},
+		{"active node", "nvm-node", "node", func(c *model.Copy) { c.Resolution = "active" }},
+		{"active package command", "npm-global", "codex", func(c *model.Copy) { c.Resolution = "active" }},
+		{"protected system", "system", "python3", func(c *model.Copy) { c.Channel = "system" }},
+		{"app-bundled", "app-bundled", "node", func(c *model.Copy) { c.Channel = "app-bundled" }},
+		{"brew dependency", "brew-formula", "python3", func(c *model.Copy) {
+			c.References = append(c.References, model.Reference{Kind: "brew-dependent", Location: "fontforge"})
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := planFixture()
+			r.Units[0].Kind = tc.kind
+			r.Tools[0].Name = tc.command
+			copy := &r.Tools[0].Copies[0]
+			copy.References = []model.Reference{{Kind: "path-reference", Location: "/home/settings.json"}}
+			tc.change(copy)
+			got := AssessUnits(r)["old"]
+			if !got.InPlan || got.KeptReason == "" || got.Action != nil {
+				t.Fatalf("expected kept unit, got %+v", got)
+			}
+		})
+	}
+}

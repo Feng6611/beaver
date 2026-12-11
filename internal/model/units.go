@@ -1,5 +1,10 @@
 package model
 
+import (
+	"regexp"
+	"strings"
+)
+
 // InstallUnit is the smallest boundary delegated to an original installer.
 // Copies are path summaries; safety decisions use the complete Report facts.
 type UnitCopy struct {
@@ -26,4 +31,32 @@ func ProviderCount(t Tool) int {
 		}
 	}
 	return len(ids)
+}
+
+// UnitAssessment is the shared plan and summary decision for a scanned unit.
+type UnitAssessment struct {
+	InPlan            bool
+	Protected         bool
+	KeptReason        string
+	ReferenceLocation string
+	SoleComponents    []string
+	Notes             []string
+	Action            *Action
+}
+
+var pythonCommand = regexp.MustCompile(`^python3(\.[0-9]+)?$`)
+
+func (u InstallUnit) IsPrimaryCommand(name string, component bool) bool {
+	if component {
+		return false
+	}
+	switch {
+	case u.Kind == "nvm-node", u.Kind == "pkg" && u.OwnerDetail == "org.nodejs.node.pkg",
+		u.Kind == "brew-formula" && (u.OwnerDetail == "node" || strings.HasPrefix(u.OwnerDetail, "node@")):
+		return name == "node"
+	case u.Kind == "python-framework", u.Kind == "brew-formula" && strings.HasPrefix(u.OwnerDetail, "python"):
+		return pythonCommand.MatchString(name)
+	default:
+		return true
+	}
 }

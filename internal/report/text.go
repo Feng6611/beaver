@@ -291,27 +291,26 @@ func (p *textRenderer) why(r model.Report) {
 		fmt.Fprintf(p, "  %s  %s %s\n", NextStepPrefix, TODO_NextPlanCommand, clean(r.Tools[0].Name))
 	}
 }
-func unitLevels(t model.Tool) (review, removable, kept int) {
-	levels := map[string]string{}
-	rank := map[string]int{"removable": 1, "untouched": 2, "review": 3, "in-use": 4, "active": 5, "protected": 6, "app-bundled": 6}
+func unitLevels(r model.Report, t model.Tool) (review, removable, kept int) {
+	seen := map[string]bool{}
 	for _, c := range t.Copies {
-		if rank[c.Level] > rank[levels[c.UnitID]] {
-			levels[c.UnitID] = c.Level
+		if seen[c.UnitID] {
+			continue
 		}
-	}
-	for _, l := range levels {
-		switch l {
-		case "review", "in-use":
-			review++
-		case "removable":
-			removable++
-		case "protected", "app-bundled":
+		seen[c.UnitID] = true
+		a := r.UnitAssessments[c.UnitID]
+		switch {
+		case a.Protected:
 			kept++
+		case a.InPlan && a.KeptReason == "" && a.Action != nil && a.Action.Command != "":
+			removable++
+		case a.InPlan && a.KeptReason == "":
+			review++
 		}
 	}
 	return
 }
-func (p *textRenderer) toolRow(t model.Tool, nameWidth int) {
+func (p *textRenderer) toolRow(r model.Report, t model.Tool, nameWidth int) {
 	active := UnknownVersion
 	mark, style := "·", "2"
 	for _, c := range t.Copies {
@@ -321,7 +320,7 @@ func (p *textRenderer) toolRow(t model.Tool, nameWidth int) {
 			break
 		}
 	}
-	a, b, c := unitLevels(t)
+	a, b, c := unitLevels(r, t)
 	fmt.Fprintf(p, "    %s  %-8s  %s", pad(clean(t.Name), nameWidth), count(model.ProviderCount(t), SummaryUnitsSingular, SummaryUnitsPlural), p.style(mark+" "+pad(active, channelWidth()+13), style))
 	if a > 0 {
 		fmt.Fprint(p, "  "+p.style("! "+fmt.Sprintf(NeedsDecisionCount, a), "33"))
@@ -343,7 +342,7 @@ func (p *textRenderer) multi(r model.Report, title string, severity bool) int {
 	if len(tools) > 0 || hidden > 0 {
 		fmt.Fprintf(p, "\n  %s\n", title)
 		for _, t := range tools {
-			p.toolRow(t, n)
+			p.toolRow(r, t, n)
 		}
 		if hidden > 0 {
 			fmt.Fprintf(p, "    · %s %d  (%s)\n", TODO_CollapsedUnitsCount, hidden, HintAll)
@@ -532,8 +531,7 @@ func (p *textRenderer) plan(r model.Report) {
 		if actions[u.ID] {
 			continue
 		}
-		keep := keptUnit(r, u)
-		if keep {
+		if r.UnitAssessments[u.ID].KeptReason != "" {
 			kept = append(kept, u)
 		} else {
 			p.decision(r, model.Action{UnitID: u.ID, Path: u.Root, Reasons: u.Notes, Copies: u.Copies})
@@ -542,7 +540,7 @@ func (p *textRenderer) plan(r model.Report) {
 	fmt.Fprintf(p, "\n  %s  (%s)\n", p.style("◆ "+fmt.Sprintf(GroupKeptCount, len(kept)), "2"), HintVerbose)
 	if p.Verbose {
 		for _, u := range kept {
-			fmt.Fprintf(p, "    %s  %s\n", p.path(u.Root, p.width/2), p.home(keptReason(r, u)))
+			fmt.Fprintf(p, "    %s  %s\n", p.path(u.Root, p.width/2), p.home(r.UnitAssessments[u.ID].KeptReason))
 		}
 	}
 	p.skipped(r)
@@ -568,12 +566,10 @@ func (p *textRenderer) decision(r model.Report, a model.Action) {
 	if len(a.Copies) > 0 && a.Copies[0].Name != "" {
 		name = a.Copies[0].Name
 	}
-	for _, t := range r.Tools {
-		for _, c := range t.Copies {
-			if c.UnitID == a.UnitID && !c.RuntimeComponent {
-				name = clean(t.Name) + " " + version(c) + " (" + channel(c.Channel) + ")"
-				break
-			}
+	for _, u := range r.Units {
+		if u.ID == a.UnitID {
+			name = primaryLabel(r, u, name)
+			break
 		}
 	}
 	reason := p.decisionReason(r, a)

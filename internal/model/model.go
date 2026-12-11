@@ -58,18 +58,19 @@ type Action struct {
 	TakesWithIt []string   `json:"takes_with_it"`
 }
 type Report struct {
-	Units                []InstallUnit  `json:"units"`
-	ReferencesChecked    []string       `json:"references_checked"`
-	ReferencesNotChecked []string       `json:"references_not_checked"`
-	Schema               int            `json:"schema"`
-	ScanStatus           string         `json:"scan_status"`
-	SkippedSources       []string       `json:"skipped_sources"`
-	Tools                []Tool         `json:"tools"`
-	Findings             []Finding      `json:"findings"`
-	SourceCounts         map[string]int `json:"source_counts"`
-	LevelCounts          map[string]int `json:"level_counts"`
-	OtherContexts        []string       `json:"other_contexts"`
-	Notes                []string       `json:"notes"`
-	Actions              []Action       `json:"actions"`
-	UntrustedText        []string       `json:"untrusted_text"`
+	UnitAssessments      map[string]UnitAssessment `json:"-"`
+	Units                []InstallUnit             `json:"units"`
+	ReferencesChecked    []string                  `json:"references_checked"`
+	ReferencesNotChecked []string                  `json:"references_not_checked"`
+	Schema               int                       `json:"schema"`
+	ScanStatus           string                    `json:"scan_status"`
+	SkippedSources       []string                  `json:"skipped_sources"`
+	Tools                []Tool                    `json:"tools"`
+	Findings             []Finding                 `json:"findings"`
+	SourceCounts         map[string]int            `json:"source_counts"`
+	LevelCounts          map[string]int            `json:"level_counts"`
+	OtherContexts        []string                  `json:"other_contexts"`
+	Notes                []string                  `json:"notes"`
+	Actions              []Action                  `json:"actions"`
+	UntrustedText        []string                  `json:"untrusted_text"`
 }

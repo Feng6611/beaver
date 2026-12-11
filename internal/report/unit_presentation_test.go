@@ -2,43 +2,27 @@ package report
 
 import (
 	"github.com/Feng6611/muster/internal/model"
-	"strings"
 	"testing"
 )
 
-func TestPlanGroupingBoundaries(t *testing.T) {
-	for _, tc := range []struct {
-		name, kind string
-		c          model.Copy
-		kept       bool
-	}{
-		{"receipt dependency", "brew-formula", model.Copy{ChannelEvidence: "INSTALL_RECEIPT.json installed_on_request=false"}, true},
-		{"reverse dependency", "brew-formula", model.Copy{References: []model.Reference{{Kind: "brew-dependent", Location: "fontforge"}}}, true},
-		{"referenced framework", "python-framework", model.Copy{Level: "in-use", References: []model.Reference{{Location: "/fixture/Code/settings.json"}}, TakesWithIt: []string{"a", "b"}}, false},
-		{"active framework", "python-framework", model.Copy{Resolution: "active"}, true},
-		{"pip script", "pip-script", model.Copy{}, true},
-		{"unique provider", "manual", model.Copy{OnPath: true}, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			u := model.InstallUnit{ID: "u", Kind: tc.kind, Root: "/runtime"}
-			tc.c.UnitID = "u"
-			r := model.Report{Units: []model.InstallUnit{u}, Tools: []model.Tool{{Copies: []model.Copy{tc.c}}}}
-			if got := keptUnit(r, u); got != tc.kept {
-				t.Fatalf("kept %v", got)
-			}
-			if tc.name == "referenced framework" {
-				p := textRenderer{TextOptions: TextOptions{Home: "/fixture"}}
-				got := p.decisionReason(r, model.Action{UnitID: "u", TakesWithIt: []string{"a"}})
-				if !strings.Contains(got, "~/Code/settings.json") || strings.Contains(got, ";") || strings.Contains(got, ReasonTakesWithIt) {
-					t.Fatal(got)
-				}
-			}
-		})
+func TestDecisionReasonPrefersReference(t *testing.T) {
+	r := model.Report{UnitAssessments: map[string]model.UnitAssessment{
+		"u": {ReferenceLocation: "/fixture/Code/settings.json", SoleComponents: []string{"pip"}},
+	}}
+	p := textRenderer{TextOptions: TextOptions{Home: "/fixture"}}
+	got := p.decisionReason(r, model.Action{UnitID: "u", TakesWithIt: []string{"package"}})
+	if got != ReasonReferenced+" ~/Code/settings.json" {
+		t.Fatal(got)
 	}
 }
 
 func planReviewFixture() model.Report {
-	r := model.Report{ScanStatus: "complete"}
+	r := model.Report{ScanStatus: "complete", UnitAssessments: map[string]model.UnitAssessment{
+		"framework":  {InPlan: true, ReferenceLocation: "/fixture/Library/Application Support/Code/User/settings.json"},
+		"dependency": {InPlan: true, Protected: true, KeptReason: TODO_Dependency},
+		"reverse":    {InPlan: true, Protected: true, KeptReason: TODO_Dependency},
+		"pip":        {InPlan: true, KeptReason: UnitPipScript},
+	}}
 	for _, tc := range []struct {
 		id, kind string
 		c        model.Copy
@@ -51,6 +35,9 @@ func planReviewFixture() model.Report {
 		tc.c.UnitID = tc.id
 		tc.c.Channel = tc.kind
 		name := tc.id
+		if tc.id == "framework" {
+			name = "python3.10"
+		}
 		copies := []model.Copy{tc.c}
 		if tc.id != "framework" {
 			copies = append(copies, model.Copy{UnitID: tc.id + "-active", Channel: "system", Level: "protected", Resolution: "active"})
