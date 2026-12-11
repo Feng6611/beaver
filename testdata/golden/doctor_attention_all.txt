@@ -1,0 +1,32 @@
+doctor                                                                                  27 issues · 27 scanned
+
+  Multiple units
+    corepack           3 units   ● system unknown                  ! 1 review  ✓ 1 removable  ◆ 1
+    node               3 units   ● system unknown                  ! 1 review  ✓ 1 removable  ◆ 1
+    npm                3 units   ● system unknown                  ! 1 review  ✓ 1 removable  ◆ 1
+    npx                3 units   ● system unknown                  ! 1 review  ✓ 1 removable  ◆ 1
+    claude             2 units   ● system unknown                  ✓ 1 removable  ◆ 1
+    idle3              2 units   ● system unknown                  ✓ 1 removable  ◆ 1
+    pip3               2 units   ● system unknown                  ✓ 1 removable  ◆ 1
+    pydoc3             2 units   ● system unknown                  ✓ 1 removable  ◆ 1
+    python3            2 units   ● system unknown                  ✓ 1 removable  ◆ 1
+    python3-config     2 units   ● system unknown                  ✓ 1 removable  ◆ 1
+    2to3-3.10          2 units   ● system unknown                  ! 1 review  ◆ 1
+    idle3.10           2 units   ● system unknown                  ! 1 review  ◆ 1
+    pydoc3.10          2 units   ● system unknown                  ! 1 review  ◆ 1
+    python3.10         2 units   ● system unknown                  ! 1 review  ◆ 1
+    python3.10-config  2 units   ● system unknown                  ! 1 review  ◆ 1
+    bsdtar             2 units   ● system unknown                  ◆ 2
+    clang              2 units   ● system unknown                  ◆ 2
+    clangd             2 units   ● system unknown                  ◆ 2
+    cpio               2 units   ● system unknown                  ◆ 2
+    dsymutil           2 units   ● system unknown                  ◆ 2
+    git                2 units   ● system unknown                  ◆ 2
+    git-receive-pack   2 units   ● system unknown                  ◆ 2
+    git-upload-pack    2 units   ● system unknown                  ◆ 2
+    lldb               2 units   ● system unknown                  ◆ 2
+    m4                 2 units   ● system unknown                  ◆ 2
+    sqlite3            2 units   ● system unknown                  ◆ 2
+    tar                2 units   ● system unknown                  ◆ 2
+
+  Next:  NextDoctorCommands
