@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -187,9 +188,21 @@ func (p *textRenderer) copy(c model.Copy, evidence bool) {
 	}
 	lines := []string{}
 	if len(c.TakesWithIt) > 0 {
-		lines = append(lines, TakesWithItLabel+": "+limited(c.TakesWithIt))
+		lines = append(lines, TakesWithItLabel+": "+limited(p.textImpacts(c.TakesWithIt)))
+	}
+	dependents := []string{}
+	for _, ref := range c.References {
+		if ref.Kind == "brew-dependent" {
+			dependents = append(dependents, ref.Location)
+		}
+	}
+	if len(dependents) > 0 {
+		lines = append(lines, TODO_BrewDependents+" "+limited(dependents))
 	}
 	for _, ref := range c.References {
+		if ref.Kind == "brew-dependent" {
+			continue
+		}
 		label := ReasonReferenced
 		switch ref.Kind {
 		case "launchd", "launch-agent":
@@ -247,6 +260,7 @@ func (p *textRenderer) why(r model.Report) {
 		}
 		seen := map[string]bool{}
 		first := true
+		staticSources := false
 		for _, c := range sortedCopies(t) {
 			if !c.OnPath || c.PathSource == "" || c.PathSource == "unknown" {
 				continue
@@ -260,7 +274,15 @@ func (p *textRenderer) why(r model.Report) {
 				fmt.Fprintf(p, "\n  %s\n", PathSectionTitle)
 				first = false
 			}
-			fmt.Fprintf(p, "    %s  %s\n", p.path(dir, p.width/2), p.path(c.PathSource, p.width/2-6))
+			source, static := p.pathSources([]string{c.PathSource})
+			staticSources = staticSources || static
+			if source == "" {
+				source = c.PathSource
+			}
+			fmt.Fprintf(p, "    %s  %s\n", p.path(dir, max(40, p.width/2)), source)
+		}
+		if staticSources {
+			fmt.Fprintf(p, "    %s\n", TODO_StaticPathFootnote)
 		}
 	}
 	fmt.Fprintf(p, "\n  %s\n", NotCheckedLine)
@@ -549,4 +571,23 @@ func (p *textRenderer) decision(r model.Report, a model.Action) {
 	}
 	reason := p.decisionReason(r, a)
 	fmt.Fprintf(p, "    %s %s  %s\n", clean(name), p.path(a.Path, p.width/3), p.home(reason))
+}
+
+var packageImpact = regexp.MustCompile(`^(.*): ([0-9]+) entries \(not unit count\)$`)
+
+// The stored impact evidence remains untouched for JSON consumers.
+func (p *textRenderer) textImpacts(impacts []string) []string {
+	out := make([]string, 0, len(impacts))
+	for _, impact := range impacts {
+		parts := packageImpact.FindStringSubmatch(impact)
+		if len(parts) == 3 {
+			location := parts[1]
+			if i := strings.LastIndex(location, "/lib/python"); i >= 0 {
+				location = location[:i]
+			}
+			impact = parts[2] + " " + TODO_PipPackages + " (" + p.home(location) + ")"
+		}
+		out = append(out, impact)
+	}
+	return out
 }

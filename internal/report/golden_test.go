@@ -57,7 +57,7 @@ func TestTextGolden(t *testing.T) {
 		name, command         string
 		all, verbose, partial bool
 	}{
-		{"why", "why", false, false, false}, {"why_all", "why", true, false, false},
+		{"why_summary", "why", false, false, false}, {"why", "why", false, false, false}, {"why_all", "why", true, false, false},
 		{"doctor", "doctor", false, false, false}, {"doctor_verbose", "doctor", false, true, false},
 		{"list", "list", false, false, false}, {"list_all", "list", true, false, false},
 		{"fix_plan", "fix", false, false, false}, {"fix_plan_verbose", "fix", false, true, false},
@@ -65,6 +65,9 @@ func TestTextGolden(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := textFixture()
+			if tc.name == "why_summary" {
+				r = whySummaryFixture()
+			}
 			if tc.command == "why" {
 				r.Tools = r.Tools[:1]
 			}
