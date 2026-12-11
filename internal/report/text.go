@@ -313,21 +313,18 @@ func (p *textRenderer) toolRow(t model.Tool, nameWidth int) {
 	fmt.Fprintln(p)
 }
 func (p *textRenderer) multi(r model.Report, title string, severity bool) int {
-	tools := []model.Tool{}
+	tools, hidden := attentionTools(r, p.All)
 	n := 0
-	for _, t := range sortedTools(r) {
-		if model.ProviderCount(t) > 1 {
-			tools = append(tools, t)
-			n = max(n, utf8.RuneCountInString(clean(t.Name)))
-		}
+	for _, t := range tools {
+		n = max(n, utf8.RuneCountInString(t.Name))
 	}
-	if severity {
-		sort.SliceStable(tools, func(i, j int) bool { a, _, _ := unitLevels(tools[i]); b, _, _ := unitLevels(tools[j]); return a > b })
-	}
-	if len(tools) > 0 {
+	if len(tools) > 0 || hidden > 0 {
 		fmt.Fprintf(p, "\n  %s\n", title)
 		for _, t := range tools {
 			p.toolRow(t, n)
+		}
+		if hidden > 0 {
+			fmt.Fprintf(p, "    · %s %d  (%s)\n", TODO_CollapsedUnitsCount, hidden, HintAll)
 		}
 	}
 	return len(tools)
