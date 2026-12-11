@@ -61,7 +61,8 @@ func allowed(n string, a []string) bool {
 	case "npm":
 		return a[0] == "ls" || (a[0] == "--prefix" && len(a) == 2)
 	case "pkgutil":
-		return len(a) == 2 && a[0] == "--file-info"
+		// Read-only receipt queries: owner of one file, or one package's info and file list.
+		return len(a) == 2 && (a[0] == "--file-info" || a[0] == "--pkg-info" || a[0] == "--files") && !strings.HasPrefix(a[1], "-")
 	case "ps":
 		return s == "-axo pid=,comm="
 	case "launchctl":

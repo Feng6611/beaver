@@ -11,7 +11,7 @@ func TestAllowlist(t *testing.T) {
 		n  string
 		a  []string
 		ok bool
-	}{{"node", []string{"--version"}, false}, {"brew", []string{"upgrade"}, false}, {"npm", []string{"install"}, false}, {"brew", []string{"uses", "--installed", "python"}, false}, {"pkgutil", []string{"--file-info", "/x"}, true}, {"plutil", []string{"-convert", "xml1", "/x"}, false}, {"zsh", []string{"-c", "rm x"}, false}, {"launchctl", []string{"getenv", "PATH"}, true}} {
+	}{{"node", []string{"--version"}, false}, {"brew", []string{"upgrade"}, false}, {"npm", []string{"install"}, false}, {"brew", []string{"uses", "--installed", "python"}, false}, {"pkgutil", []string{"--file-info", "/x"}, true}, {"pkgutil", []string{"--pkg-info", "org.nodejs.node.pkg"}, true}, {"pkgutil", []string{"--files", "org.nodejs.node.pkg"}, true}, {"pkgutil", []string{"--forget", "org.nodejs.node.pkg"}, false}, {"pkgutil", []string{"--files", "--volume"}, false}, {"plutil", []string{"-convert", "xml1", "/x"}, false}, {"zsh", []string{"-c", "rm x"}, false}, {"launchctl", []string{"getenv", "PATH"}, true}} {
 		if allowed(tt.n, tt.a) != tt.ok {
 			t.Fatal(tt)
 		}
