@@ -316,4 +316,5 @@ const (
 	TODO_ChannelApp            = "app"
 	TODO_NpmNodeChannel        = "%s (node %s)"
 	TODO_NvmBundledUpdates     = "Bundled updates: %s"
+	TODO_RCStaticPathEvidence  = "%s:%d (static source, runtime unverified)"
 )
