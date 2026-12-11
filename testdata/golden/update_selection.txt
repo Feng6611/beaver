@@ -16,5 +16,5 @@ Available updates
        ↳ Blocked: mas may prompt for elevated privileges; update via App Store.
        ·    widget              brew                1.0.0 → 1.2.0
        ↳ untrusted tap
-  98 Homebrew dependencies folded. Use --all to expand.
+  98 Homebrew dependencies folded (--all to expand).
   Managed by nvm; update with nvm.  v20.9.0, v22.22.1  ·  Bundled updates: corepack, npm

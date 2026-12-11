@@ -39,13 +39,13 @@ func WriteUpdates(w io.Writer, rows []model.Update, opts UpdateTextOptions) erro
 		source := channel(row.Kind)
 		switch {
 		case row.Kind == "sparkle":
-			source = TODO_ChannelApp
+			source = ChannelApp
 		case row.Kind == "npm-global" && npmCounts[row.Name] > 1:
 			version := SafeText(row.NodeVersion)
 			if version == "" {
 				version = UnknownVersion
 			}
-			source = fmt.Sprintf(TODO_NpmNodeChannel, source, version)
+			source = fmt.Sprintf(NpmNodeChannel, source, version)
 		}
 		sources[i] = source
 		sourceWidth = max(sourceWidth, utf8.RuneCountInString(source))
@@ -55,7 +55,7 @@ func WriteUpdates(w io.Writer, rows []model.Update, opts UpdateTextOptions) erro
 	}
 	numberWidth := len(strconv.Itoa(selectable))
 	number := 0
-	headings := []string{"✓ " + TODO_UpdatesEligible, "! " + TODO_UpdatesMajor, "◆ " + SectionUpdatesBlocked}
+	headings := []string{"✓ " + UpdatesEligible, "! " + UpdatesMajor, "◆ " + SectionUpdatesBlocked}
 	for i, row := range rows {
 		group := row.Group()
 		if i == 0 || group != rows[i-1].Group() {
@@ -90,10 +90,10 @@ func WriteUpdates(w io.Writer, rows []model.Update, opts UpdateTextOptions) erro
 		fmt.Fprintln(p, NoUpdates)
 	}
 	if opts.HiddenDependencies > 0 {
-		fmt.Fprintf(p, "  "+TODO_HiddenDependencies+"\n", opts.HiddenDependencies)
+		fmt.Fprintf(p, "  "+HiddenDependencies+"\n", opts.HiddenDependencies)
 	}
 	if opts.HiddenUnknownInstalls > 0 {
-		fmt.Fprintf(p, "  "+TODO_HiddenUnknownInstalls+"\n", opts.HiddenUnknownInstalls)
+		fmt.Fprintf(p, "  "+HiddenUnknownInstalls+"\n", opts.HiddenUnknownInstalls)
 	}
 	for _, source := range opts.SkippedSources {
 		fmt.Fprintf(p, UpdateSourceFailed+"\n", SafeText(source))
@@ -101,7 +101,7 @@ func WriteUpdates(w io.Writer, rows []model.Update, opts UpdateTextOptions) erro
 	if len(opts.NvmVersions) > 0 {
 		fmt.Fprintf(p, "  %s  %s", NvmUpdate, SafeText(strings.Join(opts.NvmVersions, ", ")))
 		if len(opts.NvmHelpers) > 0 {
-			fmt.Fprintf(p, "  ·  "+TODO_NvmBundledUpdates, SafeText(strings.Join(opts.NvmHelpers, ", ")))
+			fmt.Fprintf(p, "  ·  "+NvmBundledUpdates, SafeText(strings.Join(opts.NvmHelpers, ", ")))
 		}
 		fmt.Fprintln(p)
 	}

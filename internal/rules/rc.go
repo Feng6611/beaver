@@ -99,7 +99,7 @@ func RCActionList(r model.Report, read ReadFile, home, removedRoot string) []mod
 				UnitID: path, Action: "rc-disable-line", Path: path, Before: model.Before{Path: path},
 				Edit: model.RCEdit{Line: i + 1, Text: line, Reason: reason, Directory: dir, Digest: Digest(body), Earlier: earlier},
 				Risk: "medium", RequiresTTY: true, Reversible: true, ActiveNames: names,
-				Reasons: []string{fmt.Sprintf(messages.TODO_RCStaticPathEvidence, path, i+1), line},
+				Reasons: []string{fmt.Sprintf(messages.RCStaticPathEvidence, path, i+1), line},
 			})
 		}
 	}

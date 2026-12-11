@@ -26,7 +26,7 @@ func TestRCPlanRetainsFirstDuplicateAndRefusesComplexLine(t *testing.T) {
 	if len(got) != 1 || got[0].Edit.Line != 2 || got[0].Edit.Directory != "/fixture/bin" || !got[0].RequiresTTY {
 		t.Fatalf("%+v", got)
 	}
-	wantEvidence := fmt.Sprintf(messages.TODO_RCStaticPathEvidence, path, 2)
+	wantEvidence := fmt.Sprintf(messages.RCStaticPathEvidence, path, 2)
 	if len(got[0].Reasons) != 2 || got[0].Reasons[0] != wantEvidence {
 		t.Fatalf("confirmation evidence: %q", got[0].Reasons)
 	}
