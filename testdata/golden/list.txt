@@ -1,0 +1,8 @@
+list                                                                             2 tools · by source
+
+  Multiple units
+    node  5 units   ● ChannelNvm 22.1                 ! 1 review  ✓ 1 removable  ◆ 1
+
+  Sources
+    ChannelAppBundled 1 · manual 1 · ChannelNvm 2 · pkg 1 · system 1
+  --all to expand

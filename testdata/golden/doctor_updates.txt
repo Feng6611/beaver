@@ -1,0 +1,15 @@
+doctor                                                                          5 issues · 2 scanned
+
+  Multiple units
+    node  5 units   ● ChannelNvm 22.1                 ! 1 review  ✓ 1 removable  ◆ 1
+
+  PATH
+    ! ~/.local/bin  duplicate  ×3  ~/.zshrc:9, ~/.zprofile:2, ~/.zshrc:12
+    ! /usr/bin/python  not a directory  ~/.zshrc:10
+    ! ~/missing  MissingPath  ~/.zshrc:20
+    · SystemMissingPathsCount 2  (--verbose to list)
+
+  Updates blocked
+    ! example-tool  untrusted tap
+
+  Next:  NextDoctorCommands

@@ -1,0 +1,14 @@
+list                                                                             2 tools · by source
+
+  node
+  ● ~/.nvm/versions/node/v22/bin/node          22.1          ChannelNvm         active       running
+  ◆ /Applications/Example.app/Contents/MacOS/node  20            ChannelAppBundled  app-bundled
+  ○ ~/.nvm/versions/node/very-long-version-directory-with-emoji-猫-and-more-path-components/bin/node  18.1          ChannelNvm         removable
+  · ~/unlinked/bin/node                        unknown       manual             untouched
+  ○ /usr/local/bin/node                        20.5          pkg                review
+
+  solo
+  ◆ /usr/bin/solo                              unknown       system             protected
+
+  Sources
+    ChannelAppBundled 1 · manual 1 · ChannelNvm 2 · pkg 1 · system 1

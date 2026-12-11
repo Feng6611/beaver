@@ -32,7 +32,7 @@ func TestReferenceScopeAppearsOnce(t *testing.T) {
 	if e := Write(&b, r, "why", true, false); e != nil {
 		t.Fatal(e)
 	}
-	if strings.Count(b.String(), "/fixture/config") != 1 {
+	if strings.Count(b.String(), NotCheckedLine) != 1 {
 		t.Fatal("scope repeated")
 	}
 	b.Reset()
@@ -93,7 +93,7 @@ func TestPlanDoesNotEmitToolInventory(t *testing.T) {
 		if b.Len() >= 100000 || strings.Contains(b.String(), "unrelated") || strings.Contains(b.String(), `"tools"`) {
 			t.Fatal("plan leaked inventory")
 		}
-		if !strings.Contains(b.String(), "/old/bin/node") || !strings.Contains(b.String(), "node#2") {
+		if !strings.Contains(b.String(), "/old/bin/node") || (jsonOutput && !strings.Contains(b.String(), "node#2")) {
 			t.Fatal("missing target summary")
 		}
 	}

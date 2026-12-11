@@ -1,0 +1,568 @@
+package report
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/Feng6611/muster/internal/model"
+)
+
+// TextOptions controls presentation only, never scan facts or JSON views.
+type TextOptions struct {
+	All, Verbose bool
+	Home         string
+}
+type textRenderer struct {
+	strings.Builder
+	TextOptions
+	width int
+	color bool
+}
+
+func writeText(w io.Writer, r model.Report, command string, opts TextOptions) error {
+	width, err := strconv.Atoi(os.Getenv("COLUMNS"))
+	if err != nil || width <= 0 {
+		width = 100
+	}
+	if opts.Home == "" {
+		opts.Home, _ = os.UserHomeDir()
+	}
+	info, statErr := os.Stdout.Stat()
+	color := false
+	if statErr == nil {
+		color = textColor(info.Mode(), w == os.Stdout)
+	}
+	p := &textRenderer{TextOptions: opts, width: width, color: color}
+	switch command {
+	case "why":
+		p.why(r)
+	case "doctor":
+		p.doctor(r)
+	case "list":
+		p.list(r)
+	case "fix":
+		p.plan(r)
+	}
+	_, err = io.WriteString(w, p.String())
+	return err
+}
+func textColor(mode os.FileMode, stdout bool) bool {
+	_, noColor := os.LookupEnv("NO_COLOR")
+	return stdout && mode&os.ModeCharDevice != 0 && !noColor
+}
+
+func count(n int, one, many string) string {
+	if n == 1 {
+		return fmt.Sprintf(one, n)
+	}
+	return fmt.Sprintf(many, n)
+}
+func (p *textRenderer) style(s, code string) string {
+	if !p.color {
+		return s
+	}
+	return "\x1b[" + code + "m" + s + "\x1b[0m"
+}
+func (p *textRenderer) home(s string) string {
+	s = clean(s)
+	if p.Home != "" && p.Home != "/" {
+		s = strings.ReplaceAll(s, p.Home+"/", "~/")
+		if s == p.Home {
+			s = "~"
+		}
+	}
+	return s
+}
+func middle(s string, width int) string {
+	r := []rune(s)
+	if len(r) <= width {
+		return s
+	}
+	if width < 3 {
+		return "…"
+	}
+	left := (width - 1) / 2
+	return string(r[:left]) + "…" + string(r[len(r)-(width-1-left):])
+}
+func (p *textRenderer) path(s string, budget int) string {
+	s = p.home(s)
+	if p.All {
+		return s
+	}
+	return middle(s, max(3, budget))
+}
+func channel(s string) string {
+	switch s {
+	case "brew-formula":
+		return TODO_ChannelBrew
+	case "brew-cask":
+		return TODO_ChannelCask
+	case "npm-global":
+		return TODO_ChannelNpm
+	case "nvm-node":
+		return TODO_ChannelNvm
+	case "mas":
+		return TODO_ChannelMAS
+	case "app-bundled":
+		return TODO_ChannelAppBundled
+	case "pip-script":
+		return TODO_ChannelPipScript
+	case "pkg":
+		return ChannelPkg
+	case "manual":
+		return ChannelManual
+	case "system":
+		return ChannelSystem
+	}
+	return UnknownVersion
+}
+func version(c model.Copy) string {
+	if c.Version == nil {
+		return UnknownVersion
+	}
+	return clean(*c.Version)
+}
+func limited(items []string) string {
+	n := len(items)
+	if n > 3 {
+		items = items[:3]
+	}
+	s := clean(strings.Join(items, ", "))
+	if n > 3 {
+		s += fmt.Sprintf(" +%d", n-3)
+	}
+	return s
+}
+func (p *textRenderer) title(left, right string, r model.Report) {
+	if r.ScanStatus == "partial" {
+		right += " · " + PartialBadge
+	}
+	fmt.Fprintf(p, "%s  %s\n", pad(left, max(utf8.RuneCountInString(left), p.width-2-utf8.RuneCountInString(right))), right)
+}
+func (p *textRenderer) skipped(r model.Report) {
+	if len(r.SkippedSources) > 0 {
+		fmt.Fprintf(p, "  %s%s\n", SkippedPrefix, p.home(limited(r.SkippedSources)))
+	}
+}
+func copyMark(c model.Copy) (string, string) {
+	if c.Level == "protected" || c.Level == "app-bundled" {
+		return "◆", "2"
+	}
+	if c.Resolution == "active" {
+		return "●", "1"
+	}
+	if c.Resolution == "shadowed" {
+		return "○", ""
+	}
+	return "·", "2"
+}
+func (p *textRenderer) copy(c model.Copy, evidence bool) {
+	mark, style := copyMark(c)
+	level := LevelNames[c.Level]
+	ch := channel(c.Channel)
+	// Channel and level columns have fixed widths across tools and commands.
+	chWidth := channelWidth()
+	tail := fmt.Sprintf("  %-12s  %-*s  %-11s", version(c), chWidth, ch, level)
+	if c.Running {
+		tail += "  " + RunningBadge
+	}
+	pathWidth := max(3, p.width-4-(2+12+2+chWidth+2+11+2+utf8.RuneCountInString(RunningBadge)))
+	path := p.path(c.Path, pathWidth)
+	line := fmt.Sprintf("  %s %s%s", mark, pad(path, pathWidth), tail)
+	if c.Level == "review" && style == "" {
+		style = "33"
+	}
+	if c.Level == "removable" && style == "" {
+		style = "32"
+	}
+	fmt.Fprintln(p, p.style(strings.TrimRight(line, " "), style))
+	if !evidence {
+		return
+	}
+	lines := []string{}
+	if len(c.TakesWithIt) > 0 {
+		lines = append(lines, TakesWithItLabel+": "+limited(c.TakesWithIt))
+	}
+	for _, ref := range c.References {
+		label := ReasonReferenced
+		switch ref.Kind {
+		case "launchd", "launch-agent":
+			label = RefLaunchAgent
+		case "version-file", "project-version", "version-selector":
+			label = RefVersionFile
+		}
+		if strings.Contains(ref.Location, "/LaunchAgents/") {
+			label = RefLaunchAgent
+		}
+		lines = append(lines, label+" "+p.path(ref.Location, p.width-8-utf8.RuneCountInString(label)))
+	}
+	for _, line := range lines[:min(3, len(lines))] {
+		fmt.Fprintln(p, p.style("    ↳ "+p.home(line), "2"))
+	}
+}
+func pad(s string, n int) string { return s + strings.Repeat(" ", max(0, n-utf8.RuneCountInString(s))) }
+func channelWidth() int {
+	n := 0
+	for _, s := range []string{"brew-formula", "brew-cask", "npm-global", "nvm-node", "mas", "app-bundled", "pip-script", "pkg", "manual", "system", "unknown"} {
+		n = max(n, utf8.RuneCountInString(channel(s)))
+	}
+	return n
+}
+func sortedTools(r model.Report) []model.Tool {
+	out := append([]model.Tool(nil), r.Tools...)
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
+}
+func sortedCopies(t model.Tool) []model.Copy {
+	out := append([]model.Copy(nil), t.Copies...)
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if (a.Resolution == "active") != (b.Resolution == "active") {
+			return a.Resolution == "active"
+		}
+		return a.Path < b.Path
+	})
+	return out
+}
+func (p *textRenderer) why(r model.Report) {
+	for _, t := range sortedTools(r) {
+		p.title(WhyTitle+" "+clean(t.Name), count(len(t.Copies), SummaryCopiesSingular, SummaryCopiesPlural)+" · "+count(model.ProviderCount(t), SummaryUnitsSingular, SummaryUnitsPlural), r)
+		fmt.Fprintln(p)
+		folded := 0
+		for _, c := range sortedCopies(t) {
+			if !p.All && (c.Level == "app-bundled" || !c.OnPath) {
+				folded++
+				continue
+			}
+			p.copy(c, true)
+		}
+		if folded > 0 {
+			fmt.Fprintf(p, "  · %s  (%s)\n", fmt.Sprintf(OtherContextsCount, folded), HintAll)
+		}
+		seen := map[string]bool{}
+		first := true
+		for _, c := range sortedCopies(t) {
+			if !c.OnPath || c.PathSource == "" || c.PathSource == "unknown" {
+				continue
+			}
+			dir := filepath.Dir(c.Path)
+			if seen[dir] {
+				continue
+			}
+			seen[dir] = true
+			if first {
+				fmt.Fprintf(p, "\n  %s\n", PathSectionTitle)
+				first = false
+			}
+			fmt.Fprintf(p, "    %s  %s\n", p.path(dir, p.width/2), p.path(c.PathSource, p.width/2-6))
+		}
+	}
+	fmt.Fprintf(p, "\n  %s\n", NotCheckedLine)
+	p.skipped(r)
+	if len(r.Tools) > 0 {
+		fmt.Fprintf(p, "  %s  %s %s\n", NextStepPrefix, TODO_NextPlanCommand, clean(r.Tools[0].Name))
+	}
+}
+func unitLevels(t model.Tool) (review, removable, kept int) {
+	levels := map[string]string{}
+	rank := map[string]int{"removable": 1, "untouched": 2, "review": 3, "in-use": 4, "active": 5, "protected": 6, "app-bundled": 6}
+	for _, c := range t.Copies {
+		if rank[c.Level] > rank[levels[c.UnitID]] {
+			levels[c.UnitID] = c.Level
+		}
+	}
+	for _, l := range levels {
+		switch l {
+		case "review", "in-use":
+			review++
+		case "removable":
+			removable++
+		case "protected", "app-bundled":
+			kept++
+		}
+	}
+	return
+}
+func (p *textRenderer) toolRow(t model.Tool, nameWidth int) {
+	active := UnknownVersion
+	mark, style := "·", "2"
+	for _, c := range t.Copies {
+		if c.Resolution == "active" {
+			active = channel(c.Channel) + " " + version(c)
+			mark, style = "●", "1"
+			break
+		}
+	}
+	a, b, c := unitLevels(t)
+	fmt.Fprintf(p, "    %s  %-8s  %s", pad(clean(t.Name), nameWidth), count(model.ProviderCount(t), SummaryUnitsSingular, SummaryUnitsPlural), p.style(mark+" "+pad(active, channelWidth()+13), style))
+	if a > 0 {
+		fmt.Fprint(p, "  "+p.style("! "+fmt.Sprintf(NeedsDecisionCount, a), "33"))
+	}
+	if b > 0 {
+		fmt.Fprint(p, "  "+p.style("✓ "+fmt.Sprintf(CanTidyCount, b), "32"))
+	}
+	if c > 0 {
+		fmt.Fprintf(p, "  %s", p.style(fmt.Sprintf("◆ %d", c), "2"))
+	}
+	fmt.Fprintln(p)
+}
+func (p *textRenderer) multi(r model.Report, title string, severity bool) int {
+	tools := []model.Tool{}
+	n := 0
+	for _, t := range sortedTools(r) {
+		if model.ProviderCount(t) > 1 {
+			tools = append(tools, t)
+			n = max(n, utf8.RuneCountInString(clean(t.Name)))
+		}
+	}
+	if severity {
+		sort.SliceStable(tools, func(i, j int) bool { a, _, _ := unitLevels(tools[i]); b, _, _ := unitLevels(tools[j]); return a > b })
+	}
+	if len(tools) > 0 {
+		fmt.Fprintf(p, "\n  %s\n", title)
+		for _, t := range tools {
+			p.toolRow(t, n)
+		}
+	}
+	return len(tools)
+}
+func (p *textRenderer) list(r model.Report) {
+	p.title(ListTitle, count(len(r.Tools), SummaryToolsSingular, SummaryToolsPlural)+" · "+SummarySources, r)
+	if p.All {
+		for _, t := range sortedTools(r) {
+			fmt.Fprintf(p, "\n  %s\n", clean(t.Name))
+			for _, c := range sortedCopies(t) {
+				p.copy(c, false)
+			}
+		}
+	} else {
+		p.multi(r, SectionMulti, true)
+	}
+	fmt.Fprintf(p, "\n  %s\n    ", SectionSources)
+	keys := []string{}
+	for k := range r.SourceCounts {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for i, k := range keys {
+		if i > 0 {
+			fmt.Fprint(p, " · ")
+		}
+		fmt.Fprintf(p, "%s %d", channel(k), r.SourceCounts[k])
+	}
+	fmt.Fprintln(p)
+	if !p.All {
+		fmt.Fprintf(p, "  %s\n", HintAll)
+	}
+	p.skipped(r)
+}
+
+type pathFinding struct {
+	model.Finding
+	count   int
+	sources []string
+}
+
+func pathFindings(r model.Report, verbose bool) ([]pathFinding, int) {
+	out := []pathFinding{}
+	indexes := map[string]int{}
+	hidden := map[string]bool{}
+	for _, f := range r.Findings {
+		if !strings.HasPrefix(f.Kind, "path-") {
+			continue
+		}
+		if f.Kind == "path-missing-dir" && (f.Source == "/etc/paths" || strings.HasPrefix(f.Source, "/etc/paths:") || strings.HasPrefix(f.Source, "/etc/paths.d/")) && len(f.SourceLocations) == 0 && !verbose {
+			hidden[f.Path] = true
+			continue
+		}
+		key := f.Kind + "\x00" + f.Path
+		idx, ok := indexes[key]
+		if !ok {
+			idx = len(out)
+			indexes[key] = idx
+			out = append(out, pathFinding{Finding: f})
+		}
+		out[idx].count++
+		out[idx].sources = append(out[idx].sources, f.SourceLocations...)
+		out[idx].sources = append(out[idx].sources, f.Source)
+	}
+	for i := range out {
+		if out[i].Kind == "path-duplicate" {
+			out[i].count++
+		}
+	}
+	return out, len(hidden)
+}
+func (p *textRenderer) doctor(r model.Report) {
+	findings, hidden := pathFindings(r, p.Verbose)
+	blocked := []string{}
+	seenBlocked := map[string]bool{}
+	for _, f := range r.Findings {
+		if (f.Kind == "tap-untrusted" || f.Kind == "untrusted-tap") && !seenBlocked[f.Path] {
+			seenBlocked[f.Path] = true
+			blocked = append(blocked, clean(f.Path))
+		}
+	}
+	sort.Strings(blocked)
+	issues := len(findings) + len(blocked)
+	for _, t := range r.Tools {
+		if model.ProviderCount(t) > 1 {
+			issues++
+		}
+	}
+	if issues == 0 && hidden == 0 && r.ScanStatus != "partial" {
+		fmt.Fprintln(p, DoctorAllClear)
+		return
+	}
+	p.title(DoctorTitle, count(issues, SummaryIssuesSingular, SummaryIssuesPlural)+" · "+fmt.Sprintf(SummaryScanned, len(r.Tools)), r)
+	p.multi(r, SectionDuplicates, true)
+	if len(findings) > 0 || hidden > 0 {
+		fmt.Fprintf(p, "\n  %s\n", SectionPath)
+	}
+	for _, f := range findings {
+		label := UnknownVersion
+		mark, style := "!", "33"
+		switch f.Kind {
+		case "path-duplicate":
+			label = PathDuplicate
+		case "path-missing-dir":
+			label = TODO_MissingPath
+		case "path-not-a-dir":
+			label = PathNotADir
+		case "path-inherited":
+			label = PathInherited
+			mark, style = "·", "2"
+		case "path-not-in-current-session":
+			label = TODO_PathNotCurrentSession
+			mark, style = "·", "2"
+		}
+		suffix := ""
+		if f.Kind == "path-duplicate" {
+			suffix = fmt.Sprintf("  ×%d", f.count)
+		}
+		sources := []string{}
+		seen := map[string]bool{}
+		for _, s := range f.sources {
+			key := strings.Split(s, " (")[0]
+			if s != "" && s != "unknown" && s != "inherited" && !seen[key] {
+				seen[key] = true
+				sources = append(sources, p.home(s))
+			}
+		}
+		if len(sources) > 0 {
+			suffix += "  " + strings.Join(sources, ", ")
+		}
+		fmt.Fprintln(p, p.style(fmt.Sprintf("    %s %s  %s%s", mark, p.path(f.Path, max(3, p.width-10-utf8.RuneCountInString(label+suffix))), label, suffix), style))
+	}
+	if hidden > 0 {
+		fmt.Fprintf(p, "    · %s %d  (%s)\n", TODO_SystemMissingPathsCount, hidden, HintVerbose)
+	}
+	if len(blocked) > 0 {
+		fmt.Fprintf(p, "\n  %s\n    %s\n", SectionUpdatesBlocked, p.style("! "+limited(blocked)+"  "+TapUntrusted, "33"))
+	}
+	p.skipped(r)
+	if issues > 0 {
+		fmt.Fprintf(p, "\n  %s  %s\n", NextStepPrefix, TODO_NextDoctorCommands)
+	}
+}
+func (p *textRenderer) plan(r model.Report) {
+	p.title(PlanTitle, PlanNoteNoExecution, r)
+	fmt.Fprintf(p, "\n  %s\n", p.style("✓ "+GroupCanDo, "32"))
+	n := 0
+	for _, a := range r.Actions {
+		if a.Command == "" {
+			continue
+		}
+		n++
+		badge := ""
+		if a.Reversible {
+			badge = "  " + ReversibleBadge
+		}
+		fmt.Fprintf(p, "    %d  %s%s\n", n, clean(a.Command), badge)
+		p.actionEvidence(r, a)
+	}
+	fmt.Fprintf(p, "\n  %s\n", p.style("! "+GroupDecide, "33"))
+	actions := map[string]bool{}
+	for _, a := range r.Actions {
+		actions[a.UnitID] = true
+		if a.Command != "" {
+			continue
+		}
+		p.decision(r, a)
+	}
+	kept := []model.InstallUnit{}
+	for _, u := range planUnits(r) {
+		if actions[u.ID] {
+			continue
+		}
+		keep := false
+		for _, note := range u.Notes {
+			if note == UnitProtected {
+				keep = true
+			}
+		}
+		for _, t := range r.Tools {
+			for _, c := range t.Copies {
+				if c.UnitID == u.ID && (c.Resolution == "active" || c.Level == "protected" || c.Level == "app-bundled") {
+					keep = true
+				}
+			}
+		}
+		if keep {
+			kept = append(kept, u)
+		} else {
+			p.decision(r, model.Action{UnitID: u.ID, Path: u.Root, Reasons: u.Notes, Copies: u.Copies})
+		}
+	}
+	fmt.Fprintf(p, "\n  %s  (%s)\n", p.style("◆ "+fmt.Sprintf(GroupKeptCount, len(kept)), "2"), HintVerbose)
+	if p.Verbose {
+		for _, u := range kept {
+			fmt.Fprintf(p, "    %s  %s\n", p.path(u.Root, p.width/2), p.home(strings.Join(u.Notes, "; ")))
+		}
+	}
+	p.skipped(r)
+}
+func (p *textRenderer) actionEvidence(r model.Report, a model.Action) {
+	if len(a.Copies) > 0 {
+		c := a.Copies[0]
+		name := clean(c.Name)
+		for _, t := range r.Tools {
+			for _, copy := range t.Copies {
+				if copy.ID == c.ID || (copy.Path == c.Path && copy.UnitID == a.UnitID) {
+					name = clean(t.Name) + " " + version(copy)
+				}
+			}
+		}
+		fmt.Fprintf(p, "       ↳ %s · %s\n", name, p.path(c.Path, p.width-12-utf8.RuneCountInString(name)))
+	} else if a.Path != "" {
+		fmt.Fprintf(p, "       ↳ %s\n", p.path(a.Path, p.width-9))
+	}
+}
+func (p *textRenderer) decision(r model.Report, a model.Action) {
+	name := a.UnitID
+	if len(a.Copies) > 0 && a.Copies[0].Name != "" {
+		name = a.Copies[0].Name
+	}
+	for _, t := range r.Tools {
+		for _, c := range t.Copies {
+			if c.UnitID == a.UnitID && !c.RuntimeComponent {
+				name = clean(t.Name) + " " + version(c) + " (" + channel(c.Channel) + ")"
+				break
+			}
+		}
+	}
+	reason := strings.Join(a.Reasons, "; ")
+	if len(a.TakesWithIt) > 0 {
+		reason = ReasonTakesWithIt + ": " + limited(a.TakesWithIt)
+	}
+	if reason == "" {
+		reason = ReasonNoOwner
+	}
+	fmt.Fprintf(p, "    %s %s  %s\n", clean(name), p.path(a.Path, p.width/3), p.home(reason))
+}

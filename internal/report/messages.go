@@ -224,3 +224,19 @@ const ReasonReferenced = "referenced by"
 const GroupKeptCount = "%d kept untouched"
 const ErrorPrefix = "Error:"
 const PartialBadge = "partial"
+
+// TODO: copy awaiting editorial wording; placeholders are key names only.
+const (
+	TODO_ChannelBrew             = "ChannelBrew"
+	TODO_ChannelCask             = "ChannelCask"
+	TODO_ChannelNpm              = "ChannelNpm"
+	TODO_ChannelNvm              = "ChannelNvm"
+	TODO_ChannelMAS              = "ChannelMAS"
+	TODO_ChannelAppBundled       = "ChannelAppBundled"
+	TODO_ChannelPipScript        = "ChannelPipScript"
+	TODO_MissingPath             = "MissingPath"
+	TODO_SystemMissingPathsCount = "SystemMissingPathsCount"
+	TODO_PathNotCurrentSession   = "PathNotCurrentSession"
+	TODO_NextPlanCommand         = "NextPlanCommand"
+	TODO_NextDoctorCommands      = "NextDoctorCommands"
+)
