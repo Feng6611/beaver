@@ -43,6 +43,7 @@ func TestCLI(t *testing.T) {
 	}{
 		{nil, 2}, {[]string{"fix"}, 2}, {[]string{"why"}, 2}, {[]string{"why", "x;exit"}, 2}, {[]string{"doctor", "--all"}, 2},
 		{[]string{"list", "--unknown"}, 2}, {[]string{"--version"}, 0}, {[]string{"--help"}, 0},
+		{[]string{"why", "node", "--all"}, 0}, {[]string{"doctor", "--verbose"}, 0}, {[]string{"fix", "--plan", "--verbose"}, 0}, {[]string{"list", "--verbose"}, 2},
 		{[]string{"list", "--json"}, 0}, {[]string{"why", "node", "--trace-shell", "--json"}, 0}, {[]string{"fix", "--plan", "node"}, 0},
 	} {
 		var out, errout bytes.Buffer

@@ -32,17 +32,22 @@ func execute(args []string, out, errout io.Writer, cfg scan.Config) int {
 	if cmd != "list" && cmd != "why" && cmd != "doctor" && cmd != "fix" {
 		return usage()
 	}
-	all, j, plan := false, false, false
+	all, j, plan, verbose := false, false, false, false
 	target := ""
 	for _, a := range args[1:] {
 		switch a {
 		case "--json":
 			j = true
 		case "--all":
-			if cmd != "list" {
+			if cmd != "list" && cmd != "why" {
 				return usage()
 			}
 			all = true
+		case "--verbose":
+			if cmd != "doctor" && cmd != "fix" {
+				return usage()
+			}
+			verbose = true
 		case "--plan":
 			if cmd != "fix" {
 				return usage()
@@ -98,7 +103,7 @@ func execute(args []string, out, errout io.Writer, cfg scan.Config) int {
 			r.Units = units
 		}
 	}
-	if err := report.Write(out, r, cmd, all, j); err != nil {
+	if err := report.WriteWithOptions(out, r, cmd, report.TextOptions{All: all, Verbose: verbose, Home: cfg.Home}, j); err != nil {
 		fmt.Fprintf(errout, report.RuntimeError, err)
 		return 1
 	}
