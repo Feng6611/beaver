@@ -610,6 +610,32 @@ func (s *Scanner) shell() {
 		}
 	}
 }
+
+// pathSourceLocations lists every matching static declaration, without claiming
+// those lines ran or assigning a dynamic PATH occurrence to a particular line.
+func (s *Scanner) pathSourceLocations(dir string) []string {
+	paths := []string{}
+	for path := range s.configs {
+		if strings.HasSuffix(path, ".zshrc") || strings.HasSuffix(path, ".zprofile") || strings.HasSuffix(path, ".zshenv") || strings.HasSuffix(path, ".bash_profile") {
+			paths = append(paths, path)
+		}
+	}
+	sort.Strings(paths)
+	out := []string{}
+	for _, path := range paths {
+		for i, line := range strings.Split(s.configs[path], "\n") {
+			if strings.HasPrefix(strings.TrimSpace(line), "#") || !strings.Contains(line, "PATH") {
+				continue
+			}
+			line = strings.ReplaceAll(strings.ReplaceAll(line, "$HOME", s.Home), "~", s.Home)
+			if strings.Contains(line, dir) {
+				out = append(out, fmt.Sprintf(messages.StaticPathSource, path, i+1))
+			}
+		}
+	}
+	return out
+}
+
 func (s *Scanner) pathFacts() {
 	seen := map[string]bool{}
 	for _, d := range filepath.SplitList(s.Path) {
@@ -618,7 +644,7 @@ func (s *Scanner) pathFacts() {
 			source = "unknown"
 		}
 		if seen[d] {
-			s.report.Findings = append(s.report.Findings, model.Finding{Kind: "path-duplicate", Path: d, Source: source})
+			s.report.Findings = append(s.report.Findings, model.Finding{Kind: "path-duplicate", Path: d, Source: source, SourceLocations: s.pathSourceLocations(d)})
 		}
 		seen[d] = true
 		info, e := s.FS.Stat(d)
@@ -631,10 +657,10 @@ func (s *Scanner) pathFacts() {
 			kind = "path-not-a-dir"
 		}
 		if kind != "" {
-			s.report.Findings = append(s.report.Findings, model.Finding{Kind: kind, Path: d, Source: source})
+			s.report.Findings = append(s.report.Findings, model.Finding{Kind: kind, Path: d, Source: source, SourceLocations: s.pathSourceLocations(d)})
 		}
 		if source == "inherited" {
-			s.report.Findings = append(s.report.Findings, model.Finding{Kind: "path-inherited", Path: d, Source: source})
+			s.report.Findings = append(s.report.Findings, model.Finding{Kind: "path-inherited", Path: d, Source: source, SourceLocations: s.pathSourceLocations(d)})
 		}
 	}
 }

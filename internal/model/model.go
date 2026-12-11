@@ -38,9 +38,11 @@ type Tool struct {
 	Notes        []string `json:"notes"`
 }
 type Finding struct {
-	Kind   string `json:"kind"`
-	Path   string `json:"path"`
-	Source string `json:"source"`
+	// SourceLocations preserves static declaration evidence for text only.
+	SourceLocations []string `json:"-"`
+	Kind            string   `json:"kind"`
+	Path            string   `json:"path"`
+	Source          string   `json:"source"`
 }
 type Action struct {
 	UnitID      string     `json:"unit_id"`
