@@ -1,23 +1,23 @@
-# muster v0.1 规格（阶段一：扫描、list、why、doctor、修复计划）
+# muster 规格（扫描与阶段二执行）
 
 > 暂名 muster。查清 Mac 上每个工具从哪来、装了几份、哪份在生效、删掉会连带什么。
-> 阶段一只读：所有命令都不修改系统。`fix --plan` 只生成计划，不执行。执行与删除在阶段二。
+> 扫描与预览只读。`remove`、`fix`、`undo`、`update`、`upgrade --apply` 按阶段二规则执行。
 
 ## 1. 原则（不可违反）
 
 1. **只摆事实 + 固定规则分级**。不推测原因；证明不了就写 `unknown` 并说明查了哪里。
-2. **不运行被扫描的程序**（不调用 `node -v`、`claude --version`）。版本一律读元数据。
-   允许调用的外部命令仅限可信管理器本身：`brew`、`npm`（只用 `--prefix`/`ls` 类只读子命令）、`pkgutil`、
-   `mdls`、`plutil`、`ps`、`zsh`（仅 §4.4 的 PATH 追踪）。每次调用都有超时（见 §6）。
+2. **扫描不运行被扫描的程序**。版本、归属与进程状态来自元数据和受限的只读查询。外部命令的只读白名单与写白名单分开。显式 shell 追踪及 PATH 编辑验证使用固定 zsh 探针、干净环境和关闭的 stdin。
 3. **“未发现引用”≠“无引用”**。每条引用结论必须附 `checked` 与 `not_checked` 清单。
-4. 不用 sudo，不写任何文件（缓存目录 `~/Library/Caches/muster/` 除外，阶段一可不实现缓存）。
-5. 不做磁盘清理（那是 Mole 的领域）。
+4. **单一执行出口**。用户动作由规则生成，经 `internal/apply.Apply` 执行。执行前显示完整 argv 或文件目标，逐条重扫、重评估，结果变化即跳过。机器写入范围为应用缓存、应用支持目录中的历史和备份、符合条件的用户 shell 启动文件、`~/.Trash`，以及原安装器管理的对象。
+5. **原安装器与权限**。卸载和升级委托原包管理器。每个写命令校验完整 argv，不调用 sudo、不自动授予 tap 信任、不修改 `/etc`，不自动卸载独立 pkg、python.org Framework、系统或应用内置单元。不做磁盘清理。共享数据通过废纸篓移动。
+6. **显式批准与历史**。非 TTY 仅允许有 `--yes` 的低风险操作。决定组需 `--force`、显式选择和 TTY 中输入完整单元 ID。执行前同步写入 pending，结束后追加结果。升级不可撤销。
 
 ## 2. 技术
 
 - Go（go.mod `module github.com/Feng6611/muster`，Go 1.27），**只用标准库**，单二进制 `muster`。
 - 目录：`cmd/muster/`（入口与参数）、`internal/scan/`（各来源适配器）、`internal/model/`（事实模型）、
-  `internal/rules/`（分级规则）、`internal/report/`（文本与 JSON 输出）、`internal/run/`（带超时的外部命令）。
+  `internal/rules/`（分级和动作规则）、`internal/report/`（文本与 JSON 输出）、`internal/run/`（只读命令）、
+  `internal/apply/`（执行与历史）、`internal/update/`（更新查询与缓存）。
 - 所有文件系统与外部命令访问经接口注入，测试用假 HOME、假 PATH、假命令输出（`testdata/`），不依赖本机状态。
 - `Makefile`：`build`、`test`（`go test ./...`）、`vet`。
 
@@ -51,7 +51,8 @@ Copy        {
 安装单元是一个 nvm node 版本、brew formula、brew cask、某个 node prefix 下的 npm 全局包、pkgid、
 python.org Framework 版本或 MAS app。每个副本有且只有一个 `unit_id`。未知/手工/系统副本也按其已知边界保守分组。
 `Tool.unit_count` 表示同名命令的不同安装单元数；软链别名不增加这个数。
-`Action { unit_id, copies[], reasons[], action, command, risk, reversible, requires_tty, takes_with_it }` 以安装单元为目标。
+`Action` 包含 `unit_id`、`copies`、`reasons`、`action`、`command`、`risk`、`reversible`、`requires_tty` 和 `takes_with_it`。
+阶段二增加结构化 `argv`、执行前的 `before` 和撤销描述。PATH 或废纸篓动作以精确路径为目标。
 
 `--json` 输出以 `{ "schema": 1, "scan_status": "complete|partial", "skipped_sources": [...], ... }` 包裹。
 第三方提供的自由文本（包描述等）一律放进 `untrusted_text` 字段，不混入事实字段。
@@ -140,6 +141,7 @@ python.org Framework 版本或 MAS app。每个副本有且只有一个 `unit_id
 ## 6. 超时
 集中在 `internal/run`：`brew` 20s、`npm` 15s、`pkgutil` 5s、`zsh -xlic` 10s、其他 5s；环境变量
 `MUSTER_TIMEOUT_<NAME>` 可覆盖。超时的来源记入 `skipped_sources`，`scan_status=partial`。
+阶段二 shell 验证固定 10 秒。每个写入安装器进程最多 10 分钟。
 
 ## 7. 命令
 
@@ -148,7 +150,14 @@ python.org Framework 版本或 MAS app。每个副本有且只有一个 `unit_id
 | `muster list [--all] [--json]` | 扫描全部副本（含被遮蔽、不在 PATH 上的 nvm 版本、app 内置副本），按工具聚合：每组第一行是终端生效项，其余副本折叠成一行摘要；但**正在运行、被引用、有连带、来源为 inherited** 的副本必须展开。默认只显示有多份副本的工具和全部 app/包的来源统计；`--all` 显示全部工具与完整路径 |
 | `muster why <cmd> [--json] [--no-shell-trace]` | 单个命令的全部副本与事实、PATH 来源、分级 |
 | `muster doctor [--json]` | 所有多副本工具 + PATH 发现，按 level 汇总 |
-| `muster fix --plan [<cmd>] [--json]` | 根据安装单元及其完整安全边界生成**建议操作清单**（每个单元最多一条，列出涉及副本、原包管理器命令（review 时为空）、连带影响、可否撤销），不执行 |
+| `muster fix --plan [<cmd>] [--json]` | 只读预览完整单元的当前计划。可执行计划含准确命令或启动文件目标 |
+| `muster fix [--yes]` | 分组确认可做的 PATH 修复和多余安装单元卸载 |
+| `muster remove <cmd> [--unit <id> \| --all] [--force] [--yes]` | 默认卸载可做组中的多余单元。单元用 `--unit` 选择。全量模式需 `--force` 并逐个输入 ID，包含合格的 active 单元。共享数据单独确认 |
+| `muster outdated [--json] [--refresh]` | 检查 Homebrew、各 nvm/pkg npm 前缀和已识别的 mas。缓存有效期为 Homebrew/mas 15 分钟，npm 6 小时 |
+| `muster upgrade --plan \| --apply [--only <name>...] [--yes]` | 预览或执行更新。默认选 patch/minor。major 需点名并在终端确认，也可用完整单元 ID 消除同名歧义 |
+| `muster update` | 在终端检查更新并按编号选择。输入 `a` 恢复默认勾选，回车生成执行清单 |
+| `muster history [--json]` | 列出历史和状态，发现 pending 时在 stderr 提示 |
+| `muster undo [<id>]` | 确认后撤销指定记录，省略 ID 时选最近一条可撤销记录 |
 | `muster --version` / `--help` | |
 
 退出码：0 无问题；1 运行错误；2 用法错误；10 发现问题（doctor/why 有 review 以上的发现）；
@@ -171,13 +180,18 @@ python.org Framework 版本或 MAS app。每个副本有且只有一个 `unit_id
   - `com.example.agent.plist` 出现在 nvm v22.22.1 node 的 references 中。
 - 整个阶段一期间，扫描前后对 `~` 下除缓存目录外无任何文件改动。
 
-## 9. 阶段二预告（不在本阶段实现，接口要预留）
+## 9. 阶段二执行细节
 
-- `muster remove <tool> [--copy <id>] [--all]`：删一个副本 或 删整个工具。只委托原包管理器卸载；
-  该工具专属的补全文件、man page、rc 中只服务于它的 PATH/alias/eval 行（先备份、新 shell 验证）可处理；
-  共享数据目录（如 `~/.claude`）删单个副本时绝不动，删整个工具时单独二次询问，移到废纸篓。
-  MCP 配置、launchd plist、下游全局包只提示。GUI app 本体及其 `~/Library` 残留建议用 Mole（`mo uninstall`）。
-- `muster fix`：执行 PATH 类修复（注释重复/无效行、失效软链移到废纸篓）。
-- `muster update` / `outdated` / `upgrade`、`history`、`undo`。
-- 拒绝或只提示：protected、app-bundled、需要 sudo、有引用或连带（需显式 `--force` 且终端确认）、非 TTY 环境下的中风险以上操作。
-- 因此阶段一的 `fix --plan` 输出每条操作要带 `action`、`command`、`risk`、`reversible`、`requires_tty` 字段。
+- Homebrew 写命令只接受 `uninstall`、`upgrade` 和撤销使用的 `install`，后接
+  `--formula` 或 `--cask` 及单一包名。npm 写命令只接受扫描验证的 Node 前缀、
+  `uninstall --global <pkg>` 和 `install --global <pkg>@<version>`。
+  `mas upgrade <id>` 在写命令白名单内。当前 App Store 升级路径可能请求提权，因此界面仅列出更新并提示使用 App Store。
+- PATH 自动编辑只作用于发现的无效目录或重复目录的独立、可验证的 zsh PATH 声明。
+  整文件备份成功后注释单行。新 shell 必须保留原有有效目录和 active 命令解析，否则恢复备份。
+  撤销时若文件已有改动，只恢复仍可唯一匹配的标记行。
+- `remove` 委托安装器处理包内文件。安装单元消失后可单独确认清理只引用其路径的启动行。
+  `remove claude --all --force` 可单独确认把 `~/.claude` 移到当前用户废纸篓，前提是本次卸载成功且扫描中的 `claude` 单元已消失。
+- 历史文件为 `~/Library/Application Support/muster/history.jsonl`。记录原始参数、执行前版本和位置、状态、撤销描述及输出尾部。
+  Homebrew 撤销重装同名、同来源的包，得到的版本可能不同。npm 撤销安装原版本。废纸篓撤销要求目标仍为空且源对象可验证。
+- 缓存位于 `~/Library/Caches/muster/outdated.json`。执行升级前重新获取目标来源的数据。网络或格式错误标为 partial。
+  nvm 版本、自更新应用、未经信任的 tap 以及未能可靠比较的版本只列出。详情及真机验证边界见 `Docs/IMPLEMENTATION.md` 和 `Docs/PHASE2.md`。

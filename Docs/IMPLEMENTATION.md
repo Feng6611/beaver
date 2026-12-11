@@ -122,3 +122,86 @@ wins; failed ownership lookups do not establish pip-script. env shebangs stay
 unknown/manual because they do not name a fixed interpreter. No interpreter or
 script is executed. Classification follows manual rules (untouched when inactive
 and unreferenced), and automatic uninstall is always blocked for these units.
+
+## Phase two
+
+`remove`, `fix`, `outdated`, `update`, `upgrade`, `history`, and `undo`
+use the normal CLI entry point. The original installation-unit assessment stays
+available to scan reports. Execution adds manager, path and revalidation checks
+to it. Doctor groups Node helpers under the primary Node installation-unit set
+even when their package receipt members differ.
+
+`make vet test` covers blocked write arguments, fixture-only manager and file
+operations, confirmation, in-lock drift detection, PATH rollback, pending
+diagnostics, Brew/npm/rc/Trash undo, update metadata, source caching and the
+default exclusion of major upgrades. No real package, startup file, or Trash
+mutation was used for validation.
+
+### Conservative choices and deviations from PHASE2
+
+- **App Store upgrades are listed only.** The `mas upgrade <id>` argument
+  shape is validated separately, while the production executor refuses to
+  launch it. Current mas may call sudo internally, including when credentials
+  are already valid. The same applies to mas releases whose privilege behavior
+  cannot be proved from a read-only check. Detection uses the supported
+  tabular variants from fixed Homebrew bin locations. [mas privilege documentation](https://github.com/mas-cli/mas#root-privileges)
+- **Manager scope is narrower when provenance is incomplete.** Brew removals
+  and reinstalls check the selected token and tap against read-only metadata.
+  Cask mutations require inspectable JSON for installed artifacts and a known
+  non-installer artifact set. Pkg, script and unclassifiable casks are kept.
+  Named Brew queries and the JSON trust query are permitted in the read
+  allowlist to obtain evidence omitted by Brew's outdated output. The program
+  never grants trust. The manager uses fixed no-auto-update, no-cleanup,
+  no-env-hints, no-sudo and no-dependent-repair settings. Package dependencies
+  required by Homebrew remain under its normal resolver. A bare Brew upgrade
+  cannot pin a target version, so muster checks the source immediately before
+  execution. [Homebrew tap trust](https://docs.brew.sh/Tap-Trust) · [Homebrew upgrade behavior](https://docs.brew.sh/Manpage)
+- **npm uses a scanned Node prefix and its npm CLI.** npm runtime components
+  are managed with Node. Package writes pin an exact version, use the scoped
+  prefix's Node on PATH and suppress lifecycle scripts plus user/global npm
+  configuration. Custom registries and packages that require install hooks
+  may need manual handling. Manager working caches are under muster’s cache
+  directory. A manager can write to the installation location it owns.
+- **PATH automation is limited to provable zsh declarations.** A candidate
+  must be an exact, single-directory `export PATH="..."` assignment supported
+  by the static scanner and confirmed at its exact xtrace line. Bash, complex
+  shell statements and rewritten/symlinked startup files need manual editing.
+  Verification runs user startup code, as a fresh login shell does. One edit
+  per startup file is offered per confirmation round so each subsequent edit
+  has a new byte-for-byte snapshot. Automatic rollback refuses to overwrite a
+  later conflicting file edit. Replacing a startup file preserves its mode bits.
+- **Removal protects other commands.** An all-unit uninstall can include the
+  active target, but retains running units, protected packages and units whose
+  removal would lose another command’s last PATH provider. All-unit confirmation
+  requires typing each displayed ID. Residue automation is limited to standalone
+  PATH exports under a removed root. Only `~/.claude` has an explicit shared-data
+  mapping. Configuration, launch agents and unclassified residuals are left in
+  place with inspection guidance.
+- **Only comparable versions are selectable.** nvm entries show the installed
+  Node versions because there is no nvm update query in the read allowlist.
+  Sparkle and Homebrew auto-update apps are informational. Pinned, running,
+  referenced, dependent-impact and unknown-version entries are blocked where
+  evidence is available. An explicitly named major still requires TTY
+  confirmation. Homebrew revisions count as patches, while unknown version
+  formats are kept out of the selected set.
+- **Undo uses the append-only log.** One successful undo event projects the
+  original record as `undone`; a second independent status write is unnecessary.
+  Pending records block a subsequent operation on the same unit or path and
+  print an interruption notice. Cache maintenance goes through the apply
+  boundary and is outside user history. Locks serialize muster processes.
+  Other tools can still change state between the last observation and a package
+  manager's own write. Trash uses macOS exclusive rename and refuses an
+  occupied destination or a cross-volume move.
+
+### Live acceptance after approval
+
+Use a disposable macOS account and packages that are safe to remove or update.
+Substitute IDs observed in the preview.
+
+| Check | Commands and expected results |
+|---|---|
+| Read-only preview | `make build`, `bin/muster doctor`, `bin/muster fix --plan --json`. Doctor shows one Node family row when npm and npx share a runtime. The preview identifies the actual paths and argv. |
+| PATH and undo | In a disposable zsh startup file with a duplicate literal PATH export, open a new shell and run `bin/muster fix`. Approve the PATH group only. Confirm the first declaration stays, the later one is marked, active resolutions stay equal, and a `done` row appears in `bin/muster history`. Run `bin/muster undo <rc-id>` and check that the original line returns. Repeat after appending an unrelated line and confirm it remains. |
+| Managed removal | Run `bin/muster remove <cmd> --unit <shadowed-unit-id>` for a redundant Brew unit and one npm unit with a known version. The named redundant unit disappears and the active copy remains. Run `bin/muster undo <id>` after each removal. Verify Brew uses the original tap and npm restores the exact version. |
+| Terminal refusal and Trash | Pipe an input into `bin/muster remove claude --all --force --yes`. Expect refusal before uninstall. In a terminal, retry in the disposable account. Type the listed IDs and approve shared data separately. Check `~/.Trash/.claude <timestamp>`, then run `bin/muster undo <trash-id>` and verify the original directory returns. |
+| Updates and cache | Run `bin/muster outdated --json --refresh`, `bin/muster outdated --json`, `bin/muster upgrade --plan`, then `bin/muster upgrade --apply --only <patch-unit-id> --yes`. Check the cache and the exact selected version. Major entries remain unselected, untrusted taps are blocked, and the upgrade history has no undo. Run `bin/muster update` from a terminal and verify number toggles, `a`, and the confirmation screen. |
