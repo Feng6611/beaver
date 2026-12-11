@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/Feng6611/muster/internal/report"
 	"github.com/Feng6611/muster/internal/rules"
 	"github.com/Feng6611/muster/internal/scan"
+	"github.com/Feng6611/muster/internal/update"
 )
 
 func (x execution) usage() int {
@@ -45,6 +47,12 @@ func runCLI(args []string, cfg scan.Config, x execution) int {
 		}
 	}
 	switch args[0] {
+	case "outdated":
+		return x.outdated(cfg, args[1:])
+	case "upgrade":
+		return x.upgrade(cfg, args[1:])
+	case "update":
+		return x.interactiveUpdate(cfg, args[1:])
 	case "history":
 		return x.history(args[1:])
 	case "undo":
@@ -93,13 +101,21 @@ func (x execution) scan(cfg scan.Config) (model.Report, bool) {
 	return r, true
 }
 
-func removalPlan(request rules.Removal) planner {
+func removalPlan(cfg scan.Config, request rules.Removal) planner {
 	return func(r model.Report, m model.Managers) []model.Action {
 		actions := []model.Action{}
 		for _, a := range rules.RemovalActions(r, m, request) {
-			if apply.Allowed(a.Action, a.Argv, m) && apply.Allowed(a.Undo.Action, a.Undo.Argv, m) {
-				actions = append(actions, a)
+			if !apply.Allowed(a.Action, a.Argv, m) || !apply.Allowed(a.Undo.Action, a.Undo.Argv, m) {
+				continue
 			}
+			if filepath.Base(a.Argv[0]) == "brew" {
+				origin, blocked := update.BrewOrigin(cfg, a.Argv)
+				if blocked != "" {
+					continue
+				}
+				a.Undo.Origin = origin
+			}
+			actions = append(actions, a)
 		}
 		// Keep the active provider until shadowed copies have been handled.
 		slices.SortStableFunc(actions, func(a, b model.Action) int {
@@ -126,7 +142,7 @@ func rcPlanner(cfg scan.Config, removedRoot string) planner {
 func previewFix(cfg scan.Config, r model.Report, target string) []model.Action {
 	actions := []model.Action{}
 	if r.ScanStatus != "partial" {
-		actions = removalPlan(rules.Removal{Target: target})(r, scan.Managers(cfg, r))
+		actions = removalPlan(cfg, rules.Removal{Target: target})(r, scan.Managers(cfg, r))
 		if target == "" {
 			for _, a := range rcPlanner(cfg, "")(r, model.Managers{}) {
 				// A startup edit has no standalone shell command.
@@ -161,7 +177,7 @@ func (x execution) fix(cfg scan.Config) int {
 	if !x.tty && len(rcPlanner(cfg, "")(r, model.Managers{})) > 0 {
 		fmt.Fprintln(x.err, report.TODO_TTYOnly)
 	}
-	plan := removalPlan(rules.Removal{})
+	plan := removalPlan(cfg, rules.Removal{})
 	return x.run(plan(r, scan.Managers(cfg, r)), refresh(cfg, plan))
 }
 
@@ -231,9 +247,12 @@ func (x execution) remove(cfg scan.Config, args []string) int {
 	if !ok {
 		return 11
 	}
-	plan := removalPlan(request)
+	plan := removalPlan(cfg, request)
 	actions := plan(r, scan.Managers(cfg, r))
 	selected := rules.Targets(r, request.Target)
+	if request.Unit != "" && !selected[request.Unit] {
+		return x.fail(fmt.Errorf(report.TODO_UnknownUnit, request.Unit))
+	}
 	x.explicit = map[string]bool{request.Unit: true}
 	for _, a := range actions {
 		delete(selected, a.UnitID)
@@ -243,7 +262,12 @@ func (x execution) remove(cfg scan.Config, args []string) int {
 	}
 	for _, u := range r.Units {
 		if selected[u.ID] && (request.Unit == "" || request.Unit == u.ID) {
-			fmt.Fprintf(x.out, report.TODO_RemoveUnsupported+"\n", report.SafeText(u.ID), u.Kind)
+			switch u.Kind {
+			case "brew-formula", "brew-cask", "npm-global":
+				fmt.Fprintf(x.out, report.TODO_RemoveKept+"\n", report.SafeText(u.ID))
+			default:
+				fmt.Fprintf(x.out, report.TODO_RemoveUnsupported+"\n", report.SafeText(u.ID), u.Kind)
+			}
 			for _, note := range u.Notes {
 				fmt.Fprintf(x.out, "  ↳ %s\n", report.SafeText(note))
 			}
@@ -267,7 +291,7 @@ func (x execution) remove(cfg scan.Config, args []string) int {
 		if !ok {
 			return 11
 		}
-		shared := strings.Join([]string{cfg.Home, ".claude"}, "/")
+		shared := filepath.Join(cfg.Home, ".claude")
 		trash := func(r model.Report, _ model.Managers) []model.Action {
 			return rules.SharedTrash(r, request, cfg.Home, x.engine.PathIdentity(shared))
 		}

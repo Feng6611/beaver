@@ -43,6 +43,9 @@ func (e Engine) now() time.Time {
 // Apply serializes changes across muster processes, then regenerates the
 // approved action under the lock. No manager is invoked before pending is durable.
 func (e Engine) Apply(action model.Action, commandLine []string, refresh Refresh) (model.HistoryEntry, error) {
+	if action.Action == "cache-outdated" {
+		return e.applyCache(action)
+	}
 	if err := e.checkPath(e.state(), true, true); err != nil {
 		return model.HistoryEntry{}, err
 	}
@@ -121,6 +124,16 @@ func (e Engine) prepare(action model.Action, managers Managers, entry *model.His
 		}
 	case "uninstall-unit", "restore-unit", "upgrade-unit":
 		if Allowed(action.Action, action.Argv, managers) {
+			manager := filepath.Base(action.Argv[0])
+			cacheName := manager
+			if manager == "brew" {
+				cacheName = "homebrew"
+			}
+			if manager == "brew" || manager == "npm" {
+				if err := e.CheckManagerCache(cacheName); err != nil {
+					return nil, err
+				}
+			}
 			return func() error {
 				result := e.Writer.WriteCommand(action.Argv)
 				entry.OutputTail = outputTail(result.Stdout + "\n" + result.Stderr)
@@ -131,7 +144,11 @@ func (e Engine) prepare(action model.Action, managers Managers, entry *model.His
 			}, nil
 		}
 	}
-	return nil, fmt.Errorf(messages.TODO_WriteRejected, action.Action)
+	return nil, fmtRejected(action.Action)
+}
+
+func fmtRejected(action string) error {
+	return fmt.Errorf(messages.TODO_WriteRejected, action)
 }
 
 func outputTail(output string) string {

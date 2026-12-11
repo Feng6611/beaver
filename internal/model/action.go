@@ -21,6 +21,7 @@ type Undo struct {
 	EditedHash string   `json:"edited_hash,omitempty"`
 	Marker     string   `json:"marker,omitempty"`
 	Original   string   `json:"original,omitempty"`
+	Origin     string   `json:"origin,omitempty"`
 	Identity   string   `json:"identity,omitempty"`
 }
 
@@ -42,4 +43,18 @@ type HistoryEntry struct {
 type Managers struct {
 	Brew, Mas string
 	NPM       map[string]string
+}
+
+type Update struct {
+	Name     string `json:"name"`
+	Kind     string `json:"kind"`
+	Scope    string `json:"scope,omitempty"`
+	UnitID   string `json:"unit_id"`
+	Path     string `json:"path,omitempty"`
+	Current  string `json:"current"`
+	Latest   string `json:"latest,omitempty"`
+	Tap      string `json:"tap,omitempty"`
+	Change   string `json:"change,omitempty"`
+	Blocked  string `json:"blocked,omitempty"`
+	Selected bool   `json:"selected"`
 }

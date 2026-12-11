@@ -7,10 +7,12 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/Feng6611/muster/internal/apply"
 	"github.com/Feng6611/muster/internal/model"
 	"github.com/Feng6611/muster/internal/report"
 	"github.com/Feng6611/muster/internal/rules"
 	"github.com/Feng6611/muster/internal/scan"
+	"github.com/Feng6611/muster/internal/update"
 )
 
 func (x execution) history(args []string) int {
@@ -74,6 +76,16 @@ func (x execution) undo(cfg scan.Config, args []string) int {
 		if record.Undo.Action == "restore-unit" {
 			r = scan.Scan(cfg)
 			m = scan.Managers(cfg, r)
+			argv := record.Undo.Argv
+			if apply.Allowed(record.Undo.Action, argv, m) && filepath.Base(argv[0]) == "brew" {
+				origin, blocked := update.BrewOrigin(cfg, argv)
+				if blocked != "" {
+					return model.Action{}, m, errors.New(blocked)
+				}
+				if origin != record.Undo.Origin {
+					return model.Action{}, m, fmt.Errorf(report.TODO_UndoConflict, record.Before.Path)
+				}
+			}
 		}
 		evidence, err := x.engine.UndoEvidence(record, r, m)
 		if err != nil {

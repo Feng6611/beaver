@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -18,6 +19,7 @@ import (
 type Result struct {
 	Stdout, Stderr string
 	Err            error
+	ExitCode       int
 	TimedOut       bool
 }
 type Runner interface {
@@ -37,6 +39,8 @@ for __muster_name in "$@"; do
   builtin whence -v -- "$__muster_name"
 done
 builtin print -r -- "__MUSTER_RESOLUTION_END__"`
+
+var brewToken = regexp.MustCompile(`^[a-z0-9][a-z0-9_.+@-]*$`)
 
 var verifyName = regexp.MustCompile(`^[!-~]{1,255}$`)
 
@@ -72,9 +76,15 @@ func allowed(n string, a []string) bool {
 	s := strings.Join(a, " ")
 	switch n {
 	case "brew":
-		return s == "--prefix" || s == "list --cask"
+		return slices.Equal(a, []string{"--prefix"}) || slices.Equal(a, []string{"list", "--cask"}) ||
+			slices.Equal(a, []string{"outdated", "--json=v2"}) || slices.Equal(a, []string{"info", "--json=v2", "--installed"}) ||
+			slices.Equal(a, []string{"trust", "--json=v1"}) ||
+			len(a) == 4 && a[0] == "info" && a[1] == "--json=v2" &&
+				(a[2] == "--formula" || a[2] == "--cask") && brewToken.MatchString(a[3])
 	case "npm":
-		return a[0] == "ls" || (a[0] == "--prefix" && len(a) == 2)
+		return a[0] == "ls" || len(a) == 2 && a[0] == "--prefix" || npmOutdated(a)
+	case "mas":
+		return slices.Equal(a, []string{"outdated"})
 	case "pkgutil":
 		// Read-only receipt queries: owner of one file, or one package's info and file list.
 		return len(a) == 2 && (a[0] == "--file-info" || a[0] == "--pkg-info" || a[0] == "--files") && !strings.HasPrefix(a[1], "-")
@@ -99,6 +109,11 @@ func allowed(n string, a []string) bool {
 		return true
 	}
 	return false
+}
+
+func npmOutdated(a []string) bool {
+	return len(a) == 5 && a[0] == "--prefix" && filepath.IsAbs(a[1]) && filepath.Clean(a[1]) == a[1] &&
+		!strings.ContainsAny(a[1], ":\x00\r\n") && slices.Equal(a[2:], []string{"outdated", "--global", "--json"})
 }
 
 // cappedBuffer drains output while retaining a bounded prefix.
@@ -140,10 +155,23 @@ func (OS) Run(name string, args ...string) Result {
 	if n == "zsh" && args[1] == VerifyTraceScript {
 		timeout = 10 * time.Second
 	}
+	if n == "mas" && name != "/opt/homebrew/bin/mas" && name != "/usr/local/bin/mas" ||
+		n == "npm" && npmOutdated(args) && name != filepath.Join(args[1], "bin", "npm") {
+		return Result{Err: fmt.Errorf(messages.CommandRejected, n)}
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Env = commandEnv(n, os.Environ())
+	if n == "brew" && (args[0] == "outdated" || args[0] == "info" || args[0] == "trust") {
+		cmd.Env = append(cleanBrewEnv(os.Environ()), "HOMEBREW_CACHE="+filepath.Join(os.Getenv("HOME"), "Library", "Caches", "muster", "homebrew"))
+	}
+	if n == "npm" && npmOutdated(args) {
+		cmd.Env = append(commandEnv("zsh", os.Environ()), "PATH="+filepath.Dir(name)+":"+CleanShellPath,
+			"NPM_CONFIG_IGNORE_SCRIPTS=true", "NPM_CONFIG_LOGS_MAX=0", "NPM_CONFIG_UPDATE_NOTIFIER=false",
+			"NPM_CONFIG_USERCONFIG=/dev/null", "NPM_CONFIG_GLOBALCONFIG=/dev/null",
+			"NPM_CONFIG_CACHE="+filepath.Join(os.Getenv("HOME"), "Library", "Caches", "muster", "npm"))
+	}
 	// A nil Stdin connects the child to /dev/null (os/exec contract).
 	cmd.Stdin = nil
 	cmd.WaitDelay = time.Second
@@ -154,12 +182,23 @@ func (OS) Run(name string, args ...string) Result {
 	if err == nil && (out.truncated || errout.truncated) {
 		err = fmt.Errorf("%s", messages.CommandOutputLimit)
 	}
-	return Result{Stdout: out.String(), Stderr: errout.String(), Err: err, TimedOut: ctx.Err() == context.DeadlineExceeded}
+	return Result{Stdout: out.String(), Stderr: errout.String(), Err: err, ExitCode: cmd.ProcessState.ExitCode(), TimedOut: ctx.Err() == context.DeadlineExceeded}
+}
+
+func cleanBrewEnv(parent []string) []string {
+	env := commandEnv("zsh", parent)
+	for _, pair := range parent {
+		if strings.HasPrefix(pair, "XDG_CONFIG_HOME=") {
+			env = append(env, pair)
+		}
+	}
+	return append(env, "HOMEBREW_NO_AUTO_UPDATE=1", "HOMEBREW_NO_ANALYTICS=1",
+		"HOMEBREW_NO_INSTALL_CLEANUP=1", "HOMEBREW_NO_ENV_HINTS=1", "HOMEBREW_NO_SUDO=1")
 }
 
 func commandEnv(name string, parent []string) []string {
 	if name != "zsh" {
-		return append(append([]string{}, parent...), "HOMEBREW_NO_AUTO_UPDATE=1", "HOMEBREW_NO_ANALYTICS=1", "HOMEBREW_NO_INSTALL_CLEANUP=1", "HOMEBREW_NO_ENV_HINTS=1")
+		return append(append([]string{}, parent...), "HOMEBREW_NO_AUTO_UPDATE=1", "HOMEBREW_NO_ANALYTICS=1", "HOMEBREW_NO_INSTALL_CLEANUP=1", "HOMEBREW_NO_ENV_HINTS=1", "HOMEBREW_NO_SUDO=1")
 	}
 	env := []string{"PATH=" + CleanShellPath, "SHELL=/bin/zsh", "PS4=+%x:%I> "}
 	// Identity and locale locate normal startup files; inherited runtime, PATH,
