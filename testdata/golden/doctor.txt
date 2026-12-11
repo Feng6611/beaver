@@ -1,13 +1,13 @@
-doctor                                                                          4 issues · 2 scanned
+doctor                                                                        4 findings · 2 scanned
 
   Multiple units
-    node  5 units   ● ChannelNvm 22.1                 ! 2 review  ✓ 1 removable  ◆ 1
+    node  5 units   ● nvm 22.1                 ! 2 review  ✓ 1 removable  ◆ 1
 
   PATH
     ! ~/.local/bin  duplicate ×3  ~/.zprofile:2, ~/.zshrc:9, 12
     ! /usr/bin/python  not a directory · duplicate ×4  ~/.zshrc:9-12
-    ! ~/a-very-long-directory-name/ano…ame/yet-another-directory/missing  MissingPath  ~/.zshrc:20
-    StaticPathFootnote
-    · SystemMissingPathsCount 2  (--verbose to list)
+    ! ~/a-very-long-directory-name/…/yet-another-directory/missing  missing directory  ~/.zshrc:20
+    Locations read statically from startup files; runtime origin unverified.
+    · 2 missing system paths  (--verbose to list)
 
-  Next:  NextDoctorCommands
+  Next:  muster fix --plan  ·  muster why <cmd>

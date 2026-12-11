@@ -3,6 +3,7 @@ package scan
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -63,7 +64,7 @@ func TestRuntimeReviewAndDoctorShareUnitDecisions(t *testing.T) {
 	if err := report.WriteWithOptions(&out, r, "fix", opts, false); err != nil {
 		t.Fatal(err)
 	}
-	for _, reason := range []string{"referenced by ~/Library/Application Support/Code/User/settings.json", "takes with it: codex, npm, corepack +1", "SolePathProvider 2to3-3.10"} {
+	for _, reason := range []string{"referenced by ~/Library/Application Support/Code/User/settings.json", "takes with it: codex, npm, corepack +1", fmt.Sprintf(report.ReasonSoleProvider, "2to3-3.10")} {
 		if !strings.Contains(out.String(), reason) {
 			t.Errorf("missing %q in plan:\n%s", reason, out.String())
 		}

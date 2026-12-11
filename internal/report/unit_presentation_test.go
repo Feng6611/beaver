@@ -19,8 +19,8 @@ func TestDecisionReasonPrefersReference(t *testing.T) {
 func planReviewFixture() model.Report {
 	r := model.Report{ScanStatus: "complete", UnitAssessments: map[string]model.UnitAssessment{
 		"framework":  {InPlan: true, ReferenceLocation: "/fixture/Library/Application Support/Code/User/settings.json"},
-		"dependency": {InPlan: true, Protected: true, KeptReason: TODO_Dependency},
-		"reverse":    {InPlan: true, Protected: true, KeptReason: TODO_Dependency},
+		"dependency": {InPlan: true, Protected: true, KeptReason: Dependency},
+		"reverse":    {InPlan: true, Protected: true, KeptReason: Dependency},
 		"pip":        {InPlan: true, KeptReason: UnitPipScript},
 	}}
 	for _, tc := range []struct {

@@ -1,19 +1,19 @@
 why python3                                                                       5 copies · 5 units
 
-  ● ~/.nvm/versions/node/v22/bin/node          22.1          ChannelNvm         active       running
-    ↳ launchd ~/Library/LaunchAgents/gateway.plist
+  ● ~/.nvm/versions/node/v22/bin/node                 22.1          nvm         active       running
+    ↳ used by launchd ~/Library/LaunchAgents/gateway.plist
     ↳ version file ~/project/.nvmrc
-  ○ ~/.nvm/versions/node…-components/bin/node  18.1          ChannelNvm         removable
-  ○ /usr/local/bin/node                        20.5          pkg                review
-    ↳ takes with it: 211 PipPackages (~/Library/Python/3.10)
-    ↳ BrewDependents fontforge, ghostscript, imagemagick +1
+  ○ ~/.nvm/versions/node/ve…path-components/bin/node  18.1          nvm         removable
+  ○ /usr/local/bin/node                               20.5          pkg         review
+    ↳ takes with it: 211 site-packages entries (~/Library/Python/3.10)
+    ↳ required by fontforge, ghostscript, imagemagick +1
   · 2 off-PATH  (--all to expand)
 
   PATH sources
     ~/.nvm/versions/node/v22/bin  ~/.zshrc:3
     ~/.nvm/versions/node/ver…-more-path-components/bin  inherited
     /usr/local/bin  /etc/paths:2
-    StaticPathFootnote
+    Locations read statically from startup files; runtime origin unverified.
 
   Not checked: app internals, virtualenvs, crontab, project scripts.
-  Next:  NextPlanCommand python3
+  Next:  muster fix --plan python3

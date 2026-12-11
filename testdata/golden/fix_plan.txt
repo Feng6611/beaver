@@ -1,10 +1,10 @@
 fix --plan                                                                 dry run — nothing changed
 
-  ✓ Safe to remove
+  ✓ Removable (no refs found)
     1  npm --prefix '/fixture/prefix with space' uninstall --global '@scope/pkg'  reversible
        ↳ node 18.1 · ~/.nvm/versions/node/very-long-version-…oji-猫-and-more-path-components/bin/node
 
-  ! Needs your decision
+  ! Needs manual decision
     node 20.5 (pkg) /usr/local/bin  referenced by ~/a.json
     node unknown (manual) ~/unlinked/bin  no package manager owner found
 

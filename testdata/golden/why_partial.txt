@@ -1,10 +1,10 @@
 why node                                                                5 copies · 5 units · partial
 
-  ● ~/.nvm/versions/node/v22/bin/node          22.1          ChannelNvm         active       running
-    ↳ launchd ~/Library/LaunchAgents/gateway.plist
+  ● ~/.nvm/versions/node/v22/bin/node                 22.1          nvm         active       running
+    ↳ used by launchd ~/Library/LaunchAgents/gateway.plist
     ↳ version file ~/project/.nvmrc
-  ○ ~/.nvm/versions/node…-components/bin/node  18.1          ChannelNvm         removable
-  ○ /usr/local/bin/node                        20.5          pkg                review
+  ○ ~/.nvm/versions/node/ve…path-components/bin/node  18.1          nvm         removable
+  ○ /usr/local/bin/node                               20.5          pkg         review
     ↳ takes with it: pnpm, mcp-remote, context7 +1
     ↳ referenced by ~/a.json
     ↳ referenced by ~/b.json
@@ -17,4 +17,4 @@ why node                                                                5 copies
 
   Not checked: app internals, virtualenvs, crontab, project scripts.
   skipped: one, two, three +2
-  Next:  NextPlanCommand node
+  Next:  muster fix --plan node

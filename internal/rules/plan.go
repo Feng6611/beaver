@@ -82,7 +82,7 @@ func assessUnit(r model.Report, u model.InstallUnit) model.UnitAssessment {
 	a.Protected = a.Protected || dependency
 	switch {
 	case dependency:
-		a.KeptReason = messages.TODO_Dependency
+		a.KeptReason = messages.Dependency
 	case a.Protected:
 		a.KeptReason = messages.UnitProtected
 	case u.Kind == "pip-script":

@@ -1,10 +1,10 @@
-doctor                                                                                  27 issues · 27 scanned
+doctor                                                                                27 findings · 27 scanned
 
   Multiple units
-    node +3        3 units   ● system unknown                  ! 1 review  ✓ 1 removable  ◆ 1
-    claude         2 units   ● system unknown                  ✓ 1 removable  ◆ 1
-    python3 +4     2 units   ● system unknown                  ✓ 1 removable  ◆ 1
-    python3.10 +4  2 units   ● system unknown                  ! 1 review  ◆ 1
-    · CollapsedUnitsCount 12  (--all to expand)
+    node +3        3 units   ● system unknown           ! 1 review  ✓ 1 removable  ◆ 1
+    claude         2 units   ● system unknown           ✓ 1 removable  ◆ 1
+    python3 +4     2 units   ● system unknown           ✓ 1 removable  ◆ 1
+    python3.10 +4  2 units   ● system unknown           ! 1 review  ◆ 1
+    · 12 more tools  (--all to expand)
 
-  Next:  NextDoctorCommands
+  Next:  muster fix --plan  ·  muster why <cmd>

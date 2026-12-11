@@ -101,19 +101,19 @@ func (p *textRenderer) path(s string, budget int) string {
 func channel(s string) string {
 	switch s {
 	case "brew-formula":
-		return TODO_ChannelBrew
+		return ChannelBrew
 	case "brew-cask":
-		return TODO_ChannelCask
+		return ChannelCask
 	case "npm-global":
-		return TODO_ChannelNpm
+		return ChannelNpm
 	case "nvm-node":
-		return TODO_ChannelNvm
+		return ChannelNvm
 	case "mas":
-		return TODO_ChannelMAS
+		return ChannelMAS
 	case "app-bundled":
-		return TODO_ChannelAppBundled
+		return ChannelAppBundled
 	case "pip-script":
-		return TODO_ChannelPipScript
+		return ChannelPipScript
 	case "pkg":
 		return ChannelPkg
 	case "manual":
@@ -197,7 +197,7 @@ func (p *textRenderer) copy(c model.Copy, evidence bool) {
 		}
 	}
 	if len(dependents) > 0 {
-		lines = append(lines, TODO_BrewDependents+" "+limited(dependents))
+		lines = append(lines, BrewDependents+" "+limited(dependents))
 	}
 	for _, ref := range c.References {
 		if ref.Kind == "brew-dependent" {
@@ -282,13 +282,13 @@ func (p *textRenderer) why(r model.Report) {
 			fmt.Fprintf(p, "    %s  %s\n", p.path(dir, max(40, p.width/2)), source)
 		}
 		if staticSources {
-			fmt.Fprintf(p, "    %s\n", TODO_StaticPathFootnote)
+			fmt.Fprintf(p, "    %s\n", StaticPathFootnote)
 		}
 	}
 	fmt.Fprintf(p, "\n  %s\n", NotCheckedLine)
 	p.skipped(r)
 	if len(r.Tools) > 0 {
-		fmt.Fprintf(p, "  %s  %s %s\n", NextStepPrefix, TODO_NextPlanCommand, clean(r.Tools[0].Name))
+		fmt.Fprintf(p, "  %s  %s\n", NextStepPrefix, fmt.Sprintf(NextPlanCommand, clean(r.Tools[0].Name)))
 	}
 }
 func unitLevels(r model.Report, t model.Tool) (review, removable, kept int) {
@@ -345,7 +345,7 @@ func (p *textRenderer) multi(r model.Report, title string, severity bool) int {
 			p.toolRow(r, t, n)
 		}
 		if hidden > 0 {
-			fmt.Fprintf(p, "    · %s %d  (%s)\n", TODO_CollapsedUnitsCount, hidden, HintAll)
+			fmt.Fprintf(p, "    · %s  (%s)\n", fmt.Sprintf(CollapsedUnitsCount, hidden), HintAll)
 		}
 	}
 	return len(tools)
@@ -462,14 +462,14 @@ func (p *textRenderer) doctor(r model.Report) {
 		case "path-duplicate":
 			label = PathDuplicate
 		case "path-missing-dir":
-			label = TODO_MissingPath
+			label = MissingPath
 		case "path-not-a-dir":
 			label = PathNotADir
 		case "path-inherited":
 			label = PathInherited
 			mark, style = "·", "2"
 		case "path-not-in-current-session":
-			label = TODO_PathNotCurrentSession
+			label = PathNotCurrentSession
 			mark, style = "·", "2"
 		}
 		suffix := ""
@@ -488,17 +488,17 @@ func (p *textRenderer) doctor(r model.Report) {
 		fmt.Fprintln(p, p.style(fmt.Sprintf("    %s %s  %s%s", mark, p.path(f.Path, max(40, p.width-10-utf8.RuneCountInString(label+suffix))), label, suffix), style))
 	}
 	if staticSources {
-		fmt.Fprintf(p, "    %s\n", TODO_StaticPathFootnote)
+		fmt.Fprintf(p, "    %s\n", StaticPathFootnote)
 	}
 	if hidden > 0 {
-		fmt.Fprintf(p, "    · %s %d  (%s)\n", TODO_SystemMissingPathsCount, hidden, HintVerbose)
+		fmt.Fprintf(p, "    · %s  (%s)\n", fmt.Sprintf(SystemMissingPathsCount, hidden), HintVerbose)
 	}
 	if len(blocked) > 0 {
 		fmt.Fprintf(p, "\n  %s\n    %s\n", SectionUpdatesBlocked, p.style("! "+limited(blocked)+"  "+TapUntrusted, "33"))
 	}
 	p.skipped(r)
 	if issues > 0 {
-		fmt.Fprintf(p, "\n  %s  %s\n", NextStepPrefix, TODO_NextDoctorCommands)
+		fmt.Fprintf(p, "\n  %s  %s\n", NextStepPrefix, NextDoctorCommands)
 	}
 }
 func (p *textRenderer) plan(r model.Report) {
@@ -588,7 +588,7 @@ func (p *textRenderer) textImpacts(impacts []string) []string {
 			if i := strings.LastIndex(location, "/lib/python"); i >= 0 {
 				location = location[:i]
 			}
-			impact = parts[2] + " " + TODO_PipPackages + " (" + p.home(location) + ")"
+			impact = parts[2] + " " + PipPackages + " (" + p.home(location) + ")"
 		}
 		out = append(out, impact)
 	}

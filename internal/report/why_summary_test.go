@@ -9,7 +9,7 @@ func TestWhyImpactTextKeepsEvidence(t *testing.T) {
 	p := textRenderer{TextOptions: TextOptions{Home: "/fixture"}}
 	in := []string{"/fixture/Library/Python/3.10/lib/python/site-packages: 211 entries (not unit count)"}
 	got := p.textImpacts(in)
-	if got[0] != "211 "+TODO_PipPackages+" (~/Library/Python/3.10)" {
+	if got[0] != "211 "+PipPackages+" (~/Library/Python/3.10)" {
 		t.Fatal(got)
 	}
 	if in[0] != "/fixture/Library/Python/3.10/lib/python/site-packages: 211 entries (not unit count)" {
