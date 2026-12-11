@@ -14,6 +14,7 @@ import (
 
 	"github.com/Feng6611/muster/internal/model"
 	messages "github.com/Feng6611/muster/internal/report"
+	"github.com/Feng6611/muster/internal/run"
 )
 
 var ErrChanged = errors.New(messages.TODO_Revalidate)
@@ -24,11 +25,12 @@ type Engine struct {
 	Home   string
 	FS     FS
 	Writer Writer
+	Reader run.Runner
 	Now    func() time.Time
 }
 
 func New(home string) Engine {
-	return Engine{Home: home, FS: OSFS{}, Writer: osWriter{}}
+	return Engine{Home: home, FS: OSFS{}, Writer: osWriter{}, Reader: run.OS{}}
 }
 
 func (e Engine) now() time.Time {
@@ -56,9 +58,6 @@ func (e Engine) Apply(action model.Action, commandLine []string, refresh Refresh
 	if !reflect.DeepEqual(action, current) {
 		return model.HistoryEntry{}, fmt.Errorf("%w %s", ErrChanged, action.UnitID)
 	}
-	if !allowed(action.Action, action.Argv, managers) {
-		return model.HistoryEntry{}, fmt.Errorf(messages.TODO_WriteRejected, action.Action)
-	}
 	var rawID [16]byte
 	if _, err := rand.Read(rawID[:]); err != nil {
 		return model.HistoryEntry{}, err
@@ -68,18 +67,46 @@ func (e Engine) Apply(action model.Action, commandLine []string, refresh Refresh
 		CommandLine: commandLine, Action: action.Action, UnitID: action.UnitID,
 		Argv: action.Argv, Before: action.Before, Undo: action.Undo, Status: "pending", UndoID: action.UndoID,
 	}
+	perform, err := e.prepare(action, managers, &entry)
+	if err != nil {
+		return model.HistoryEntry{}, err
+	}
 	if err := e.append(entry); err != nil {
 		return entry, err
 	}
-	result := e.Writer.WriteCommand(action.Argv)
 	entry.Status = "done"
-	entry.OutputTail = outputTail(result.Stdout + "\n" + result.Stderr)
-	err = result.Err
-	if err != nil {
+	if err = perform(); err != nil {
 		entry.Status = "failed"
-		err = fmt.Errorf(messages.TODO_ManagerFailed, filepath.Base(action.Argv[0]), err)
+		if entry.OutputTail == "" {
+			entry.OutputTail = outputTail(err.Error())
+		}
 	}
 	return entry, errors.Join(err, e.append(entry))
+}
+
+func (e Engine) prepare(action model.Action, managers Managers, entry *model.HistoryEntry) (func() error, error) {
+	switch action.Action {
+	case "rc-disable-line":
+		if len(action.Argv) == 0 {
+			return e.rcEdit(action, entry)
+		}
+	case "trash-path":
+		if len(action.Argv) == 0 {
+			return e.trash(action, entry)
+		}
+	case "uninstall-unit", "restore-unit", "upgrade-unit":
+		if Allowed(action.Action, action.Argv, managers) {
+			return func() error {
+				result := e.Writer.WriteCommand(action.Argv)
+				entry.OutputTail = outputTail(result.Stdout + "\n" + result.Stderr)
+				if result.Err != nil {
+					return fmt.Errorf(messages.TODO_ManagerFailed, filepath.Base(action.Argv[0]), result.Err)
+				}
+				return nil
+			}, nil
+		}
+	}
+	return nil, fmt.Errorf(messages.TODO_WriteRejected, action.Action)
 }
 
 func outputTail(output string) string {

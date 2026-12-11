@@ -1,0 +1,263 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"slices"
+	"strings"
+
+	"github.com/Feng6611/muster/internal/apply"
+	"github.com/Feng6611/muster/internal/model"
+	"github.com/Feng6611/muster/internal/report"
+	"github.com/Feng6611/muster/internal/rules"
+	"github.com/Feng6611/muster/internal/scan"
+)
+
+func (x execution) usage() int {
+	fmt.Fprint(x.err, report.TODO_UsagePhaseTwo)
+	return 2
+}
+
+func (x execution) fail(err error) int {
+	fmt.Fprintf(x.err, report.RuntimeError, report.SafeText(err.Error()))
+	return 1
+}
+
+func runCLI(args []string, cfg scan.Config, x execution) int {
+	if len(args) == 0 {
+		return x.usage()
+	}
+	switch args[0] {
+	case "fix":
+		if !slices.Contains(args[1:], "--plan") {
+			if len(args) > 2 || len(args) == 2 && args[1] != "--yes" {
+				return x.usage()
+			}
+			x.yes = len(args) == 2
+			return x.fix(cfg)
+		}
+	case "remove":
+		return x.remove(cfg, args[1:])
+	}
+	return execute(args, x.out, x.err, cfg)
+}
+
+type planner func(model.Report, model.Managers) []model.Action
+
+func refresh(cfg scan.Config, plan planner) apply.Refresh {
+	return func(action model.Action) (model.Action, apply.Managers, error) {
+		r := scan.Scan(cfg)
+		if r.ScanStatus == "partial" {
+			return model.Action{}, apply.Managers{}, fmt.Errorf("%w %s", apply.ErrChanged, report.TODO_IncompleteWriteScan)
+		}
+		m := scan.Managers(cfg, r)
+		for _, candidate := range plan(r, m) {
+			if candidate.Action == action.Action && candidate.UnitID == action.UnitID {
+				return candidate, m, nil
+			}
+		}
+		return model.Action{}, m, fmt.Errorf("%w %s", apply.ErrChanged, report.SafeText(action.UnitID))
+	}
+}
+
+func (x execution) scan(cfg scan.Config) (model.Report, bool) {
+	r := scan.Scan(cfg)
+	if r.ScanStatus == "partial" {
+		fmt.Fprintln(x.err, report.TODO_IncompleteWriteScan)
+		for _, reason := range r.SkippedSources {
+			fmt.Fprintln(x.err, report.SafeText(reason))
+		}
+		return r, false
+	}
+	return r, true
+}
+
+func removalPlan(request rules.Removal) planner {
+	return func(r model.Report, m model.Managers) []model.Action {
+		actions := []model.Action{}
+		for _, a := range rules.RemovalActions(r, m, request) {
+			if apply.Allowed(a.Action, a.Argv, m) && apply.Allowed(a.Undo.Action, a.Undo.Argv, m) {
+				actions = append(actions, a)
+			}
+		}
+		// Keep the active provider until shadowed copies have been handled.
+		slices.SortStableFunc(actions, func(a, b model.Action) int {
+			active := report.LevelNames["active"]
+			switch {
+			case slices.Contains(a.Reasons, active) && !slices.Contains(b.Reasons, active):
+				return 1
+			case !slices.Contains(a.Reasons, active) && slices.Contains(b.Reasons, active):
+				return -1
+			default:
+				return 0
+			}
+		})
+		return actions
+	}
+}
+
+func rcPlanner(cfg scan.Config, removedRoot string) planner {
+	return func(r model.Report, _ model.Managers) []model.Action {
+		return rules.RCActionList(r, cfg.FS.ReadFile, cfg.Home, removedRoot)
+	}
+}
+
+func previewFix(cfg scan.Config, r model.Report, target string) []model.Action {
+	actions := []model.Action{}
+	if r.ScanStatus != "partial" {
+		actions = removalPlan(rules.Removal{Target: target})(r, scan.Managers(cfg, r))
+		if target == "" {
+			for _, a := range rcPlanner(cfg, "")(r, model.Managers{}) {
+				// A startup edit has no standalone shell command.
+				a.Command = fmt.Sprintf("%s %s:%d", a.Action, report.ActionCommand([]string{a.Path}), a.Edit.Line)
+				actions = append(actions, a)
+			}
+		}
+	}
+	for _, a := range rules.PlanFor(r, target) {
+		if !slices.ContainsFunc(actions, func(candidate model.Action) bool { return candidate.UnitID == a.UnitID }) {
+			if a.Command != "" {
+				a.Command, a.Action, a.Reversible = "", "review", false
+				a.Reasons = []string{fmt.Sprintf(report.TODO_RemoveUnsupported, a.UnitID, a.Path)}
+			}
+			actions = append(actions, a)
+		}
+	}
+	return actions
+}
+
+func (x execution) fix(cfg scan.Config) int {
+	// PATH edits are medium risk and have a separate confirmation group.
+	if x.tty {
+		if code := x.runRC(cfg, ""); code != 0 {
+			return code
+		}
+	}
+	r, ok := x.scan(cfg)
+	if !ok {
+		return 11
+	}
+	if !x.tty && len(rcPlanner(cfg, "")(r, model.Managers{})) > 0 {
+		fmt.Fprintln(x.err, report.TODO_TTYOnly)
+	}
+	plan := removalPlan(rules.Removal{})
+	return x.run(plan(r, scan.Managers(cfg, r)), refresh(cfg, plan))
+}
+
+func (x execution) runRC(cfg scan.Config, removedRoot string) int {
+	plan := rcPlanner(cfg, removedRoot)
+	for {
+		r, ok := x.scan(cfg)
+		if !ok {
+			return 11
+		}
+		if removedRoot != "" {
+			if _, err := cfg.FS.Stat(removedRoot); !errors.Is(err, fs.ErrNotExist) {
+				return 0
+			}
+		}
+		actions := plan(r, model.Managers{})
+		if len(actions) == 0 {
+			return 0
+		}
+		fmt.Fprintln(x.out, report.TODO_ShellEditWarning)
+		check := refresh(cfg, func(r model.Report, m model.Managers) []model.Action {
+			if removedRoot != "" {
+				if _, err := cfg.FS.Stat(removedRoot); !errors.Is(err, fs.ErrNotExist) {
+					return nil
+				}
+			}
+			return plan(r, m)
+		})
+		if code := x.run(actions, check); code != 0 {
+			return code
+		}
+		// Declining leaves the first action's exact snapshot unchanged.
+		body, err := cfg.FS.ReadFile(actions[0].Path)
+		if err != nil || rules.Digest(body) == actions[0].Edit.Digest {
+			return 0
+		}
+	}
+}
+
+func (x execution) remove(cfg scan.Config, args []string) int {
+	if len(args) == 0 || !commandName.MatchString(args[0]) {
+		return x.usage()
+	}
+	request := rules.Removal{Target: args[0]}
+	for i := 1; i < len(args); i++ {
+		switch args[i] {
+		case "--unit":
+			if request.Unit != "" || i+1 >= len(args) || args[i+1] == "" || strings.HasPrefix(args[i+1], "-") {
+				return x.usage()
+			}
+			i++
+			request.Unit = args[i]
+		case "--all":
+			request.All = true
+		case "--force":
+			x.force = true
+		case "--yes":
+			x.yes = true
+		default:
+			return x.usage()
+		}
+	}
+	if request.All && (request.Unit != "" || !x.force) {
+		return x.usage()
+	}
+	r, ok := x.scan(cfg)
+	if !ok {
+		return 11
+	}
+	plan := removalPlan(request)
+	actions := plan(r, scan.Managers(cfg, r))
+	selected := rules.Targets(r, request.Target)
+	x.explicit = map[string]bool{request.Unit: true}
+	for _, a := range actions {
+		delete(selected, a.UnitID)
+		if request.All {
+			x.explicit[a.UnitID] = true // The terminal still requires each exact ID.
+		}
+	}
+	for _, u := range r.Units {
+		if selected[u.ID] && (request.Unit == "" || request.Unit == u.ID) {
+			fmt.Fprintf(x.out, report.TODO_RemoveUnsupported+"\n", report.SafeText(u.ID), u.Kind)
+			for _, note := range u.Notes {
+				fmt.Fprintf(x.out, "  ↳ %s\n", report.SafeText(note))
+			}
+		}
+	}
+	code := x.run(actions, refresh(cfg, plan))
+	if code != 0 || len(actions) == 0 {
+		return code
+	}
+	fmt.Fprintf(x.out, report.TODO_ManualCleanup+"\n", request.Target)
+	if !x.tty {
+		return 0
+	}
+	for _, a := range actions {
+		if code := x.runRC(cfg, a.Path); code != 0 {
+			return code
+		}
+	}
+	if request.All {
+		r, ok := x.scan(cfg)
+		if !ok {
+			return 11
+		}
+		shared := strings.Join([]string{cfg.Home, ".claude"}, "/")
+		trash := func(r model.Report, _ model.Managers) []model.Action {
+			return rules.SharedTrash(r, request, cfg.Home, x.engine.PathIdentity(shared))
+		}
+		actions := trash(r, model.Managers{})
+		if len(actions) != 0 {
+			fmt.Fprintln(x.out, report.ActionCommand([]string{actions[0].Path}))
+			if x.ask(report.TODO_SharedData, "y") {
+				return x.run(actions, refresh(cfg, trash))
+			}
+		}
+	}
+	return 0
+}

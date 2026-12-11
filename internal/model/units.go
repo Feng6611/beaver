@@ -35,6 +35,12 @@ func ProviderCount(t Tool) int {
 
 // UnitAssessment is the shared plan and summary decision for a scanned unit.
 type UnitAssessment struct {
+	HasPrimary        bool
+	Running           bool
+	Active            bool
+	WouldLose         []string
+	Impacts           []string
+	NeedsDecision     bool
 	InPlan            bool
 	Protected         bool
 	KeptReason        string

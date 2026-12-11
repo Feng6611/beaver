@@ -32,7 +32,7 @@ func TestWriteAllowlist(t *testing.T) {
 		{"restore-unit", []string{npm, "--prefix", prefix, "install", "--global", "example@latest"}, false},
 	}
 	for _, tc := range cases {
-		if got := allowed(tc.action, tc.argv, managers); got != tc.want {
+		if got := Allowed(tc.action, tc.argv, managers); got != tc.want {
 			t.Errorf("%s %q: got %t", tc.action, tc.argv, got)
 		}
 	}

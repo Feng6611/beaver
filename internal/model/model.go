@@ -51,6 +51,7 @@ type Action struct {
 	Edit        RCEdit     `json:"rc_edit,omitzero"`
 	Decision    bool       `json:"decision,omitempty"`
 	Evidence    string     `json:"-"`
+	ActiveNames []string   `json:"-"`
 	UndoID      string     `json:"-"`
 	Data        []byte     `json:"-"`
 	UnitID      string     `json:"unit_id"`

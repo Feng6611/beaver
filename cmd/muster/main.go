@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
+	"github.com/Feng6611/muster/internal/apply"
 	"github.com/Feng6611/muster/internal/model"
 	"github.com/Feng6611/muster/internal/report"
 	"github.com/Feng6611/muster/internal/rules"
@@ -17,14 +19,14 @@ var commandName = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_.+-]*$`)
 
 func execute(args []string, out, errout io.Writer, cfg scan.Config) int {
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
-		fmt.Fprint(out, report.Help)
+		fmt.Fprint(out, report.TODO_UsagePhaseTwo)
 		return 0
 	}
 	if len(args) == 1 && args[0] == "--version" {
 		fmt.Fprintln(out, report.Version)
 		return 0
 	}
-	usage := func() int { fmt.Fprint(errout, report.Help); return 2 }
+	usage := func() int { fmt.Fprint(errout, report.TODO_UsagePhaseTwo); return 2 }
 	if len(args) == 0 {
 		return usage()
 	}
@@ -84,7 +86,7 @@ func execute(args []string, out, errout io.Writer, cfg scan.Config) int {
 	r := scan.Scan(cfg)
 	renderStart := time.Now()
 	if cmd == "fix" {
-		r.Actions = rules.PlanFor(r, target)
+		r.Actions = previewFix(cfg, r, target)
 		if target != "" {
 			selected := map[string]bool{}
 			for _, tool := range r.Tools {
@@ -134,5 +136,10 @@ func main() {
 		fmt.Fprintf(os.Stderr, report.RuntimeError, e)
 		os.Exit(1)
 	}
-	os.Exit(execute(os.Args[1:], os.Stdout, os.Stderr, scan.Config{FS: scan.OSFS{}, Runner: run.OS{}, Home: home, Path: os.Getenv("PATH")}))
+	cfg := scan.Config{FS: scan.OSFS{}, Runner: run.OS{}, Home: home, Path: os.Getenv("PATH")}
+	x := execution{
+		in: bufio.NewReader(os.Stdin), out: os.Stdout, err: os.Stderr, engine: apply.New(home),
+		tty: terminal(os.Stdin) && terminal(os.Stdout), argv: os.Args,
+	}
+	os.Exit(runCLI(os.Args[1:], cfg, x))
 }

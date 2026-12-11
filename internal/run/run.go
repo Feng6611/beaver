@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -28,6 +29,20 @@ type OS struct{}
 const CleanShellPath = "/usr/bin:/bin:/usr/sbin:/sbin"
 const TracePathMarker = "__MUSTER_FINAL_PATH__="
 const TraceScript = `print -r -- "__MUSTER_FINAL_PATH__=$PATH"`
+
+const VerifyTraceScript = `builtin print -r -- "__MUSTER_FINAL_PATH__=$PATH"
+for __muster_name in "$@"; do
+  builtin print -r -- "__MUSTER_RESOLUTION__=$__muster_name"
+  builtin whence -w -- "$__muster_name"
+  builtin whence -v -- "$__muster_name"
+done
+builtin print -r -- "__MUSTER_RESOLUTION_END__"`
+
+var verifyName = regexp.MustCompile(`^[!-~]{1,255}$`)
+
+func VerificationName(name string) bool {
+	return verifyName.MatchString(name) && !strings.Contains(name, "/")
+}
 
 var Timeouts = map[string]time.Duration{"brew": 20 * time.Second, "npm": 15 * time.Second, "pkgutil": 5 * time.Second, "zsh": 10 * time.Second, "other": 5 * time.Second}
 
@@ -70,7 +85,18 @@ func allowed(n string, a []string) bool {
 	case "plutil":
 		return len(a) == 5 && a[0] == "-convert" && a[1] == "xml1" && a[2] == "-o" && a[3] == "-"
 	case "zsh":
-		return len(a) == 2 && a[0] == "-xlic" && a[1] == TraceScript
+		if len(a) == 2 && a[0] == "-xlic" && a[1] == TraceScript {
+			return true
+		}
+		if len(a) < 3 || a[0] != "-xlic" || a[1] != VerifyTraceScript || a[2] != "muster" {
+			return false
+		}
+		for _, name := range a[3:] {
+			if !VerificationName(name) {
+				return false
+			}
+		}
+		return true
 	}
 	return false
 }
@@ -110,7 +136,11 @@ func (OS) Run(name string, args ...string) Result {
 	} else if n == "brew" && name != "/opt/homebrew/bin/brew" && name != "/usr/local/bin/brew" {
 		return Result{Err: fmt.Errorf(messages.CommandRejected, n)}
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), Timeout(n))
+	timeout := Timeout(n)
+	if n == "zsh" && args[1] == VerifyTraceScript {
+		timeout = 10 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Env = commandEnv(n, os.Environ())

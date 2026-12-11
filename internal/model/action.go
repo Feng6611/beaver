@@ -6,10 +6,11 @@ type Before struct {
 }
 
 type RCEdit struct {
-	Line   int    `json:"line"`
-	Text   string `json:"text"`
-	Reason string `json:"reason"`
-	Digest string `json:"-"`
+	Line      int    `json:"line"`
+	Text      string `json:"text"`
+	Reason    string `json:"reason"`
+	Directory string `json:"directory"`
+	Digest    string `json:"-"`
 }
 
 type Undo struct {
@@ -36,4 +37,9 @@ type HistoryEntry struct {
 	Undo        Undo     `json:"undo"`
 	OutputTail  string   `json:"output_tail"`
 	UndoID      string   `json:"undo_id,omitempty"`
+}
+
+type Managers struct {
+	Brew, Mas string
+	NPM       map[string]string
 }

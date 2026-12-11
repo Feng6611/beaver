@@ -41,10 +41,13 @@ func assessUnit(r model.Report, u model.InstallUnit) model.UnitAssessment {
 			// Actual resolution and running facts determine the primary block.
 			used := c.Resolution == "active" || c.Level == "active" || c.Running
 			primaryUsed = primaryUsed || primary && used
+			a.Running = a.Running || c.Running
+			a.Active = a.Active || used && !c.Running
 			otherUsed = otherUsed || !primary && used
 			// A legacy in-use copy without supporting facts still blocks removal.
 			if c.Level == "in-use" && !c.Running && len(c.References) == 0 && len(c.LevelReasons) == 0 {
 				primaryUsed = true
+				a.Running = true
 			}
 			for _, ref := range c.References {
 				if ref.Kind != "brew-dependent" {
@@ -66,6 +69,7 @@ func assessUnit(r model.Report, u model.InstallUnit) model.UnitAssessment {
 		}
 		if onPath && !survives {
 			unique = true
+			a.WouldLose = append(a.WouldLose, t.Name)
 			if component {
 				a.SoleComponents = append(a.SoleComponents, t.Name)
 			}
@@ -119,6 +123,9 @@ func assessUnit(r model.Report, u model.InstallUnit) model.UnitAssessment {
 		review = true
 		a.Notes = append(a.Notes, messages.UnitInstallerReview)
 	}
+	a.HasPrimary = hasPrimary
+	a.Impacts = impacts
+	a.NeedsDecision = review
 	a.InPlan = duplicate || referenced || hasPrimary && (otherUsed || len(a.SoleComponents) > 0)
 	if !a.InPlan || a.KeptReason != "" {
 		return a

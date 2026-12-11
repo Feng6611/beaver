@@ -115,13 +115,3 @@ func (OSFS) Replace(path string, expected, data []byte, mode fs.FileMode) error 
 	}
 	return os.Rename(tmp.Name(), path)
 }
-
-func (OSFS) Move(oldPath, newPath string) error {
-	if _, err := os.Lstat(newPath); !errors.Is(err, fs.ErrNotExist) {
-		if err != nil {
-			return err
-		}
-		return fs.ErrExist
-	}
-	return os.Rename(oldPath, newPath)
-}

@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/Feng6611/muster/internal/model"
 )
 
 var brewName = regexp.MustCompile(`^[a-z0-9][a-z0-9_.+@-]*$`)
@@ -12,12 +14,9 @@ var npmName = regexp.MustCompile(`^(@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*
 var npmVersion = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$`)
 var masID = regexp.MustCompile(`^[1-9][0-9]{0,18}$`)
 
-type Managers struct {
-	Brew, Mas string
-	NPM       map[string]string // scanned node prefix -> absolute npm executable
-}
+type Managers = model.Managers
 
-func allowed(action string, argv []string, managers Managers) bool {
+func Allowed(action string, argv []string, managers Managers) bool {
 	if len(argv) == 0 || !filepath.IsAbs(argv[0]) {
 		return false
 	}
