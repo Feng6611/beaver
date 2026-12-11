@@ -1,17 +1,20 @@
 Available updates
   ✓ Upgradable
-    1  [x]  @google/gemini-cli  npm         0.20.0 → 0.21.0
-    2  [x]  jq                  brew        1.7.0 → 1.7.1
+    1  [x]  @google/gemini-cli  npm (node 20.9.0)   0.20.0 → 0.21.0
+    2  [x]  @google/gemini-cli  npm (node 22.22.1)  0.20.1 → 0.21.0
+    3  [x]  jq                  brew                1.7.0 → 1.7.1
   ! Major updates
-    3  [ ]  ripgrep             brew        14.0.0 → 15.0.0
+    4  [ ]  ripgrep             brew                14.0.0 → 15.0.0
   ◆ Updates blocked
-    4  ·    Editor              brew cask   1.4.0 → 1.5.0
+       ·    Dia                 app                 1.4.0
        ↳ Uses its own updater.
-    5  ·    Pinned package      brew        1.0.0 → 2.0.0
+       ·    Editor              brew cask           1.4.0 → 1.5.0
+       ↳ Uses its own updater.
+       ·    Pinned package      brew                1.0.0 → 2.0.0
        ↳ Pinned by Homebrew.
-    6  ·    Viewer              App Store   3.0.0 → 3.1.0
+       ·    Viewer              App Store           3.0.0 → 3.1.0
        ↳ Blocked: mas may prompt for elevated privileges; update via App Store.
-    7  ·    widget              brew        1.0.0 → 1.2.0
+       ·    widget              brew                1.0.0 → 1.2.0
        ↳ untrusted tap
   98 Homebrew dependencies folded. Use --all to expand.
-  Managed by nvm; update with nvm.  v20.9.0, v22.22.1
+  Managed by nvm; update with nvm.  v20.9.0, v22.22.1  ·  Bundled updates: corepack, npm

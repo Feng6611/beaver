@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/Feng6611/muster/internal/apply"
+	"github.com/Feng6611/muster/internal/model"
+	"github.com/Feng6611/muster/internal/report"
 	"github.com/Feng6611/muster/internal/run"
 	"github.com/Feng6611/muster/internal/scan"
 	"github.com/Feng6611/muster/internal/update"
@@ -183,10 +185,10 @@ func TestOutdatedExpandsDependencyInventoryOnlyWithAll(t *testing.T) {
 func TestUpdateNumberingMatchesVisibleChoices(t *testing.T) {
 	cfg, x, r, out, errout := versionCLI(t)
 	x.tty = true
-	x.in = bufio.NewReader(strings.NewReader("1 2\n\ny\n"))
+	x.in = bufio.NewReader(strings.NewReader("3\n1 2\n\ny\n"))
 	cfg.Path = "/fixture/.nvm/versions/node/v22.22.1/bin"
 	cfg.FS.(versionFixtureFS).tree[strings.TrimPrefix(cfg.Path, "/")+"/node"] = &fstest.MapFile{Mode: 0755}
-	if code := runCLI([]string{"update"}, cfg, x); code != 0 || len(r.writes) != 1 || r.writes[0][3] != "major" {
+	if code := runCLI([]string{"update"}, cfg, x); code != 0 || len(r.writes) != 1 || r.writes[0][3] != "major" || !strings.Contains(errout.String(), report.InvalidSelection) {
 		t.Fatalf("code %d, commands %v\n%s\n%s", code, r.writes, out, errout)
 	}
 }
@@ -206,5 +208,20 @@ func TestUpgradePlanOnlyShowsRequestedActions(t *testing.T) {
 		if strings.Contains(got, unexpected) {
 			t.Fatalf("unexpected %q:\n%s", unexpected, got)
 		}
+	}
+}
+
+func TestUpdateTextFoldsOnlyNvmBundledPackages(t *testing.T) {
+	const prefix = "/fixture/.nvm/versions/node/v20.9.0"
+	rows, opts := updateText(update.Result{Updates: []model.Update{
+		{Name: "npm", Kind: "npm-global", Scope: prefix, Blocked: report.NvmUpdate},
+		{Name: "corepack", Kind: "npm-global", Scope: prefix, Blocked: report.NvmUpdate},
+		{Name: "npm", Kind: "npm-global", Scope: "/usr/local", Blocked: report.NvmUpdate},
+		{Name: "gemini-cli", Kind: "npm-global", Scope: prefix},
+		{Name: "v20.9.0", Kind: "nvm-node", Path: prefix},
+	}})
+	if len(rows) != 2 || rows[0].Scope != "/usr/local" || rows[1].Name != "gemini-cli" ||
+		!slices.Equal(opts.NvmVersions, []string{"v20.9.0"}) || !slices.Equal(opts.NvmHelpers, []string{"corepack", "npm"}) {
+		t.Fatalf("rows=%+v opts=%+v", rows, opts)
 	}
 }

@@ -196,9 +196,11 @@ func TestColorRequiresTTYAndAbsentNoColor(t *testing.T) {
 func TestUpdateTextGolden(t *testing.T) {
 	t.Setenv("NO_COLOR", "1")
 	rows := []model.Update{
-		{Name: "@google/gemini-cli", Kind: "npm-global", UnitID: "npm-global:internal", Current: "0.20.0", Latest: "0.21.0", Change: "minor", Selected: true},
+		{Name: "@google/gemini-cli", Kind: "npm-global", UnitID: "npm-global:internal", Current: "0.20.0", Latest: "0.21.0", Change: "minor", Selected: true, NodeVersion: "20.9.0"},
+		{Name: "@google/gemini-cli", Kind: "npm-global", Current: "0.20.1", Latest: "0.21.0", Change: "minor", Selected: true, NodeVersion: "22.22.1"},
 		{Name: "jq", Kind: "brew-formula", UnitID: "brew-formula:internal", Current: "1.7.0", Latest: "1.7.1", Change: "patch", Selected: true},
 		{Name: "ripgrep", Kind: "brew-formula", Current: "14.0.0", Latest: "15.0.0", Change: "major"},
+		{Name: "Dia", Kind: "sparkle", Current: "1.4.0", Blocked: SelfUpdating},
 		{Name: "Editor", Kind: "brew-cask", Current: "1.4.0", Latest: "1.5.0", Blocked: SelfUpdating},
 		{Name: "Pinned package", Kind: "brew-formula", Current: "1.0.0", Latest: "2.0.0", Blocked: BrewPinned},
 		{Name: "Viewer", Kind: "mas", Current: "3.0.0", Latest: "3.1.0", Blocked: MasPrivileges},
@@ -213,7 +215,7 @@ func TestUpdateTextGolden(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var b bytes.Buffer
-			opts := UpdateTextOptions{Choosing: tc.choosing, HiddenDependencies: 98, NvmVersions: []string{"v20.9.0", "v22.22.1"}}
+			opts := UpdateTextOptions{Choosing: tc.choosing, HiddenDependencies: 98, NvmVersions: []string{"v20.9.0", "v22.22.1"}, NvmHelpers: []string{"corepack", "npm"}}
 			if err := WriteUpdates(&b, rows, opts); err != nil {
 				t.Fatal(err)
 			}

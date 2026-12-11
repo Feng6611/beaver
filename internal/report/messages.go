@@ -313,4 +313,7 @@ const (
 	TODO_UpdatesMajor          = "Major updates"
 	TODO_HiddenDependencies    = "%d Homebrew dependencies folded. Use --all to expand."
 	TODO_HiddenUnknownInstalls = "%d Homebrew formulas with unknown install requests folded. Use --all to expand."
+	TODO_ChannelApp            = "app"
+	TODO_NpmNodeChannel        = "%s (node %s)"
+	TODO_NvmBundledUpdates     = "Bundled updates: %s"
 )

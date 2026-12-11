@@ -228,7 +228,7 @@ func npm(r run.Runner, executable, prefix string) ([]model.Update, bool) {
 		}
 		path := filepath.Join(prefix, "lib", "node_modules", name)
 		u := model.Update{Name: name, Kind: "npm-global", Path: path, Scope: prefix, UnitID: "npm-global:" + path, Current: row.Current, Latest: row.Latest}
-		if slices.Contains([]string{"npm", "npx", "corepack"}, name) {
+		if u.IsNodeHelper() {
 			u.Blocked = messages.NvmUpdate
 		}
 		out = append(out, u)

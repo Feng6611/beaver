@@ -64,6 +64,7 @@ type Update struct {
 	Blocked            string `json:"blocked,omitempty"`
 	Selected           bool   `json:"selected"`
 	InstalledOnRequest *bool  `json:"installed_on_request,omitempty"`
+	NodeVersion        string `json:"node_version,omitempty"`
 }
 
 type UpdateGroup int
@@ -87,4 +88,8 @@ func (u Update) Group() UpdateGroup {
 
 func (u Update) DirectInstall() bool {
 	return u.Kind != "brew-formula" || u.InstalledOnRequest != nil && *u.InstalledOnRequest
+}
+
+func (u Update) IsNodeHelper() bool {
+	return u.Kind == "npm-global" && (u.Name == "npm" || u.Name == "npx" || u.Name == "corepack")
 }

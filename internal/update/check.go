@@ -178,7 +178,11 @@ func Check(cfg scan.Config, engine apply.Engine, r model.Report, managers model.
 		}
 	}
 	seen := map[string]bool{}
+	nodeVersions := npmNodeVersions(r, managers)
 	for i, u := range result.Updates {
+		if u.Kind == "npm-global" {
+			result.Updates[i].NodeVersion = nodeVersions[u.Scope]
+		}
 		if seen[u.UnitID] {
 			result.Updates[i].Blocked = messages.UnverifiedUpdate
 			for k := range i {
@@ -214,6 +218,22 @@ func Check(cfg scan.Config, engine apply.Engine, r model.Report, managers model.
 		}
 	}
 	return result, cacheErr
+}
+
+func npmNodeVersions(r model.Report, managers model.Managers) map[string]string {
+	versions := map[string]string{}
+	for _, tool := range r.Tools {
+		if tool.Name != "node" {
+			continue
+		}
+		for _, c := range tool.Copies {
+			prefix := filepath.Dir(filepath.Dir(c.RealPath))
+			if managers.NPM[prefix] != "" && c.Version != nil {
+				versions[prefix] = *c.Version
+			}
+		}
+	}
+	return versions
 }
 
 func Source(u model.Update, m model.Managers) string {

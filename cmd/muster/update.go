@@ -66,14 +66,29 @@ func updateExit(result update.Result) int {
 func updateText(result update.Result) ([]model.Update, report.UpdateTextOptions) {
 	opts := report.UpdateTextOptions{Partial: result.Status == "partial", SkippedSources: result.SkippedSources,
 		HiddenDependencies: result.HiddenDependencies, HiddenUnknownInstalls: result.HiddenUnknownInstalls}
-	rows := make([]model.Update, 0, len(result.Updates))
+	nvmPrefixes := map[string]bool{}
 	for _, row := range result.Updates {
 		if row.Kind == "nvm-node" {
 			opts.NvmVersions = append(opts.NvmVersions, row.Name)
-		} else {
-			rows = append(rows, row)
+			nvmPrefixes[row.Path] = true
 		}
 	}
+	rows := make([]model.Update, 0, len(result.Updates))
+	nvmHelpers := map[string]bool{}
+	for _, row := range result.Updates {
+		if row.Kind == "nvm-node" {
+			continue
+		}
+		if row.IsNodeHelper() && nvmPrefixes[row.Scope] {
+			nvmHelpers[row.Name] = true
+			continue
+		}
+		rows = append(rows, row)
+	}
+	for name := range nvmHelpers {
+		opts.NvmHelpers = append(opts.NvmHelpers, name)
+	}
+	slices.Sort(opts.NvmHelpers)
 	return rows, opts
 }
 
@@ -228,14 +243,18 @@ func (x execution) interactiveUpdate(cfg scan.Config, args []string) int {
 	opts.TTY = x.tty
 	opts.Choosing = r.ScanStatus != "partial"
 	defaults := make([]bool, len(entries))
+	choices := []int{}
 	for i, entry := range entries {
-		defaults[i] = entry.Selected
+		if entry.Blocked == "" {
+			choices = append(choices, i)
+			defaults[i] = entry.Selected
+		}
 	}
 	for {
 		if err := report.WriteUpdates(x.out, entries, opts); err != nil {
 			return x.fail(err)
 		}
-		if !opts.Choosing || !slices.ContainsFunc(entries, func(u model.Update) bool { return u.Blocked == "" }) {
+		if !opts.Choosing || len(choices) == 0 {
 			return updateExit(result)
 		}
 		fmt.Fprint(x.out, report.UpdateSelection)
@@ -257,11 +276,11 @@ func (x execution) interactiveUpdate(cfg scan.Config, args []string) int {
 		valid := true
 		for _, token := range strings.Fields(line) {
 			i, err := strconv.Atoi(token)
-			if err != nil || i < 1 || i > len(entries) || entries[i-1].Blocked != "" {
+			if err != nil || i < 1 || i > len(choices) {
 				valid = false
 				break
 			}
-			indices = append(indices, i-1)
+			indices = append(indices, choices[i-1])
 		}
 		if !valid {
 			fmt.Fprintln(x.err, report.InvalidSelection)

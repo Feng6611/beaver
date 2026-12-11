@@ -116,3 +116,19 @@ func TestBrewInstallRequestUsesReceiptEvidence(t *testing.T) {
 		})
 	}
 }
+
+func TestNpmNodeVersionsUseScannedPrefixes(t *testing.T) {
+	const nvm = "/fixture/.nvm/versions/node/v20.9.0"
+	const pkg = "/usr/local"
+	nvmVersion, pkgVersion := "20.9.0", "22.22.1"
+	r := model.Report{Tools: []model.Tool{{Name: "node", Copies: []model.Copy{
+		{RealPath: nvm + "/bin/node", Version: &nvmVersion},
+		{RealPath: pkg + "/bin/node", Version: &pkgVersion},
+		{RealPath: "/opt/homebrew/bin/node", Version: &pkgVersion},
+	}}}}
+	m := model.Managers{NPM: map[string]string{nvm: nvm + "/bin/npm", pkg: pkg + "/bin/npm"}}
+	got := npmNodeVersions(r, m)
+	if len(got) != 2 || got[nvm] != nvmVersion || got[pkg] != pkgVersion {
+		t.Fatalf("node versions: %v", got)
+	}
+}
