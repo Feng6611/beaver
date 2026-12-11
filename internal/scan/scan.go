@@ -720,6 +720,9 @@ func (s *Scanner) loadConfigs() {
 }
 func (s *Scanner) references(c *model.Copy) {
 	keys := []string{c.Path, c.RealPath}
+	if root := treeRoot(c.RealPath, "/Python.framework/Versions/", 1); root != "" {
+		keys = append(keys, root)
+	}
 	if c.Channel == "nvm-node" {
 		keys = append(keys, s.Home+"/.nvm/versions/node/"+c.OwnerDetail)
 	}

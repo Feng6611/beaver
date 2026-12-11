@@ -501,19 +501,7 @@ func (p *textRenderer) plan(r model.Report) {
 		if actions[u.ID] {
 			continue
 		}
-		keep := false
-		for _, note := range u.Notes {
-			if note == UnitProtected {
-				keep = true
-			}
-		}
-		for _, t := range r.Tools {
-			for _, c := range t.Copies {
-				if c.UnitID == u.ID && (c.Resolution == "active" || c.Level == "protected" || c.Level == "app-bundled") {
-					keep = true
-				}
-			}
-		}
+		keep := keptUnit(r, u)
 		if keep {
 			kept = append(kept, u)
 		} else {
@@ -523,7 +511,7 @@ func (p *textRenderer) plan(r model.Report) {
 	fmt.Fprintf(p, "\n  %s  (%s)\n", p.style("◆ "+fmt.Sprintf(GroupKeptCount, len(kept)), "2"), HintVerbose)
 	if p.Verbose {
 		for _, u := range kept {
-			fmt.Fprintf(p, "    %s  %s\n", p.path(u.Root, p.width/2), p.home(strings.Join(u.Notes, "; ")))
+			fmt.Fprintf(p, "    %s  %s\n", p.path(u.Root, p.width/2), p.home(keptReason(r, u)))
 		}
 	}
 	p.skipped(r)
@@ -557,12 +545,6 @@ func (p *textRenderer) decision(r model.Report, a model.Action) {
 			}
 		}
 	}
-	reason := strings.Join(a.Reasons, "; ")
-	if len(a.TakesWithIt) > 0 {
-		reason = ReasonTakesWithIt + ": " + limited(a.TakesWithIt)
-	}
-	if reason == "" {
-		reason = ReasonNoOwner
-	}
+	reason := p.decisionReason(r, a)
 	fmt.Fprintf(p, "    %s %s  %s\n", clean(name), p.path(a.Path, p.width/3), p.home(reason))
 }

@@ -97,6 +97,10 @@ func assessUnit(r model.Report, u model.InstallUnit) unitAssessment {
 		a.review = true
 		a.reasons = append(a.reasons, messages.UnitInstallerReview)
 	}
+	if messages.BrewDependency(r, u) {
+		a.blocked = true
+		a.reasons = append(a.reasons, messages.TODO_Dependency)
+	}
 	if u.Kind == "brew-formula" {
 		for _, gap := range r.ReferencesNotChecked {
 			if strings.HasPrefix(gap, messages.BrewGraphIncomplete) {

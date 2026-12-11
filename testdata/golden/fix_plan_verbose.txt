@@ -5,7 +5,7 @@ fix --plan                                                                 dry r
        ↳ node 18.1 · ~/.nvm/versions/node/very-long-version-…oji-猫-and-more-path-components/bin/node
 
   ! Needs your decision
-    node 20.5 (pkg) /usr/local/bin  takes with it: pnpm, mcp-remote, context7 +1
+    node 20.5 (pkg) /usr/local/bin  referenced by ~/a.json
     node unknown (manual) ~/unlinked/bin  no package manager owner found
 
   ◆ 2 kept untouched  (--verbose to list)
