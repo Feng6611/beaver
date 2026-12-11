@@ -2,8 +2,10 @@ package update
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
+	"github.com/Feng6611/muster/internal/model"
 	messages "github.com/Feng6611/muster/internal/report"
 	"github.com/Feng6611/muster/internal/rules"
 	"github.com/Feng6611/muster/internal/run"
@@ -56,11 +58,40 @@ func TestNpmAndMasResults(t *testing.T) {
 	}
 }
 
-func TestRegistryFailureIsPartial(t *testing.T) {
-	r := fakeRunner(func(_ string, _ ...string) run.Result {
-		return run.Result{Stdout: `{}`, Stderr: "npm error code ENOTFOUND", Err: errors.New("exit"), ExitCode: 1}
-	})
-	if _, ok := npm(r, "/fixture/bin/npm", "/fixture"); ok {
-		t.Fatal("registry error treated as an empty successful result")
+func TestNpmOutdatedResultStatus(t *testing.T) {
+	const report = `{"@anthropic-ai/claude-code":{"current":"2.1.7","latest":"2.1.8"},"@google/gemini-cli":{"current":"0.20.0","latest":"0.21.0"},"incomplete":{"wanted":"1.0.0"}}`
+	for _, tc := range []struct {
+		name   string
+		result run.Result
+		ok     bool
+		count  int
+	}{
+		{"updates with stderr", run.Result{ExitCode: 1, Err: errors.New("exit status 1"), Stdout: report, Stderr: "npm error code ENOTFOUND"}, true, 2},
+		{"empty object at exit 1", run.Result{ExitCode: 1, Err: errors.New("exit status 1"), Stdout: "{}"}, true, 0},
+		{"empty object at exit 0", run.Result{Stdout: "{}"}, true, 0},
+		{"malformed data", run.Result{ExitCode: 1, Stdout: "npm error"}, false, 0},
+		{"array", run.Result{ExitCode: 1, Stdout: "[]"}, false, 0},
+		{"null", run.Result{ExitCode: 1, Stdout: "null"}, false, 0},
+		{"other exit code", run.Result{ExitCode: 2, Stdout: report}, false, 0},
+		{"timeout", run.Result{ExitCode: 1, TimedOut: true, Stdout: report}, false, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const prefix = "/fixture/.nvm/versions/node/v22.22.1"
+			executable := prefix + "/bin/npm"
+			r := fakeRunner(func(name string, args ...string) run.Result {
+				if name != executable || !slices.Equal(args, []string{"--prefix", prefix, "outdated", "--global", "--json"}) {
+					t.Fatalf("unexpected query %s %q", name, args)
+				}
+				return tc.result
+			})
+			rows, ok := npm(r, executable, prefix)
+			if ok != tc.ok || len(rows) != tc.count {
+				t.Fatalf("ok=%t rows=%+v", ok, rows)
+			}
+			if tc.count == 2 && (!slices.ContainsFunc(rows, func(u model.Update) bool { return u.Name == "@anthropic-ai/claude-code" }) ||
+				!slices.ContainsFunc(rows, func(u model.Update) bool { return u.Name == "@google/gemini-cli" })) {
+				t.Fatalf("missing npm updates: %+v", rows)
+			}
+		})
 	}
 }

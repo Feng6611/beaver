@@ -165,18 +165,21 @@ func (i brewInstalled) appPath() string {
 
 func npm(r run.Runner, executable, prefix string) ([]model.Update, bool) {
 	type version struct{ Current, Latest string }
-	var rows map[string]version
+	var rows map[string]json.RawMessage
 	res := r.Run(executable, "--prefix", prefix, "outdated", "--global", "--json")
-	if res.TimedOut || res.Err != nil && (res.ExitCode != 1 || strings.Contains(strings.ToLower(res.Stderr), "npm error") ||
-		strings.Contains(strings.ToLower(res.Stderr), "npm err!")) ||
+	// npm outdated uses exit 1 to signal available updates. Its stderr can
+	// contain diagnostics alongside a valid report.
+	if res.TimedOut || (res.ExitCode != 0 && res.ExitCode != 1) ||
 		json.Unmarshal([]byte(res.Stdout), &rows) != nil || rows == nil {
 		return nil, false
 	}
 	out := []model.Update{}
-	for name, row := range rows {
+	for name, raw := range rows {
+		var row version
 		scope, pkg, scoped := strings.Cut(name, "/")
-		if !safePackageSegment(scope) || scoped && (!strings.HasPrefix(scope, "@") || !safePackageSegment(pkg)) || row.Current == "" || row.Latest == "" {
-			return nil, false
+		if json.Unmarshal(raw, &row) != nil || row.Current == "" || row.Latest == "" ||
+			!safePackageSegment(scope) || scoped && (!strings.HasPrefix(scope, "@") || !safePackageSegment(pkg)) {
+			continue
 		}
 		path := filepath.Join(prefix, "lib", "node_modules", name)
 		u := model.Update{Name: name, Kind: "npm-global", Path: path, Scope: prefix, UnitID: "npm-global:" + path, Current: row.Current, Latest: row.Latest}
