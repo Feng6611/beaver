@@ -158,10 +158,9 @@ mutation was used for validation.
   execution. [Homebrew tap trust](https://docs.brew.sh/Tap-Trust) · [Homebrew upgrade behavior](https://docs.brew.sh/Manpage)
 - **npm uses a scanned Node prefix and its npm CLI.** npm runtime components
   are managed with Node. Package writes pin an exact version, use the scoped
-  prefix's Node on PATH and suppress lifecycle scripts plus user/global npm
-  configuration. Custom registries and packages that require install hooks
-  may need manual handling. Manager working caches are under muster’s cache
-  directory. A manager can write to the installation location it owns.
+  prefix's Node on PATH and suppress lifecycle scripts. A manager can write
+  to the installation location it owns.
+- Homebrew mirrors, proxies, and npm user and global configuration are preserved so checks and writes use the configured registry and authentication. Native manager caches are reused to avoid duplicate downloads and disk usage. Forwarded network values are redacted from installer output before journaling.
 - **PATH automation is limited to provable zsh declarations.** A candidate
   must be an exact, single-directory `export PATH="..."` assignment supported
   by the static scanner and confirmed at its exact xtrace line. Bash, complex

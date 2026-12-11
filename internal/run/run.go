@@ -1,5 +1,5 @@
-// Package run is the only external process boundary. It never invokes a shell
-// for argument expansion, closes stdin, and enforces a read-only allowlist.
+// Package run executes read-only queries without shell argument expansion.
+// Each query is allowlisted and runs with stdin closed.
 package run
 
 import (
@@ -166,15 +166,11 @@ func (OS) Run(name string, args ...string) Result {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Env = commandEnv(n, os.Environ())
-	if n == "brew" && (args[0] == "outdated" || args[0] == "info" || args[0] == "trust") {
-		cmd.Env = append(cleanBrewEnv(os.Environ()), "HOMEBREW_CACHE="+filepath.Join(os.Getenv("HOME"), "Library", "Caches", "muster", "homebrew"))
-	}
-	if n == "npm" && npmOutdated(args) {
-		cmd.Env = append(commandEnv("zsh", os.Environ()), "PATH="+filepath.Dir(name)+":"+CleanShellPath,
-			"NPM_CONFIG_IGNORE_SCRIPTS=true", "NPM_CONFIG_LOGS_MAX=0", "NPM_CONFIG_UPDATE_NOTIFIER=false",
-			"NPM_CONFIG_USERCONFIG=/dev/null", "NPM_CONFIG_GLOBALCONFIG=/dev/null",
-			"NPM_CONFIG_CACHE="+filepath.Join(os.Getenv("HOME"), "Library", "Caches", "muster", "npm"))
+	parent := os.Environ()
+	if n == "brew" || n == "npm" && npmOutdated(args) {
+		cmd.Env, _ = ManagerEnvironment(name, parent, false)
+	} else {
+		cmd.Env = commandEnv(n, parent)
 	}
 	// A nil Stdin connects the child to /dev/null (os/exec contract).
 	cmd.Stdin = nil
@@ -187,17 +183,6 @@ func (OS) Run(name string, args ...string) Result {
 		err = fmt.Errorf("%s", messages.CommandOutputLimit)
 	}
 	return Result{Stdout: out.String(), Stderr: errout.String(), Err: err, ExitCode: cmd.ProcessState.ExitCode(), TimedOut: ctx.Err() == context.DeadlineExceeded}
-}
-
-func cleanBrewEnv(parent []string) []string {
-	env := commandEnv("zsh", parent)
-	for _, pair := range parent {
-		if strings.HasPrefix(pair, "XDG_CONFIG_HOME=") {
-			env = append(env, pair)
-		}
-	}
-	return append(env, "HOMEBREW_NO_AUTO_UPDATE=1", "HOMEBREW_NO_ANALYTICS=1",
-		"HOMEBREW_NO_INSTALL_CLEANUP=1", "HOMEBREW_NO_ENV_HINTS=1", "HOMEBREW_NO_SUDO=1")
 }
 
 func commandEnv(name string, parent []string) []string {

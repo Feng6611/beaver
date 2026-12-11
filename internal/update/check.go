@@ -36,23 +36,23 @@ type cache struct {
 }
 
 type job struct {
-	key, managerCache string
-	ttl               time.Duration
-	check             func() ([]model.Update, bool)
+	key   string
+	ttl   time.Duration
+	check func() ([]model.Update, bool)
 }
 
 func jobsFor(c scan.Config, managers model.Managers) []job {
 	var jobs []job
 	if managers.Brew != "" {
-		jobs = append(jobs, job{"brew:" + managers.Brew, "homebrew", 15 * time.Minute,
+		jobs = append(jobs, job{"brew:" + managers.Brew, 15 * time.Minute,
 			func() ([]model.Update, bool) { return brew(c.Runner, managers.Brew) }})
 	}
 	if managers.Mas != "" {
-		jobs = append(jobs, job{"mas:" + managers.Mas, "", 15 * time.Minute,
+		jobs = append(jobs, job{"mas:" + managers.Mas, 15 * time.Minute,
 			func() ([]model.Update, bool) { return mas(c.Runner, managers.Mas) }})
 	}
 	for prefix, executable := range managers.NPM {
-		jobs = append(jobs, job{"npm:" + prefix, "npm", 6 * time.Hour,
+		jobs = append(jobs, job{"npm:" + prefix, 6 * time.Hour,
 			func() ([]model.Update, bool) { return npm(c.Runner, executable, prefix) }})
 	}
 	slices.SortFunc(jobs, func(a, b job) int { return strings.Compare(a.key, b.key) })
@@ -97,11 +97,6 @@ func Check(cfg scan.Config, engine apply.Engine, r model.Report, managers model.
 		wg.Go(func() {
 			workers <- struct{}{}
 			defer func() { <-workers }()
-			if j.managerCache != "" {
-				if err := engine.CheckManagerCache(j.managerCache); err != nil {
-					return
-				}
-			}
 			updates, ok := j.check()
 			outcomes[i] = outcome{updates, ok, ok}
 		})

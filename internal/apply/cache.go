@@ -4,7 +4,6 @@ import (
 	"errors"
 	"io/fs"
 	"path/filepath"
-	"strings"
 
 	"github.com/Feng6611/muster/internal/model"
 )
@@ -47,15 +46,4 @@ func (e Engine) applyCache(a model.Action) (model.HistoryEntry, error) {
 	default:
 		return model.HistoryEntry{}, e.FS.Replace(a.Path, before, a.Data, 0600)
 	}
-}
-
-func (e Engine) CheckManagerCache(manager string) error {
-	if manager != "homebrew" && manager != "npm" {
-		return fmtRejected(manager)
-	}
-	err := e.checkPath(filepath.Join(e.cacheDir(), manager), true, false)
-	if errors.Is(err, fs.ErrNotExist) && !strings.ContainsAny(e.Home, "\r\n") {
-		return nil
-	}
-	return err
 }

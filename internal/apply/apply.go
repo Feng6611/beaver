@@ -131,16 +131,6 @@ func (e Engine) prepare(action model.Action, managers Managers, entry *model.His
 		}
 	case "uninstall-unit", "restore-unit", "upgrade-unit":
 		if Allowed(action.Action, action.Argv, managers) {
-			manager := filepath.Base(action.Argv[0])
-			cacheName := manager
-			if manager == "brew" {
-				cacheName = "homebrew"
-			}
-			if manager == "brew" || manager == "npm" {
-				if err := e.CheckManagerCache(cacheName); err != nil {
-					return nil, err
-				}
-			}
 			return func() error {
 				result := e.Writer.WriteCommand(action.Argv)
 				entry.OutputTail = outputTail(result.Stdout + "\n" + result.Stderr)
