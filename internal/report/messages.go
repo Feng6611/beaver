@@ -278,4 +278,9 @@ const (
 	TODO_SharedData          = "Move shared data to Trash? [y/N] "
 	TODO_ManualCleanup       = "Review remaining references with muster why %s."
 	TODO_RemoveUnsupported   = "No supported uninstall command for %s (%s). Use the original installer."
+	TODO_HistoryTitle        = "Execution history"
+	TODO_HistoryEmpty        = "No execution records."
+	TODO_UndoUnavailable     = "No matching reversible record."
+	TODO_UndoConflict        = "Current state conflicts with the recorded undo: %s."
+	TODO_UndoLineOnly        = "Startup file changed. Undo restores only the marked line."
 )

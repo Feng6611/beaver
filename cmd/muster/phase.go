@@ -28,7 +28,27 @@ func runCLI(args []string, cfg scan.Config, x execution) int {
 	if len(args) == 0 {
 		return x.usage()
 	}
+	if args[0] != "--help" && args[0] != "-h" && args[0] != "--version" {
+		records, err := x.engine.History()
+		if err != nil {
+			fmt.Fprintf(x.err, report.RuntimeError, report.SafeText(err.Error()))
+			if args[0] == "history" || args[0] == "undo" || args[0] == "remove" ||
+				args[0] == "fix" && !slices.Contains(args[1:], "--plan") ||
+				args[0] == "update" || args[0] == "upgrade" && slices.Contains(args[1:], "--apply") {
+				return 1
+			}
+		}
+		for _, record := range records {
+			if record.Status == "pending" {
+				fmt.Fprintf(x.err, report.TODO_PendingHistory+"\n", record.ID, report.SafeText(record.Action))
+			}
+		}
+	}
 	switch args[0] {
+	case "history":
+		return x.history(args[1:])
+	case "undo":
+		return x.undo(cfg, args[1:])
 	case "fix":
 		if !slices.Contains(args[1:], "--plan") {
 			if len(args) > 2 || len(args) == 2 && args[1] != "--yes" {

@@ -27,7 +27,10 @@ func actionLabel(action model.Action) string {
 	if len(action.Argv) > 0 {
 		return report.ActionCommand(action.Argv)
 	}
-	return report.ActionCommand(append([]string{action.Action, action.Path}, action.Undo.TrashPath))
+	if action.Edit.Line != 0 {
+		return report.ActionCommand([]string{action.Action, fmt.Sprintf("%s:%d", action.Path, action.Edit.Line)})
+	}
+	return restoreLabel(action)
 }
 
 func (x execution) confirm(actions []model.Action) (bool, error) {

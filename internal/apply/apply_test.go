@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -180,5 +181,110 @@ func TestRCVerificationFailureRollsBack(t *testing.T) {
 	}
 	if !strings.Contains(record.OutputTail, "Restored") {
 		t.Fatal(record.OutputTail)
+	}
+}
+
+func TestUndoRestoresRCWithLaterEdits(t *testing.T) {
+	for _, later := range []bool{false, true} {
+		e, f, a, body := rcFixture(t, false)
+		record, err := e.Apply(a, nil, stable(a, Managers{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if later {
+			edited, _ := f.ReadFile(a.Path)
+			if err := f.Replace(a.Path, edited, append(bytes.Clone(edited), []byte("# added\n")...), 0640); err != nil {
+				t.Fatal(err)
+			}
+			body = append(body, []byte("# added\n")...)
+		}
+		evidence, err := e.UndoEvidence(record, model.Report{}, Managers{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		undo := rules.UndoAction(record, evidence)
+		if (len(undo.Reasons) > 0) != later {
+			t.Fatal(undo.Reasons)
+		}
+		if _, err := e.Apply(undo, nil, stable(undo, Managers{})); err != nil {
+			t.Fatal(err)
+		}
+		got, _ := f.ReadFile(a.Path)
+		if !bytes.Equal(got, body) {
+			t.Fatalf("got %q want %q", got, body)
+		}
+		entries, err := e.History()
+		if err != nil || len(entries) != 2 || entries[0].Status != "done" || entries[1].Status != "undone" {
+			t.Fatalf("%+v %v", entries, err)
+		}
+		if _, err := e.Apply(undo, nil, stable(undo, Managers{})); err == nil {
+			t.Fatal("duplicate undo allowed")
+		}
+	}
+}
+
+func TestUndoTrashRefusesExistingDestination(t *testing.T) {
+	e, f := fixtureEngine(t)
+	path := "/fixture/.claude"
+	_ = f.Mkdir(path, 0700)
+	a := model.Action{UnitID: path, Action: "trash-path", Path: path, Before: model.Before{Path: path}, Evidence: e.PathIdentity(path)}
+	record, err := e.Apply(a, nil, stable(a, Managers{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	evidence, err := e.UndoEvidence(record, model.Report{}, Managers{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = f.Mkdir(path, 0700)
+	if _, err := e.UndoEvidence(record, model.Report{}, Managers{}); err == nil {
+		t.Fatal("conflict accepted")
+	}
+	delete(f.entries, path)
+	undo := rules.UndoAction(record, evidence)
+	if _, err := e.Apply(undo, nil, stable(undo, Managers{})); err != nil {
+		t.Fatal(err)
+	}
+	if e.PathIdentity(path) != a.Evidence || e.PathIdentity(record.Undo.TrashPath) != "" {
+		t.Fatal("trash identity changed")
+	}
+}
+
+func TestUndoInstallerUsesRecordedReinstall(t *testing.T) {
+	const brew = "/opt/homebrew/bin/brew"
+	const prefix = "/fixture/.nvm/versions/node/v22"
+	npm := prefix + "/bin/npm"
+	m := Managers{Brew: brew, NPM: map[string]string{prefix: npm}}
+	for _, tc := range []struct {
+		path            string
+		remove, restore []string
+	}{
+		{"/opt/homebrew/Cellar/example", []string{brew, "uninstall", "--formula", "example"}, []string{brew, "install", "--formula", "example"}},
+		{prefix + "/lib/node_modules/example", []string{npm, "--prefix", prefix, "uninstall", "--global", "example"}, []string{npm, "--prefix", prefix, "install", "--global", "example@1.2.3"}},
+	} {
+		e, f := fixtureEngine(t)
+		var calls [][]string
+		e.Writer = fixtureWriter(func(argv []string) run.Result { calls = append(calls, argv); return run.Result{} })
+		a := model.Action{Action: "uninstall-unit", UnitID: "example", Path: tc.path, Before: model.Before{Path: tc.path, Version: "1.2.3"}, Argv: tc.remove, Undo: model.Undo{Action: "restore-unit", Argv: tc.restore}}
+		record, err := e.Apply(a, nil, stable(a, m))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = f.Mkdir(tc.path, 0700)
+		if _, err := e.UndoEvidence(record, model.Report{}, m); err == nil {
+			t.Fatal("reinstall would replace existing unit")
+		}
+		delete(f.entries, tc.path)
+		evidence, err := e.UndoEvidence(record, model.Report{}, m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		undo := rules.UndoAction(record, evidence)
+		if _, err := e.Apply(undo, nil, stable(undo, m)); err != nil {
+			t.Fatal(err)
+		}
+		if len(calls) != 2 || !slices.Equal(calls[1], tc.restore) {
+			t.Fatal(calls)
+		}
 	}
 }

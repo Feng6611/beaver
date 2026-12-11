@@ -51,6 +51,15 @@ func (e Engine) Apply(action model.Action, commandLine []string, refresh Refresh
 		return model.HistoryEntry{}, err
 	}
 	defer unlock()
+	records, err := e.History()
+	if err != nil {
+		return model.HistoryEntry{}, err
+	}
+	for _, record := range records {
+		if record.Status == "pending" && (record.UnitID == action.UnitID || record.Before.Path != "" && record.Before.Path == action.Before.Path) {
+			return model.HistoryEntry{}, fmt.Errorf(messages.TODO_PendingHistory, record.ID, record.Action)
+		}
+	}
 	current, managers, err := refresh(action)
 	if err != nil {
 		return model.HistoryEntry{}, err
@@ -67,9 +76,17 @@ func (e Engine) Apply(action model.Action, commandLine []string, refresh Refresh
 		CommandLine: commandLine, Action: action.Action, UnitID: action.UnitID,
 		Argv: action.Argv, Before: action.Before, Undo: action.Undo, Status: "pending", UndoID: action.UndoID,
 	}
+	if action.UndoID != "" || strings.HasPrefix(action.Action, "restore-") {
+		if err := e.checkUndo(action); err != nil {
+			return model.HistoryEntry{}, err
+		}
+	}
 	perform, err := e.prepare(action, managers, &entry)
 	if err != nil {
 		return model.HistoryEntry{}, err
+	}
+	if action.UndoID != "" {
+		entry.Undo = model.Undo{}
 	}
 	if err := e.append(entry); err != nil {
 		return entry, err
@@ -89,6 +106,14 @@ func (e Engine) prepare(action model.Action, managers Managers, entry *model.His
 	case "rc-disable-line":
 		if len(action.Argv) == 0 {
 			return e.rcEdit(action, entry)
+		}
+	case "restore-rc":
+		if len(action.Argv) == 0 {
+			return e.rcRestore(action)
+		}
+	case "restore-trash":
+		if len(action.Argv) == 0 {
+			return e.trashRestore(action)
 		}
 	case "trash-path":
 		if len(action.Argv) == 0 {
