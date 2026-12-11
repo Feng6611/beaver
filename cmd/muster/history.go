@@ -56,15 +56,23 @@ func (x execution) history(args []string) int {
 }
 
 func (x execution) undo(cfg scan.Config, args []string) int {
-	if len(args) > 1 || len(args) == 1 && !commandName.MatchString(args[0]) {
-		return x.usage()
+	id := ""
+	for _, arg := range args {
+		switch {
+		case arg == "--yes" && !x.yes:
+			x.yes = true
+		case id == "" && commandName.MatchString(arg):
+			id = arg
+		default:
+			return x.usage()
+		}
 	}
 	records, err := x.engine.History()
 	if err != nil {
 		return x.fail(err)
 	}
 	i := slices.IndexFunc(records, func(r model.HistoryEntry) bool {
-		return r.Status == "done" && r.Undo.Action != "" && (len(args) == 0 || args[0] == r.ID)
+		return r.Status == "done" && r.Undo.Action != "" && (id == "" || id == r.ID)
 	})
 	if i < 0 {
 		return x.fail(errors.New(report.UndoUnavailable))

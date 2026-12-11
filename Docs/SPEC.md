@@ -157,7 +157,7 @@ python.org Framework 版本或 MAS app。每个副本有且只有一个 `unit_id
 | `muster upgrade --plan \| --apply [--only <name>...] [--yes]` | 预览或执行更新。默认选 patch/minor。major 需点名并在终端确认，也可用完整单元 ID 消除同名歧义 |
 | `muster update` | 在终端检查更新并按编号选择。输入 `a` 恢复默认勾选，回车生成执行清单 |
 | `muster history [--json]` | 列出历史和状态，发现 pending 时在 stderr 提示 |
-| `muster undo [<id>]` | 确认后撤销指定记录，省略 ID 时选最近一条可撤销记录 |
+| `muster undo [<id>] [--yes]` | 确认后撤销指定记录，省略 ID 时选最近一条可撤销记录。低风险可用 `--yes`，中风险仍需终端确认 |
 | `muster --version` / `--help` | |
 
 退出码：0 无问题；1 运行错误；2 用法错误；10 发现问题（doctor/why 有 review 以上的发现）；

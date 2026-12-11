@@ -41,6 +41,7 @@ type HistoryEntry struct {
 	Argv        []string `json:"argv"`
 	Before      Before   `json:"before"`
 	Status      string   `json:"status"`
+	Risk        string   `json:"risk,omitempty"`
 	Undo        Undo     `json:"undo"`
 	OutputTail  string   `json:"output_tail"`
 	UndoID      string   `json:"undo_id,omitempty"`

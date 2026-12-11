@@ -84,7 +84,7 @@ func (e Engine) Apply(action model.Action, commandLine []string, refresh Refresh
 	entry := model.HistoryEntry{
 		Schema: 1, ID: hex.EncodeToString(rawID[:]), Time: e.now().Format(time.RFC3339Nano),
 		CommandLine: commandLine, Action: action.Action, UnitID: action.UnitID,
-		Argv: action.Argv, Before: action.Before, Undo: action.Undo, Status: "pending", UndoID: action.UndoID,
+		Argv: action.Argv, Before: action.Before, Undo: action.Undo, Status: "pending", UndoID: action.UndoID, Risk: action.Risk,
 	}
 	if action.UndoID != "" || strings.HasPrefix(action.Action, "restore-") {
 		if err := e.checkUndo(action); err != nil {

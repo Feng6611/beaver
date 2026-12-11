@@ -16,6 +16,11 @@ func UndoAction(record model.HistoryEntry, evidence string) model.Action {
 	}
 	switch action.Action {
 	case "restore-unit":
+		// Older journal records carry no risk evidence. Their undo still
+		// requires the same interactive confirmation as before.
+		if record.Action == "uninstall-unit" && record.Risk == "low" {
+			action.Risk, action.RequiresTTY = "low", false
+		}
 		if len(action.Argv) > 0 && filepath.Base(action.Argv[0]) == "brew" {
 			action.Reasons = []string{fmt.Sprintf(messages.BrewReinstall, record.Before.Version)}
 		}
