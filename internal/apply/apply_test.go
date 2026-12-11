@@ -161,7 +161,7 @@ func rcFixture(t *testing.T, regression bool) (Engine, fixtureFS, model.Action, 
 		}
 		return run.Result{
 			Stdout: run.TracePathMarker + dirs + "\n__MUSTER_RESOLUTION__=[\n[: command\n[ is /bin/[\n__MUSTER_RESOLUTION_END__\n",
-			Stderr: "+/fixture/.zshrc:1> export PATH=/usr/bin:/bin:/missing\n",
+			Stderr: "+/fixture/.zshrc:1> export 'PATH=/usr/bin:/bin:/missing'\n",
 		}
 	})
 	return e, f, model.Action{UnitID: path, Action: "rc-disable-line", Path: path, Before: model.Before{Path: path},

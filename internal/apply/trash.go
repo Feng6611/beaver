@@ -63,5 +63,10 @@ func (e Engine) trashRestore(a model.Action) (func() error, error) {
 		}
 		return nil, err
 	}
-	return func() error { return e.FS.Move(src, a.Path) }, nil
+	return func() error {
+		if e.PathIdentity(src) != a.Undo.Identity {
+			return ErrChanged
+		}
+		return e.FS.Move(src, a.Path)
+	}, nil
 }

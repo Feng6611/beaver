@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -45,6 +46,12 @@ func (e Engine) now() time.Time {
 func (e Engine) Apply(action model.Action, commandLine []string, refresh Refresh) (model.HistoryEntry, error) {
 	if action.Action == "cache-outdated" {
 		return e.applyCache(action)
+	}
+	if refresh == nil || !slices.Contains([]string{
+		"uninstall-unit", "upgrade-unit", "restore-unit",
+		"rc-disable-line", "restore-rc", "trash-path", "restore-trash",
+	}, action.Action) {
+		return model.HistoryEntry{}, fmtRejected(action.Action)
 	}
 	if err := e.checkPath(e.state(), true, true); err != nil {
 		return model.HistoryEntry{}, err

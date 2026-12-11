@@ -81,7 +81,7 @@ func refresh(cfg scan.Config, plan planner) apply.Refresh {
 		}
 		m := scan.Managers(cfg, r)
 		for _, candidate := range plan(r, m) {
-			if candidate.Action == action.Action && candidate.UnitID == action.UnitID {
+			if candidate.Action == action.Action && candidate.UnitID == action.UnitID && candidate.Edit.Line == action.Edit.Line {
 				return candidate, m, nil
 			}
 		}
@@ -193,7 +193,15 @@ func (x execution) runRC(cfg scan.Config, removedRoot string) int {
 				return 0
 			}
 		}
-		actions := plan(r, model.Managers{})
+		actions := []model.Action{}
+		seen := map[string]bool{}
+		for _, action := range plan(r, model.Managers{}) {
+			if !seen[action.Path] {
+				// Each write changes the file snapshot for the next line.
+				seen[action.Path] = true
+				actions = append(actions, action)
+			}
+		}
 		if len(actions) == 0 {
 			return 0
 		}
@@ -273,15 +281,15 @@ func (x execution) remove(cfg scan.Config, args []string) int {
 			}
 		}
 	}
-	code := x.run(actions, refresh(cfg, plan))
-	if code != 0 || len(actions) == 0 {
+	completed, code := x.runActions(actions, refresh(cfg, plan))
+	if code != 0 || len(completed) == 0 {
 		return code
 	}
 	fmt.Fprintf(x.out, report.TODO_ManualCleanup+"\n", request.Target)
 	if !x.tty {
 		return 0
 	}
-	for _, a := range actions {
+	for _, a := range completed {
 		if code := x.runRC(cfg, a.Path); code != 0 {
 			return code
 		}

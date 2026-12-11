@@ -169,6 +169,13 @@ func Check(cfg scan.Config, engine apply.Engine, r model.Report, managers model.
 		}
 		seen[u.UnitID] = true
 		result.Updates[i] = rules.EvaluateUpdate(result.Updates[i], r)
+		if result.Updates[i].Blocked == "" {
+			action, ok := rules.UpgradeAction(result.Updates[i], r, managers, true)
+			if !ok || !apply.Allowed(action.Action, action.Argv, managers) {
+				result.Updates[i].Blocked = messages.TODO_UnverifiedUpdate
+				result.Updates[i].Selected = false
+			}
+		}
 	}
 	slices.SortStableFunc(result.Updates, func(a, b model.Update) int {
 		return strings.Compare(Group(a)+a.Name+a.UnitID, Group(b)+b.Name+b.UnitID)

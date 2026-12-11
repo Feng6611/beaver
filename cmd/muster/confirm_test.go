@@ -35,3 +35,11 @@ func TestConfirmation(t *testing.T) {
 		})
 	}
 }
+
+func TestConfirmationRequiresVisiblePlan(t *testing.T) {
+	x := execution{out: brokenWriter{}, yes: true}
+	got, err := x.confirm([]model.Action{{Risk: "low", Action: "uninstall-unit"}})
+	if got || err == nil {
+		t.Fatalf("confirmation: %t, %v", got, err)
+	}
+}

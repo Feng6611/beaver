@@ -13,6 +13,7 @@ import (
 	messages "github.com/Feng6611/muster/internal/report"
 	"github.com/Feng6611/muster/internal/rules"
 	"github.com/Feng6611/muster/internal/run"
+	"github.com/Feng6611/muster/internal/scan"
 )
 
 func (e Engine) rcPath(path string) error {
@@ -78,6 +79,9 @@ func (e Engine) rcEdit(a model.Action, entry *model.HistoryEntry) (func() error,
 	if err != nil {
 		return nil, err
 	}
+	if info.Mode()&(fs.ModeSetuid|fs.ModeSetgid|fs.ModeSticky) != 0 {
+		return nil, ErrChanged
+	}
 	marker := fmt.Sprintf(messages.TODO_RCMarker, entry.Time, a.Edit.Reason, a.Edit.Text)
 	lines[a.Edit.Line-1] = marker
 	edited := []byte(strings.Join(lines, "\n"))
@@ -85,8 +89,7 @@ func (e Engine) rcEdit(a model.Action, entry *model.HistoryEntry) (func() error,
 	entry.Undo = model.Undo{Action: "restore-rc", BackupPath: backup, Original: a.Edit.Text, Marker: marker, EditedHash: rules.Digest(edited), Identity: rules.Digest(body)}
 	return func() error {
 		before, err := e.probe(a.ActiveNames)
-		prefix := fmt.Sprintf("+%s:%d> ", a.Path, a.Edit.Line)
-		if err != nil || !traceHasLine(before.trace, prefix, a.Edit.Directory) {
+		if err != nil || !scan.TraceHasPathExport(before.trace, a.Path, a.Edit.Line, a.Edit.Directory) {
 			return errors.New(messages.TODO_RCUnverified)
 		}
 		if err := e.checkPath(filepath.Dir(backup), true, true); err != nil {
@@ -117,16 +120,6 @@ func (e Engine) rcEdit(a model.Action, entry *model.HistoryEntry) (func() error,
 		}
 		return errors.New(messages.TODO_RCRolledBack)
 	}, nil
-}
-
-func traceHasLine(trace, prefix, dir string) bool {
-	for _, line := range strings.Split(trace, "\n") {
-		command, ok := strings.CutPrefix(line, prefix)
-		if ok && (strings.HasPrefix(command, "export PATH=") || strings.HasPrefix(command, "PATH=")) && strings.Contains(command, dir) {
-			return true
-		}
-	}
-	return false
 }
 
 func (e Engine) rcRestore(a model.Action) (func() error, error) {

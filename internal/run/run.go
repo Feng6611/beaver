@@ -35,8 +35,12 @@ const TraceScript = `print -r -- "__MUSTER_FINAL_PATH__=$PATH"`
 const VerifyTraceScript = `builtin print -r -- "__MUSTER_FINAL_PATH__=$PATH"
 for __muster_name in "$@"; do
   builtin print -r -- "__MUSTER_RESOLUTION__=$__muster_name"
-  builtin whence -w -- "$__muster_name"
-  builtin whence -v -- "$__muster_name"
+  __muster_kind=$(builtin whence -w -- "$__muster_name") || :
+  builtin print -r -- "$__muster_kind"
+  builtin whence -v -- "$__muster_name" || :
+  if [[ "$__muster_kind" == *": function" ]]; then
+    builtin functions -- "$__muster_name" || :
+  fi
 done
 builtin print -r -- "__MUSTER_RESOLUTION_END__"`
 

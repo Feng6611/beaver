@@ -96,7 +96,12 @@ func (OSFS) Replace(path string, expected, data []byte, mode fs.FileMode) error 
 	if err != nil {
 		return err
 	}
-	defer os.Remove(tmp.Name())
+	var moved bool
+	defer func() {
+		if !moved {
+			_ = os.Remove(tmp.Name())
+		}
+	}()
 	_, writeErr := tmp.Write(data)
 	if err := errors.Join(writeErr, tmp.Chmod(mode.Perm()), tmp.Sync(), tmp.Close()); err != nil {
 		return err
@@ -106,12 +111,19 @@ func (OSFS) Replace(path string, expected, data []byte, mode fs.FileMode) error 
 		return err
 	}
 	current, err := io.ReadAll(io.LimitReader(f, int64(len(expected))+1))
+	original, statErr := f.Stat()
 	f.Close()
 	if err != nil {
 		return err
 	}
-	if !bytes.Equal(current, expected) {
+	latest, latestErr := os.Lstat(path)
+	if statErr != nil || latestErr != nil || !os.SameFile(original, latest) ||
+		!latest.ModTime().Equal(original.ModTime()) || latest.Size() != original.Size() || !bytes.Equal(current, expected) {
 		return fs.ErrExist
 	}
-	return os.Rename(tmp.Name(), path)
+	if err := os.Rename(tmp.Name(), path); err != nil {
+		return err
+	}
+	moved = true
+	return nil
 }

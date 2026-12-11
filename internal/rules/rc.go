@@ -51,15 +51,13 @@ func RCActionList(r model.Report, read ReadFile, home, removedRoot string) []mod
 		}
 	}
 	slices.Sort(names)
+	seen := map[string]bool{}
 	for _, base := range []string{".zshenv", ".zprofile", ".zshrc", ".zlogin"} {
 		path := filepath.Join(home, base)
 		body, err := read(path)
 		if err != nil {
 			continue
 		}
-		seen := map[string]bool{}
-		// Offer one line per file per scan. Each subsequent edit needs a
-		// new approval if the preceding edit changed that file.
 		for i, line := range strings.Split(string(body), "\n") {
 			dir := RCPath(line, home)
 			if dir == "" {
@@ -92,7 +90,6 @@ func RCActionList(r model.Report, read ReadFile, home, removedRoot string) []mod
 				Risk: "medium", RequiresTTY: true, Reversible: true, ActiveNames: names,
 				Reasons: []string{fmt.Sprintf(messages.StaticPathSource, path, i+1), line},
 			})
-			break
 		}
 	}
 	return out

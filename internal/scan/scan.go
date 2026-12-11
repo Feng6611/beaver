@@ -603,14 +603,14 @@ func (s *Scanner) shell() {
 	sort.Strings(staticPaths)
 	for _, p := range staticPaths {
 		b := s.configs[p]
-		if !strings.HasSuffix(p, ".zshrc") && !strings.HasSuffix(p, ".zprofile") && !strings.HasSuffix(p, ".zshenv") {
+		if !strings.HasSuffix(p, ".zshrc") && !strings.HasSuffix(p, ".zprofile") && !strings.HasSuffix(p, ".zshenv") && !strings.HasSuffix(p, ".zlogin") {
 			continue
 		}
 		for i, line := range strings.Split(b, "\n") {
 			if strings.HasPrefix(strings.TrimSpace(line), "#") || !strings.Contains(line, "PATH") {
 				continue
 			}
-			line = strings.ReplaceAll(strings.ReplaceAll(line, "$HOME", s.Home), "~", s.Home)
+			line = strings.NewReplacer("${HOME}", s.Home, "$HOME", s.Home, "~", s.Home).Replace(line)
 			for _, d := range dirs {
 				if strings.Contains(line, d) && s.sources[d] == "" {
 					s.sources[d] = fmt.Sprintf(messages.StaticPathSource, p, i+1)
@@ -625,7 +625,7 @@ func (s *Scanner) shell() {
 func (s *Scanner) pathSourceLocations(dir string) []string {
 	paths := []string{}
 	for path := range s.configs {
-		if strings.HasSuffix(path, ".zshrc") || strings.HasSuffix(path, ".zprofile") || strings.HasSuffix(path, ".zshenv") || strings.HasSuffix(path, ".bash_profile") {
+		if strings.HasSuffix(path, ".zshrc") || strings.HasSuffix(path, ".zprofile") || strings.HasSuffix(path, ".zshenv") || strings.HasSuffix(path, ".zlogin") || strings.HasSuffix(path, ".bash_profile") {
 			paths = append(paths, path)
 		}
 	}
@@ -636,7 +636,7 @@ func (s *Scanner) pathSourceLocations(dir string) []string {
 			if strings.HasPrefix(strings.TrimSpace(line), "#") || !strings.Contains(line, "PATH") {
 				continue
 			}
-			line = strings.ReplaceAll(strings.ReplaceAll(line, "$HOME", s.Home), "~", s.Home)
+			line = strings.NewReplacer("${HOME}", s.Home, "$HOME", s.Home, "~", s.Home).Replace(line)
 			if strings.Contains(line, dir) {
 				out = append(out, fmt.Sprintf(messages.StaticPathSource, path, i+1))
 			}
@@ -674,7 +674,7 @@ func (s *Scanner) pathFacts() {
 	}
 }
 func (s *Scanner) loadConfigs() {
-	paths := []string{".nvm/alias/default", ".claude.json", "Library/Application Support/Claude/claude_desktop_config.json", ".cursor/mcp.json", ".codex/config.toml", "Library/Application Support/Code/User/settings.json", "Library/Application Support/Cursor/User/settings.json", ".zshrc", ".zprofile", ".zshenv", ".bash_profile"}
+	paths := []string{".nvm/alias/default", ".claude.json", "Library/Application Support/Claude/claude_desktop_config.json", ".cursor/mcp.json", ".codex/config.toml", "Library/Application Support/Code/User/settings.json", "Library/Application Support/Cursor/User/settings.json", ".zshrc", ".zprofile", ".zshenv", ".zlogin", ".bash_profile"}
 	for _, p := range paths {
 		q := filepath.Join(s.Home, p)
 		s.configs[q] = s.read(q)

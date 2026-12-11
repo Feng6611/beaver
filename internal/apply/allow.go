@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/Feng6611/muster/internal/model"
@@ -29,7 +30,11 @@ func Allowed(action string, argv []string, managers Managers) bool {
 			action == "upgrade-unit" && argv[1] == "upgrade" ||
 			action == "restore-unit" && argv[1] == "install"
 	case argv[0] == managers.Mas && trustedBin(argv[0], "mas"):
-		return action == "upgrade-unit" && len(argv) == 3 && argv[1] == "upgrade" && masID.MatchString(argv[2])
+		if action != "upgrade-unit" || len(argv) != 3 || argv[1] != "upgrade" || !masID.MatchString(argv[2]) {
+			return false
+		}
+		_, err := strconv.ParseUint(argv[2], 10, 63)
+		return err == nil
 	case len(argv) == 6 && argv[1] == "--prefix" && argv[4] == "--global":
 		prefix := argv[2]
 		if !filepath.IsAbs(prefix) || filepath.Clean(prefix) != prefix || strings.ContainsAny(prefix, ":\x00\r\n") ||

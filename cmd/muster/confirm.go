@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -34,20 +35,24 @@ func actionLabel(action model.Action) string {
 }
 
 func (x execution) confirm(actions []model.Action) (bool, error) {
-	fmt.Fprintln(x.out, report.TODO_ExecutionPlan)
+	var plan bytes.Buffer
+	fmt.Fprintln(&plan, report.TODO_ExecutionPlan)
 	prompt := !x.yes
 	for i, action := range actions {
 		reversible := report.TODO_Irreversible
 		if action.Reversible {
 			reversible = report.ReversibleBadge
 		}
-		fmt.Fprintf(x.out, "  %d  %s  [%s · %s]\n", i+1, actionLabel(action), action.Risk, reversible)
+		fmt.Fprintf(&plan, "  %d  %s  [%s · %s]\n", i+1, actionLabel(action), action.Risk, reversible)
 		for _, reason := range append(append([]string{}, action.Reasons...), action.TakesWithIt...) {
-			fmt.Fprintf(x.out, "     ↳ %s\n", report.SafeText(reason))
+			fmt.Fprintf(&plan, "     ↳ %s\n", report.SafeText(reason))
 		}
 		if len(action.Undo.Argv) > 1 && action.Undo.Argv[1] == "install" && strings.HasSuffix(action.Undo.Argv[0], "/brew") {
-			fmt.Fprintf(x.out, "     ↳ "+report.TODO_BrewReinstall+"\n", report.SafeText(action.Before.Version))
+			fmt.Fprintf(&plan, "     ↳ "+report.TODO_BrewReinstall+"\n", report.SafeText(action.Before.Version))
 		}
+	}
+	if _, err := plan.WriteTo(x.out); err != nil {
+		return false, errors.New(report.TODO_NoConfirmationOutput)
 	}
 	for _, action := range actions {
 		if action.Decision && (!x.force || !x.explicit[action.UnitID]) {
@@ -78,32 +83,43 @@ func (x execution) confirm(actions []model.Action) (bool, error) {
 }
 
 func (x execution) ask(prompt, expected string) bool {
-	fmt.Fprint(x.out, prompt)
+	if _, err := fmt.Fprint(x.out, prompt); err != nil {
+		return false
+	}
 	line, err := x.in.ReadString('\n')
 	return err == nil && strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r") == expected
 }
 
 func (x execution) run(actions []model.Action, refresh apply.Refresh) int {
+	_, code := x.runActions(actions, refresh)
+	return code
+}
+
+func (x execution) runActions(actions []model.Action, refresh apply.Refresh) ([]model.Action, int) {
 	if len(actions) == 0 {
 		fmt.Fprintln(x.out, report.TODO_NoActions)
-		return 0
+		return nil, 0
 	}
 	approved, err := x.confirm(actions)
 	if err != nil {
 		fmt.Fprintf(x.err, report.RuntimeError, err)
-		return 1
+		return nil, 1
 	}
-	done, failed, skipped := 0, 0, 0
+	completed := []model.Action{}
+	failed, skipped := 0, 0
 	undo := ""
 	if !approved {
 		skipped = len(actions)
 	} else {
 		for i, action := range actions {
+			if _, err := fmt.Fprintf(x.out, report.TODO_ExecutionProgress, i+1, len(actions), actionLabel(action)); err != nil {
+				return completed, x.fail(err)
+			}
 			record, err := x.engine.Apply(action, x.argv, refresh)
 			status := record.Status
 			switch {
 			case err == nil:
-				done++
+				completed = append(completed, action)
 				if record.Undo.Action != "" {
 					undo = record.ID
 				}
@@ -114,18 +130,18 @@ func (x execution) run(actions []model.Action, refresh apply.Refresh) int {
 				failed++
 				status = "failed"
 			}
-			fmt.Fprintf(x.out, report.TODO_ExecutionProgress, i+1, len(actions), actionLabel(action), status)
+			fmt.Fprintln(x.out, status)
 			if err != nil {
 				fmt.Fprintf(x.err, report.RuntimeError, report.SafeText(err.Error()))
 			}
 		}
 	}
-	fmt.Fprintf(x.out, report.TODO_ExecutionSummary, done, failed, skipped)
+	fmt.Fprintf(x.out, report.TODO_ExecutionSummary, len(completed), failed, skipped)
 	if undo != "" {
 		fmt.Fprintf(x.out, report.TODO_UndoNext, undo)
 	}
 	if failed > 0 || approved && skipped > 0 {
-		return 1
+		return completed, 1
 	}
-	return 0
+	return completed, 0
 }

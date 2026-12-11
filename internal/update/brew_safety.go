@@ -2,6 +2,8 @@ package update
 
 import (
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"path/filepath"
 	"slices"
 
@@ -57,6 +59,9 @@ func installedCaskSafe(c scan.Config, brewPath, token string) bool {
 // removal or reinstall and rejects cask artifacts that may run installers.
 func BrewOrigin(c scan.Config, argv []string) (origin, blocked string) {
 	path, verb, flag, token := argv[0], argv[1], argv[2], argv[3]
+	if !brewCacheSafe(c) {
+		return "", messages.TODO_UnverifiedTap
+	}
 	var view struct{ Formulae, Casks []brewInstalled }
 	res := c.Runner.Run(path, "info", "--json=v2", flag, token)
 	if res.Err != nil || res.TimedOut || json.Unmarshal([]byte(res.Stdout), &view) != nil {
@@ -86,4 +91,16 @@ func trusted(r run.Runner, path, tap, kind, token string) bool {
 		return false
 	}
 	return slices.Contains(grants["taps"], tap) || slices.Contains(grants[kind], tap+"/"+token)
+}
+
+func brewCacheSafe(c scan.Config) bool {
+	for current := filepath.Join(c.Home, "Library", "Caches", "muster", "homebrew"); ; current = filepath.Dir(current) {
+		real, err := c.FS.EvalSymlinks(current)
+		if err == nil {
+			return real == current
+		}
+		if !errors.Is(err, fs.ErrNotExist) || current == c.Home || current == filepath.Dir(current) {
+			return false
+		}
+	}
 }
