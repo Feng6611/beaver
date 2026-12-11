@@ -95,3 +95,24 @@ func TestNpmOutdatedResultStatus(t *testing.T) {
 		})
 	}
 }
+
+func TestBrewInstallRequestUsesReceiptEvidence(t *testing.T) {
+	for _, tc := range []struct {
+		name, installed  string
+		known, requested bool
+	}{
+		{"direct", `[{"installed_on_request":true}]`, true, true},
+		{"dependency", `[{"installed_on_request":false}]`, true, false},
+		{"any direct receipt", `[{"installed_on_request":false},{"installed_on_request":true}]`, true, true},
+		{"unknown receipt", `[{"installed_on_request":false},{}]`, false, false},
+		{"missing receipts", `[]`, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			meta := brewInstalled{Installed: []byte(tc.installed)}
+			got := meta.installedOnRequest()
+			if (got != nil) != tc.known || got != nil && *got != tc.requested {
+				t.Fatalf("installed on request = %v", got)
+			}
+		})
+	}
+}

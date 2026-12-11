@@ -46,15 +46,39 @@ type Managers struct {
 }
 
 type Update struct {
-	Name     string `json:"name"`
-	Kind     string `json:"kind"`
-	Scope    string `json:"scope,omitempty"`
-	UnitID   string `json:"unit_id"`
-	Path     string `json:"path,omitempty"`
-	Current  string `json:"current"`
-	Latest   string `json:"latest,omitempty"`
-	Tap      string `json:"tap,omitempty"`
-	Change   string `json:"change,omitempty"`
-	Blocked  string `json:"blocked,omitempty"`
-	Selected bool   `json:"selected"`
+	Name               string `json:"name"`
+	Kind               string `json:"kind"`
+	Scope              string `json:"scope,omitempty"`
+	UnitID             string `json:"unit_id"`
+	Path               string `json:"path,omitempty"`
+	Current            string `json:"current"`
+	Latest             string `json:"latest,omitempty"`
+	Tap                string `json:"tap,omitempty"`
+	Change             string `json:"change,omitempty"`
+	Blocked            string `json:"blocked,omitempty"`
+	Selected           bool   `json:"selected"`
+	InstalledOnRequest *bool  `json:"installed_on_request,omitempty"`
+}
+
+type UpdateGroup int
+
+const (
+	Upgradable UpdateGroup = iota
+	MajorUpdate
+	BlockedUpdate
+)
+
+func (u Update) Group() UpdateGroup {
+	switch {
+	case u.Blocked != "":
+		return BlockedUpdate
+	case u.Change == "major":
+		return MajorUpdate
+	default:
+		return Upgradable
+	}
+}
+
+func (u Update) DirectInstall() bool {
+	return u.Kind != "brew-formula" || u.InstalledOnRequest != nil && *u.InstalledOnRequest
 }

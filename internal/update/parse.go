@@ -37,6 +37,29 @@ func (i brewInstalled) shortName() string {
 	return i.Name
 }
 
+// A formula is a single unit even if several versions are installed. A
+// positive receipt proves it was requested, while a missing receipt flag
+// alone does not prove it was installed as a dependency.
+func (i brewInstalled) installedOnRequest() *bool {
+	var kegs []struct {
+		Requested *bool `json:"installed_on_request"`
+	}
+	if json.Unmarshal(i.Installed, &kegs) != nil || len(kegs) == 0 {
+		return nil
+	}
+	complete := true
+	for _, keg := range kegs {
+		if keg.Requested != nil && *keg.Requested {
+			return keg.Requested
+		}
+		complete = complete && keg.Requested != nil
+	}
+	if complete {
+		return kegs[0].Requested
+	}
+	return nil
+}
+
 func safePackageSegment(s string) bool {
 	return s != "" && s != "." && s != ".." && !strings.ContainsAny(s, "/\\\x00\r\n")
 }
@@ -96,6 +119,9 @@ func brew(r run.Runner, path string) ([]model.Update, bool) {
 			default:
 				meta := metadata[0]
 				u.Tap = meta.Tap
+				if input.kind == "brew-formula" {
+					u.InstalledOnRequest = meta.installedOnRequest()
+				}
 				switch {
 				case meta.Tap == "":
 					u.Blocked = messages.UnverifiedTap

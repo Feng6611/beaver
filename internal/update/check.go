@@ -2,6 +2,7 @@
 package update
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -19,11 +20,36 @@ import (
 )
 
 type Result struct {
-	Schema         int            `json:"schema"`
-	Status         string         `json:"scan_status"`
-	Updates        []model.Update `json:"updates"`
-	SkippedSources []string       `json:"skipped_sources"`
+	Schema                int            `json:"schema"`
+	Status                string         `json:"scan_status"`
+	Updates               []model.Update `json:"updates"`
+	SkippedSources        []string       `json:"skipped_sources"`
+	HiddenDependencies    int            `json:"hidden_dependencies,omitempty"`
+	HiddenUnknownInstalls int            `json:"hidden_unknown_installs,omitempty"`
 }
+
+// Visible folds Brew formulas without positive install-on-request evidence.
+// The underlying inventory stays available to explicit upgrade selection.
+func (r Result) Visible(all bool) Result {
+	if all {
+		return r
+	}
+	visible := make([]model.Update, 0, len(r.Updates))
+	for _, row := range r.Updates {
+		switch {
+		case row.DirectInstall():
+			visible = append(visible, row)
+		case row.InstalledOnRequest == nil:
+			r.HiddenUnknownInstalls++
+		default:
+			r.HiddenDependencies++
+		}
+	}
+	r.Updates = visible
+	return r
+}
+
+const cacheSchema = 2 // Formula observations include install-on-request evidence.
 
 type cacheEntry struct {
 	Time    time.Time      `json:"time"`
@@ -69,8 +95,8 @@ func Check(cfg scan.Config, engine apply.Engine, r model.Report, managers model.
 	}
 	current := cache{}
 	_ = json.Unmarshal(data, &current)
-	if current.Schema != 1 || current.Sources == nil {
-		current = cache{1, map[string]cacheEntry{}}
+	if current.Schema != cacheSchema || current.Sources == nil {
+		current = cache{cacheSchema, map[string]cacheEntry{}}
 	}
 	now := time.Now()
 	if engine.Now != nil {
@@ -173,7 +199,9 @@ func Check(cfg scan.Config, engine apply.Engine, r model.Report, managers model.
 		}
 	}
 	slices.SortStableFunc(result.Updates, func(a, b model.Update) int {
-		return strings.Compare(Group(a)+a.Name+a.UnitID, Group(b)+b.Name+b.UnitID)
+		return cmp.Or(cmp.Compare(a.Group(), b.Group()),
+			strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)),
+			strings.Compare(a.Name, b.Name), strings.Compare(a.UnitID, b.UnitID))
 	})
 	if persist && dirty && cacheErr == nil {
 		encoded, err := json.Marshal(current)
@@ -186,16 +214,6 @@ func Check(cfg scan.Config, engine apply.Engine, r model.Report, managers model.
 		}
 	}
 	return result, cacheErr
-}
-
-func Group(u model.Update) string {
-	if u.Blocked != "" {
-		return "3"
-	}
-	if u.Change == "major" {
-		return "2"
-	}
-	return "1"
 }
 
 func Source(u model.Update, m model.Managers) string {

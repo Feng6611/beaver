@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -28,24 +27,31 @@ func (x execution) checkUpdates(cfg scan.Config, live, persist bool) (model.Repo
 }
 
 func (x execution) outdated(cfg scan.Config, args []string) int {
-	refresh, jsonOutput := false, false
+	refresh, jsonOutput, all := false, false, false
 	for _, arg := range args {
 		switch arg {
 		case "--refresh":
 			refresh = true
 		case "--json":
 			jsonOutput = true
+		case "--all":
+			all = true
 		default:
 			return x.usage()
 		}
 	}
 	_, _, result := x.checkUpdates(cfg, refresh, true)
+	result = result.Visible(all)
 	if jsonOutput {
 		if err := json.NewEncoder(x.out).Encode(result); err != nil {
 			return x.fail(err)
 		}
 	} else {
-		x.printUpdates(result, false)
+		rows, opts := updateText(result)
+		opts.TTY = x.tty
+		if err := report.WriteUpdates(x.out, rows, opts); err != nil {
+			return x.fail(err)
+		}
 	}
 	return updateExit(result)
 }
@@ -57,57 +63,25 @@ func updateExit(result update.Result) int {
 	return 0
 }
 
-func (x execution) printUpdates(result update.Result, choosing bool) {
-	title := report.UpdateTitle
-	if result.Status == "partial" {
-		title += " · " + report.PartialBadge
-	}
-	fmt.Fprintln(x.out, title)
-	previous := ""
-	for i, item := range result.Updates {
-		group := update.Group(item)
-		if group != previous {
-			fmt.Fprintln(x.out, "  "+map[string]string{
-				"1": "✓ " + report.UpgradePlan,
-				"2": "! " + report.GroupDecide,
-				"3": "◆ " + report.SectionUpdatesBlocked,
-			}[group])
-			previous = group
-		}
-		name := report.SafeText(item.Name)
-		status := "·"
-		if choosing && item.Blocked == "" {
-			status = "[ ]"
-			if item.Selected {
-				status = "[x]"
-			}
-		}
-		versions := report.SafeText(item.Current)
-		if item.Latest != "" {
-			versions += " → " + report.SafeText(item.Latest)
-		}
-		fmt.Fprintf(x.out, "    %d  %s %s  %s  %s\n", i+1, status, name, versions, report.SafeText(item.UnitID))
-		if item.Blocked != "" {
-			reason := report.SafeText(item.Blocked)
-			if item.Blocked == report.TapUntrusted && x.tty && os.Getenv("NO_COLOR") == "" {
-				reason = "\x1b[31m" + reason + "\x1b[0m"
-			}
-			fmt.Fprintf(x.out, "       ↳ %s\n", reason)
+func updateText(result update.Result) ([]model.Update, report.UpdateTextOptions) {
+	opts := report.UpdateTextOptions{Partial: result.Status == "partial", SkippedSources: result.SkippedSources,
+		HiddenDependencies: result.HiddenDependencies, HiddenUnknownInstalls: result.HiddenUnknownInstalls}
+	rows := make([]model.Update, 0, len(result.Updates))
+	for _, row := range result.Updates {
+		if row.Kind == "nvm-node" {
+			opts.NvmVersions = append(opts.NvmVersions, row.Name)
+		} else {
+			rows = append(rows, row)
 		}
 	}
-	if len(result.Updates) == 0 {
-		fmt.Fprintln(x.out, report.NoUpdates)
-	}
-	for _, source := range result.SkippedSources {
-		fmt.Fprintf(x.out, report.UpdateSourceFailed+"\n", report.SafeText(source))
-	}
+	return rows, opts
 }
 
 func chooseUpgrade(result update.Result, only []string) ([]model.Update, error) {
 	chosen := []model.Update{}
 	if len(only) == 0 {
 		for _, item := range result.Updates {
-			if item.Selected && item.Blocked == "" && (item.Change == "minor" || item.Change == "patch") {
+			if item.DirectInstall() && item.Selected && item.Blocked == "" && (item.Change == "minor" || item.Change == "patch") {
 				chosen = append(chosen, item)
 			}
 		}
@@ -175,7 +149,11 @@ func (x execution) upgrade(cfg scan.Config, args []string) int {
 	}
 	actions := upgradeActions(rows, r, m)
 	if plan {
-		x.printUpdates(result, false)
+		display, opts := updateText(result.Visible(false))
+		opts.TTY = x.tty
+		if err := report.WriteUpdates(x.out, display, opts); err != nil {
+			return x.fail(err)
+		}
 		fmt.Fprintln(x.out, report.UpgradePlan, "·", report.PlanNoteNoExecution)
 		for i, action := range actions {
 			fmt.Fprintf(x.out, "  %d  %s  [%s · %s]\n", i+1, actionLabel(action), action.Risk, report.Irreversible)
@@ -236,17 +214,18 @@ func (x execution) interactiveUpdate(cfg scan.Config, args []string) int {
 		return x.fail(errors.New(report.UpdateNeedsTTY))
 	}
 	r, m, result := x.checkUpdates(cfg, true, false)
-	if r.ScanStatus == "partial" {
-		x.printUpdates(result, false)
-		return 11
-	}
-	defaults := make([]bool, len(result.Updates))
-	for i, entry := range result.Updates {
+	entries, opts := updateText(result.Visible(false))
+	opts.TTY = x.tty
+	opts.Choosing = r.ScanStatus != "partial"
+	defaults := make([]bool, len(entries))
+	for i, entry := range entries {
 		defaults[i] = entry.Selected
 	}
 	for {
-		x.printUpdates(result, true)
-		if !slices.ContainsFunc(result.Updates, func(u model.Update) bool { return u.Blocked == "" }) {
+		if err := report.WriteUpdates(x.out, entries, opts); err != nil {
+			return x.fail(err)
+		}
+		if !opts.Choosing || !slices.ContainsFunc(entries, func(u model.Update) bool { return u.Blocked == "" }) {
 			return updateExit(result)
 		}
 		fmt.Fprint(x.out, report.UpdateSelection)
@@ -259,8 +238,8 @@ func (x execution) interactiveUpdate(cfg scan.Config, args []string) int {
 			break
 		}
 		if line == "a" {
-			for i := range result.Updates {
-				result.Updates[i].Selected = defaults[i]
+			for i := range entries {
+				entries[i].Selected = defaults[i]
 			}
 			continue
 		}
@@ -268,7 +247,7 @@ func (x execution) interactiveUpdate(cfg scan.Config, args []string) int {
 		valid := true
 		for _, token := range strings.Fields(line) {
 			i, err := strconv.Atoi(token)
-			if err != nil || i < 1 || i > len(result.Updates) || result.Updates[i-1].Blocked != "" {
+			if err != nil || i < 1 || i > len(entries) || entries[i-1].Blocked != "" {
 				valid = false
 				break
 			}
@@ -279,11 +258,11 @@ func (x execution) interactiveUpdate(cfg scan.Config, args []string) int {
 			continue
 		}
 		for _, i := range indices {
-			result.Updates[i].Selected = !result.Updates[i].Selected
+			entries[i].Selected = !entries[i].Selected
 		}
 	}
 	rows := []model.Update{}
-	for _, row := range result.Updates {
+	for _, row := range entries {
 		if row.Selected {
 			rows = append(rows, row)
 		}

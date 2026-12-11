@@ -192,6 +192,8 @@ mutation was used for validation.
   manager's own write. Trash uses macOS exclusive rename and refuses an
   occupied destination or a cross-volume move.
 
+- `outdated` accepts npm exit 0 or 1 with a JSON object, folds Homebrew dependencies and formulas with unknown install requests by default, expands them with `--all`, and puts nvm versions in an unnumbered footer.
+
 ### Live acceptance after approval
 
 Use a disposable macOS account and packages that are safe to remove or update.

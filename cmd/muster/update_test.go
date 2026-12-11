@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"encoding/json"
 	"io/fs"
 	"path/filepath"
 	"slices"
@@ -14,6 +15,7 @@ import (
 	"github.com/Feng6611/muster/internal/apply"
 	"github.com/Feng6611/muster/internal/run"
 	"github.com/Feng6611/muster/internal/scan"
+	"github.com/Feng6611/muster/internal/update"
 )
 
 type versionFixtureFS struct {
@@ -62,9 +64,21 @@ func (r *fixtureUpdates) Run(_ string, args ...string) run.Result {
 		return run.Result{Stdout: "/opt/homebrew\n"}
 	case "outdated":
 		r.queries++
-		return run.Result{Stdout: `{"formulae":[{"name":"patch","installed_versions":["1.2.0"],"current_version":"1.2.1"},{"name":"major","installed_versions":["1.2.0"],"current_version":"2.0.0"}],"casks":[]}`}
+		return run.Result{Stdout: `{"formulae":[
+			{"name":"major","installed_versions":["1.2.0"],"current_version":"2.0.0"},
+			{"name":"pinned","installed_versions":["1.2.0"],"current_version":"1.2.1","pinned":true},
+			{"name":"patch","installed_versions":["1.2.0"],"current_version":"1.2.1"},
+			{"name":"zlib","installed_versions":["1.2.0"],"current_version":"1.3.0"},
+			{"name":"aom","installed_versions":["1.2.0"],"current_version":"1.3.0"},
+			{"name":"unknown-origin","installed_versions":["1.2.0"],"current_version":"1.3.0"}],"casks":[]}`}
 	case "info":
-		return run.Result{Stdout: `{"formulae":[{"name":"patch","tap":"homebrew/core"},{"name":"major","tap":"homebrew/core"}],"casks":[]}`}
+		return run.Result{Stdout: `{"formulae":[
+			{"name":"patch","tap":"homebrew/core","installed":[{"installed_on_request":true}]},
+			{"name":"major","tap":"homebrew/core","installed":[{"installed_on_request":true}]},
+			{"name":"pinned","tap":"homebrew/core","installed":[{"installed_on_request":true}]},
+			{"name":"aom","tap":"homebrew/core","installed":[{"installed_on_request":false}]},
+			{"name":"zlib","tap":"homebrew/core","installed":[{"installed_on_request":false}]},
+			{"name":"unknown-origin","tap":"homebrew/core","installed":[{}]}],"casks":[]}`}
 	default:
 		return run.Result{}
 	}
@@ -115,5 +129,64 @@ func TestOutdatedCacheAndRefresh(t *testing.T) {
 	cached := filepath.Join(cfg.Home, "Library", "Caches", "muster", "outdated.json")
 	if _, err := cfg.FS.Stat(cached); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestOutdatedExpandsDependencyInventoryOnlyWithAll(t *testing.T) {
+	cfg, x, _, out, errout := versionCLI(t)
+	cfg.Path = "/fixture/.nvm/versions/node/v22.22.1/bin"
+	cfg.FS.(versionFixtureFS).tree[strings.TrimPrefix(cfg.Path, "/")+"/node"] = &fstest.MapFile{Mode: 0755}
+	for _, all := range []bool{false, true} {
+		args := []string{"outdated"}
+		if all {
+			args = append(args, "--all")
+		}
+		out.Reset()
+		if code := runCLI(args, cfg, x); code != 0 {
+			t.Fatalf("code %d, out %s err %s", code, out, errout)
+		}
+		got := out.String()
+		if strings.Contains(got, "brew-formula:/") || strings.Contains(got, "nvm-node:") || !strings.Contains(got, "  brew  ") {
+			t.Fatalf("expected channel instead of IDs:\n%s", got)
+		}
+		if !(strings.Index(got, "patch") < strings.Index(got, "Major updates") &&
+			strings.Index(got, "Major updates") < strings.Index(got, "pinned") &&
+			strings.HasSuffix(got, "Managed by nvm; update with nvm.  v22.22.1\n")) {
+			t.Fatalf("wrong group or nvm note location:\n%s", got)
+		}
+		if all {
+			if !(strings.Index(got, "aom") >= 0 && strings.Index(got, "aom") < strings.Index(got, "patch") &&
+				strings.Index(got, "patch") < strings.Index(got, "unknown-origin") && strings.Index(got, "unknown-origin") < strings.Index(got, "zlib")) ||
+				strings.Contains(got, "folded") {
+				t.Fatalf("expanded order:\n%s", got)
+			}
+		} else if strings.Contains(got, "aom") || strings.Contains(got, "zlib") || strings.Contains(got, "unknown-origin") ||
+			!strings.Contains(got, "2 Homebrew dependencies folded.") {
+			t.Fatalf("dependency summary:\n%s", got)
+		}
+
+		out.Reset()
+		if code := runCLI(append(args, "--json"), cfg, x); code != 0 {
+			t.Fatalf("code %d, out %s err %s", code, out, errout)
+		}
+		var result update.Result
+		if err := json.Unmarshal(out.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+		if all && (len(result.Updates) != 7 || result.HiddenDependencies != 0) ||
+			!all && (len(result.Updates) != 4 || result.HiddenDependencies != 2 || result.HiddenUnknownInstalls != 1) {
+			t.Fatalf("all=%t unexpected JSON: %+v", all, result)
+		}
+	}
+}
+
+func TestUpdateNumberingMatchesVisibleChoices(t *testing.T) {
+	cfg, x, r, out, errout := versionCLI(t)
+	x.tty = true
+	x.in = bufio.NewReader(strings.NewReader("1 2\n\ny\n"))
+	cfg.Path = "/fixture/.nvm/versions/node/v22.22.1/bin"
+	cfg.FS.(versionFixtureFS).tree[strings.TrimPrefix(cfg.Path, "/")+"/node"] = &fstest.MapFile{Mode: 0755}
+	if code := runCLI([]string{"update"}, cfg, x); code != 0 || len(r.writes) != 1 || r.writes[0][3] != "major" {
+		t.Fatalf("code %d, commands %v\n%s\n%s", code, r.writes, out, errout)
 	}
 }

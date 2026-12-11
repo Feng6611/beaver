@@ -268,7 +268,7 @@ const (
 	NoActions            = "No actions to apply; nothing changed."
 	UndoNext             = "Next:  muster undo %s\n"
 	BrewReinstall        = "Homebrew may reinstall a different version. Original: %s."
-	UsagePhaseTwo        = "Usage:\n  muster list [--all] [--json]\n  muster why <cmd> [--json] [--trace-shell]\n  muster doctor [--json]\n  muster fix --plan [<cmd>] [--json]\n  muster fix [--yes]\n  muster remove <cmd> [--unit <id> | --all] [--force] [--yes]\n  muster outdated [--json] [--refresh]\n  muster upgrade --plan | --apply [--only <name>...] [--yes]\n  muster update\n  muster history [--json]\n  muster undo [<id>]\n  muster --version | --help\nExit codes: 0 ok, 1 error, 2 usage, 10 findings, 11 partial.\n"
+	UsagePhaseTwo        = "Usage:\n  muster list [--all] [--json]\n  muster why <cmd> [--json] [--trace-shell]\n  muster doctor [--json]\n  muster fix --plan [<cmd>] [--json]\n  muster fix [--yes]\n  muster remove <cmd> [--unit <id> | --all] [--force] [--yes]\n  " + TODO_OutdatedUsage + "\n  muster upgrade --plan | --apply [--only <name>...] [--yes]\n  muster update\n  muster history [--json]\n  muster undo [<id>]\n  muster --version | --help\nExit codes: 0 ok, 1 error, 2 usage, 10 findings, 11 partial.\n"
 	IncompleteWriteScan  = "Scan incomplete; review skipped sources before applying changes."
 	ShellEditWarning     = "PATH verification runs zsh startup files before and after each edit."
 	RCUnverified         = "Could not verify startup line in a clean zsh session."
@@ -304,4 +304,13 @@ const (
 	UnknownUnit          = "Unit %s not found in scanned command; nothing changed."
 	RemoveKept           = "Kept untouched: %s."
 	UpdateVersion        = "%s → %s (%s)"
+)
+
+// New outdated copy for editorial review.
+const (
+	TODO_OutdatedUsage         = "muster outdated [--all] [--json] [--refresh]"
+	TODO_UpdatesEligible       = "Upgradable"
+	TODO_UpdatesMajor          = "Major updates"
+	TODO_HiddenDependencies    = "%d Homebrew dependencies folded. Use --all to expand."
+	TODO_HiddenUnknownInstalls = "%d Homebrew formulas with unknown install requests folded. Use --all to expand."
 )

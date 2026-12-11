@@ -192,3 +192,44 @@ func TestColorRequiresTTYAndAbsentNoColor(t *testing.T) {
 		t.Fatal("TTY/stdout color gating")
 	}
 }
+
+func TestUpdateTextGolden(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	rows := []model.Update{
+		{Name: "@google/gemini-cli", Kind: "npm-global", UnitID: "npm-global:internal", Current: "0.20.0", Latest: "0.21.0", Change: "minor", Selected: true},
+		{Name: "jq", Kind: "brew-formula", UnitID: "brew-formula:internal", Current: "1.7.0", Latest: "1.7.1", Change: "patch", Selected: true},
+		{Name: "ripgrep", Kind: "brew-formula", Current: "14.0.0", Latest: "15.0.0", Change: "major"},
+		{Name: "Editor", Kind: "brew-cask", Current: "1.4.0", Latest: "1.5.0", Blocked: SelfUpdating},
+		{Name: "Pinned package", Kind: "brew-formula", Current: "1.0.0", Latest: "2.0.0", Blocked: BrewPinned},
+		{Name: "Viewer", Kind: "mas", Current: "3.0.0", Latest: "3.1.0", Blocked: MasPrivileges},
+		{Name: "widget", Kind: "brew-formula", Current: "1.0.0", Latest: "1.2.0", Blocked: TapUntrusted},
+	}
+	for _, tc := range []struct {
+		name     string
+		choosing bool
+	}{
+		{"outdated", false},
+		{"update_selection", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var b bytes.Buffer
+			opts := UpdateTextOptions{Choosing: tc.choosing, HiddenDependencies: 98, NvmVersions: []string{"v20.9.0", "v22.22.1"}}
+			if err := WriteUpdates(&b, rows, opts); err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join("../../testdata/golden", tc.name+".txt")
+			if *update {
+				if err := os.WriteFile(path, b.Bytes(), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			want, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(want, b.Bytes()) {
+				t.Fatalf("golden mismatch\n%s", b.String())
+			}
+		})
+	}
+}
