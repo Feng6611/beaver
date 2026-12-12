@@ -167,6 +167,11 @@ func (x execution) upgrade(cfg scan.Config, args []string) int {
 		}
 		_, _, result := x.checkUpdates(cfg, refresh, true)
 		result = result.Visible(all)
+		for _, name := range names {
+			if !slices.ContainsFunc(result.Updates, func(u model.Update) bool { return u.Name == name || u.UnitID == name }) {
+				return x.fail(fmt.Errorf(report.UpdateUnknownName, name))
+			}
+		}
 		result.Updates = slices.DeleteFunc(result.Updates, func(u model.Update) bool { return !slices.Contains(names, u.Name) && !slices.Contains(names, u.UnitID) })
 		if jsonOut {
 			if err := json.NewEncoder(x.out).Encode(result); err != nil {
@@ -194,6 +199,11 @@ func (x execution) upgrade(cfg scan.Config, args []string) int {
 	}
 	rows := []model.Update{}
 	skipped := false
+	for _, name := range names {
+		if !slices.ContainsFunc(result.Updates, func(u model.Update) bool { return u.Name == name || u.UnitID == name }) {
+			return x.fail(fmt.Errorf(report.UpdateUnknownName, name))
+		}
+	}
 	for _, item := range result.Updates {
 		if len(names) > 0 && !slices.Contains(names, item.Name) && !slices.Contains(names, item.UnitID) {
 			continue
