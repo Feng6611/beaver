@@ -96,7 +96,10 @@ const BrewDependentDetail = "installed formula dependency"
 
 // CLI help, version and runtime errors.
 const Help = "beaver v0.1.0 — read-only tool provenance\nUsage:\n  beaver list [--all] [--json]\n  beaver why <cmd> [--json] [--trace-shell]\n  beaver doctor [--json]\n  beaver fix --plan [<cmd>] [--json]\n  beaver --version | --help\nExit codes: 0 ok, 1 error, 2 usage, 10 findings, 11 partial.\nDefault scans never run scanned binaries or shell startup files.\n--trace-shell runs login shell startup files in a clean environment.\n"
-const Version = "beaver 0.1.0"
+
+var Version = "dev"
+
+const TODO_VersionFormat = "beaver %s\n"
 
 // LevelNames is used only for display; JSON keeps the original enum.
 var LevelNames = map[string]string{

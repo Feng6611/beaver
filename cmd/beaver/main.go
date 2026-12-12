@@ -24,7 +24,7 @@ func execute(args []string, out, errout io.Writer, cfg scan.Config) int {
 		return 0
 	}
 	if len(args) == 1 && args[0] == "--version" {
-		fmt.Fprintln(out, report.Version)
+		fmt.Fprintf(out, report.TODO_VersionFormat, report.Version)
 		return 0
 	}
 	usage := func() int { fmt.Fprint(errout, report.TODO_GlobalHelp); return 2 }

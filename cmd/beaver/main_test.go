@@ -160,3 +160,11 @@ func TestLegacyMusterProfileIsIgnored(t *testing.T) {
 		t.Fatalf("code=%d err=%s", code, &errout)
 	}
 }
+
+func TestVersionDefaultsToDev(t *testing.T) {
+	var out, errout bytes.Buffer
+	cfg := scan.Config{FS: emptyFS{}, Runner: emptyRunner{}, Home: "/fixture"}
+	if code := execute([]string{"--version"}, &out, &errout, cfg); code != 0 || out.String() != "beaver dev\n" {
+		t.Fatalf("code=%d out=%q err=%q", code, out.String(), errout.String())
+	}
+}
