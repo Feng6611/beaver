@@ -124,7 +124,7 @@ func (x execution) runActions(actions []model.Action, refresh apply.Refresh) ([]
 			case err == nil:
 				completed = append(completed, action)
 				if record.Undo.Action != "" {
-					undo = record.ID
+					undo = record.ID[:8]
 				}
 			case errors.Is(err, apply.ErrChanged):
 				skipped++
