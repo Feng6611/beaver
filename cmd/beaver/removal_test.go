@@ -142,3 +142,16 @@ func TestRemoveTTYSelectsShadowedLowRiskUnit(t *testing.T) {
 		t.Fatal(out.String())
 	}
 }
+
+func TestRemoveUnknownUnitReturnsOne(t *testing.T) {
+	cfg, x, runner, out, errout := versionCLI(t)
+	f := caskFixtureFS{cfg.FS.(versionFixtureFS)}
+	cfg.FS, x.engine.FS = f, f
+	cfg.Runner = removalFixtureRunner{artifacts: `[{"binary":["claude"]}]`}
+	cfg.Path = "/opt/homebrew/bin"
+	f.tree["opt/homebrew/bin/claude"] = &fstest.MapFile{Mode: 0755}
+	f.tree[strings.TrimPrefix(caskBinary, "/")] = &fstest.MapFile{Mode: 0755}
+	if code := runCLI([]string{"remove", "claude", "--unit", "not-a-unit", "--yes"}, cfg, x); code != 1 || len(runner.writes) != 0 {
+		t.Fatalf("code=%d writes=%v out=%s err=%s", code, runner.writes, out, errout)
+	}
+}
