@@ -556,6 +556,16 @@ func (p *textRenderer) plan(r model.Report) {
 	p.title(PlanTitle, PlanNoteNoExecution, r)
 	n := 0
 	for _, group := range []struct{ kind, title string }{{"trash-path", TODO_FixLinks}, {"rc-disable-line", TODO_FixPath}, {"uninstall-unit", TODO_FixUnits}} {
+		hasItems := false
+		for _, a := range r.Actions {
+			if a.Action == group.kind {
+				hasItems = true
+				break
+			}
+		}
+		if !hasItems {
+			continue
+		}
 		fmt.Fprintf(p, "\n  ✓ %s\n", group.title)
 		if group.kind == "trash-path" {
 			groups := map[string][]model.Action{}

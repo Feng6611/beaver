@@ -83,3 +83,28 @@ func TestFixPlanNumbersContinueAcrossGroups(t *testing.T) {
 		}
 	}
 }
+
+func TestFixPlanOmitsEmptyGroups(t *testing.T) {
+	cases := []struct {
+		actions []model.Action
+		present string
+		absent  []string
+	}{
+		{nil, "", []string{TODO_FixLinks, TODO_FixPath, TODO_FixUnits}},
+		{[]model.Action{{Action: "uninstall-unit", Command: "brew uninstall example"}}, TODO_FixUnits, []string{TODO_FixLinks, TODO_FixPath}},
+	}
+	for _, tc := range cases {
+		var out bytes.Buffer
+		if err := Write(&out, model.Report{ScanStatus: "complete", Actions: tc.actions}, "fix", false, false); err != nil {
+			t.Fatal(err)
+		}
+		if tc.present != "" && !strings.Contains(out.String(), tc.present) {
+			t.Fatal(out.String())
+		}
+		for _, v := range tc.absent {
+			if strings.Contains(out.String(), v) {
+				t.Fatalf("unexpected %s: %s", v, out.String())
+			}
+		}
+	}
+}
