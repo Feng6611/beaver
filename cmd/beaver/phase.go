@@ -20,7 +20,7 @@ import (
 )
 
 func (x execution) usage() int {
-	fmt.Fprint(x.err, report.TODO_GlobalHelp)
+	fmt.Fprint(x.err, report.GlobalHelp)
 	return 2
 }
 
@@ -33,13 +33,13 @@ func runCLI(args []string, cfg scan.Config, x execution) int {
 	if len(args) == 0 || args[0] == "--json" || args[0] == "--verbose" {
 		args = append([]string{"doctor"}, args...)
 	}
-	removed := map[string]string{"clean": report.TODO_RemovedClean, "outdated": report.TODO_RemovedOutdated, "update": report.TODO_RemovedUpdate, "history": report.TODO_RemovedHistory}
+	removed := map[string]string{"clean": report.RemovedClean, "outdated": report.RemovedOutdated, "update": report.RemovedUpdate, "history": report.RemovedHistory}
 	if hint := removed[args[0]]; hint != "" {
 		fmt.Fprintln(x.err, hint)
 		return 2
 	}
 	if len(args) == 2 && (args[1] == "--help" || args[1] == "-h") {
-		helps := map[string]string{"list": report.TODO_HelpList, "why": report.TODO_HelpWhy, "fix": report.TODO_HelpFix, "remove": report.TODO_HelpRemove, "upgrade": report.TODO_HelpUpgrade, "undo": report.TODO_HelpUndo}
+		helps := map[string]string{"list": report.HelpList, "why": report.HelpWhy, "fix": report.HelpFix, "remove": report.HelpRemove, "upgrade": report.HelpUpgrade, "undo": report.HelpUndo}
 		if help := helps[args[0]]; help != "" {
 			fmt.Fprint(x.out, help)
 			return 0
@@ -49,7 +49,7 @@ func runCLI(args []string, cfg scan.Config, x execution) int {
 		if len(args) != 2 {
 			return x.usage()
 		}
-		scripts := map[string]string{"bash": report.TODO_CompletionBash, "zsh": report.TODO_CompletionZsh, "fish": report.TODO_CompletionFish}
+		scripts := map[string]string{"bash": report.CompletionBash, "zsh": report.CompletionZsh, "fish": report.CompletionFish}
 		if script := scripts[args[1]]; script != "" {
 			fmt.Fprint(x.out, script)
 			return 0
@@ -75,7 +75,7 @@ func runCLI(args []string, cfg scan.Config, x execution) int {
 		}
 		for _, record := range records {
 			if record.Status == "pending" {
-				fmt.Fprintf(x.err, report.TODO_PendingHistory+"\n", record.ID, report.SafeText(record.Action))
+				fmt.Fprintf(x.err, report.PendingHistory+"\n", record.ID, report.SafeText(record.Action))
 			}
 			if cfg.RepairedPaths != nil && record.Status == "done" && record.Action == "rc-disable-line" && record.Undo.Action == "restore-rc" {
 				if dir := rules.RCPath(record.Undo.Original, cfg.Home); dir != "" {
@@ -328,7 +328,7 @@ func (x execution) remove(cfg scan.Config, args []string) int {
 	}
 	selected := rules.Targets(r, request.Target)
 	if len(selected) == 0 {
-		return x.fail(errors.New(report.TODO_RemoveNotFound))
+		return x.fail(errors.New(report.RemoveNotFound))
 	}
 	if request.Unit != "" && !selected[request.Unit] {
 		return x.fail(fmt.Errorf(report.UnknownUnit, request.Unit))
@@ -347,7 +347,7 @@ func (x execution) remove(cfg scan.Config, args []string) int {
 		}
 		for i, u := range units {
 			action, ok := byID[u.ID]
-			risk := report.TODO_RemoveUnavailable
+			risk := report.RemoveUnavailable
 			if ok {
 				risk = action.Risk
 			}
@@ -359,7 +359,7 @@ func (x execution) remove(cfg scan.Config, args []string) int {
 				fmt.Fprintf(x.out, "    ↳ %s\n", report.SafeText(reason))
 			}
 		}
-		fmt.Fprint(x.out, report.TODO_RemoveChoose)
+		fmt.Fprint(x.out, report.RemoveChoose)
 		line, err := x.in.ReadString('\n')
 		if err != nil {
 			return x.fail(err)
@@ -419,7 +419,7 @@ func (x execution) remove(cfg scan.Config, args []string) int {
 		fmt.Fprintf(x.out, report.ManualCleanup+"\n", request.Target)
 	}
 	if skipped {
-		fmt.Fprintln(x.err, report.TODO_RemoveSkipped)
+		fmt.Fprintln(x.err, report.RemoveSkipped)
 		return 11
 	}
 	return 0

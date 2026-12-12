@@ -28,7 +28,7 @@ func (e Engine) checkUndo(a model.Action) error {
 			return nil
 		}
 	}
-	return errors.New(messages.TODO_UndoUnavailable)
+	return errors.New(messages.UndoUnavailable)
 }
 
 // UndoEvidence inspects the recorded paths before confirmation and again under
@@ -103,5 +103,5 @@ func (e Engine) UndoEvidence(record model.HistoryEntry, r model.Report, m Manage
 		}
 		return identity, nil
 	}
-	return "", errors.New(messages.TODO_UndoUnavailable)
+	return "", errors.New(messages.UndoUnavailable)
 }

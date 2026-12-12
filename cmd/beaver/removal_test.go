@@ -170,7 +170,7 @@ func TestFixNonTTYExecutesLowAndSkipsPATH(t *testing.T) {
 	f.tree["fixture/.zshrc"] = &fstest.MapFile{Data: []byte("export PATH=\"$HOME/missing:$PATH\"\n")}
 	f.tree[caskMetadata+"2.1.274/20260926/Casks/claude-code.json"] = &fstest.MapFile{Data: []byte(`{}`)}
 	f.tree[caskMetadata+"INSTALL_RECEIPT.json"] = &fstest.MapFile{Data: []byte(`{"uninstall_flight_blocks":false,"uninstall_artifacts":[{"binary":["claude"]}]}`)}
-	if code := runCLI([]string{"fix", "--yes"}, cfg, x); code != 11 || len(runner.writes) != 1 || !strings.Contains(errout.String(), report.TODO_SkippedPath) {
+	if code := runCLI([]string{"fix", "--yes"}, cfg, x); code != 11 || len(runner.writes) != 1 || !strings.Contains(errout.String(), report.SkippedPath) {
 		t.Fatalf("code=%d writes=%v out=%s err=%s", code, runner.writes, out, errout)
 	}
 }

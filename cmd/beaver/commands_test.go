@@ -19,7 +19,7 @@ import (
 )
 
 func TestRemovedNamesGuidanceAndExit2(t *testing.T) {
-	for name, want := range map[string]string{"clean": report.TODO_RemovedClean, "outdated": report.TODO_RemovedOutdated, "update": report.TODO_RemovedUpdate, "history": report.TODO_RemovedHistory} {
+	for name, want := range map[string]string{"clean": report.RemovedClean, "outdated": report.RemovedOutdated, "update": report.RemovedUpdate, "history": report.RemovedHistory} {
 		var out, errout bytes.Buffer
 		x := execution{out: &out, err: &errout}
 		if code := runCLI([]string{name}, scan.Config{}, x); code != 2 || out.Len() != 0 || strings.TrimSpace(errout.String()) != want {
@@ -38,7 +38,7 @@ func TestOverviewDoctorAliasAndJSON(t *testing.T) {
 	}
 	a, ao, ae := run()
 	b, bo, be := run("doctor")
-	if a != b || ao != bo || ae != be || !strings.Contains(ao, report.TODO_OverviewEmpty) {
+	if a != b || ao != bo || ae != be || !strings.Contains(ao, report.OverviewEmpty) {
 		t.Fatalf("overview %d %q %q doctor %d %q %q", a, ao, ae, b, bo, be)
 	}
 	c, out, _ := run("--json")
@@ -74,7 +74,7 @@ func TestFixNonTTYYesSkipsPATHAndReturnsPartial(t *testing.T) {
 	cfg, x, runner, _, errout := versionCLI(t)
 	cfg.Path = "/fixture/missing"
 	cfg.FS.(versionFixtureFS).tree["fixture/.zshrc"] = &fstest.MapFile{Data: []byte("export PATH=\"$HOME/missing:$PATH\"\n")}
-	if code := runCLI([]string{"fix", "--yes", "--only", "path"}, cfg, x); code != 11 || len(runner.writes) != 0 || !strings.Contains(errout.String(), report.TODO_SkippedPath) {
+	if code := runCLI([]string{"fix", "--yes", "--only", "path"}, cfg, x); code != 11 || len(runner.writes) != 0 || !strings.Contains(errout.String(), report.SkippedPath) {
 		t.Fatalf("code=%d writes=%v err=%s", code, runner.writes, errout)
 	}
 }

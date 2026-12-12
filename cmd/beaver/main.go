@@ -20,14 +20,14 @@ var commandName = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_.+-]*$`)
 
 func execute(args []string, out, errout io.Writer, cfg scan.Config) int {
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
-		fmt.Fprint(out, report.TODO_GlobalHelp)
+		fmt.Fprint(out, report.GlobalHelp)
 		return 0
 	}
 	if len(args) == 1 && args[0] == "--version" {
-		fmt.Fprintf(out, report.TODO_VersionFormat, report.Version)
+		fmt.Fprintf(out, report.VersionFormat, report.Version)
 		return 0
 	}
-	usage := func() int { fmt.Fprint(errout, report.TODO_GlobalHelp); return 2 }
+	usage := func() int { fmt.Fprint(errout, report.GlobalHelp); return 2 }
 	if len(args) == 0 {
 		return usage()
 	}
@@ -100,7 +100,7 @@ func execute(args []string, out, errout io.Writer, cfg scan.Config) int {
 	}
 	r := scan.Scan(cfg)
 	if cmd == "why" && len(r.Tools) == 0 {
-		fmt.Fprintf(errout, report.TODO_WhyNotFound, report.SafeText(target))
+		fmt.Fprintf(errout, report.WhyNotFound, report.SafeText(target))
 	}
 	if cmd == "list" {
 		r.Findings = nil

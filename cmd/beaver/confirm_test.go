@@ -3,6 +3,8 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"fmt"
+	"github.com/Feng6611/beaver/internal/report"
 	"io"
 	"strings"
 	"testing"
@@ -60,7 +62,7 @@ func TestFixLinkGroupsConfirmIndependently(t *testing.T) {
 	if err != nil || !second {
 		t.Fatalf("second=%v err=%v", second, err)
 	}
-	if !strings.Contains(out.String(), "Docker.app  2 links") || !strings.Contains(out.String(), "Ollama.app  1 links") || strings.Contains(out.String(), "/home/bin/a") {
+	if !strings.Contains(out.String(), fmt.Sprintf(report.CleanLinkGroup, "Docker.app", 2)) || !strings.Contains(out.String(), fmt.Sprintf(report.CleanLinkGroup, "Ollama.app", 1)) || strings.Contains(out.String(), "/home/bin/a") {
 		t.Fatal(out.String())
 	}
 }

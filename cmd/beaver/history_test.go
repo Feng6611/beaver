@@ -60,7 +60,7 @@ func TestUndoYesUsesRecordedRisk(t *testing.T) {
 		wantCode                        int
 		wantMessage                     string
 	}{
-		{name: "low requires yes outside TTY", risk: "low", wantCode: 2, wantMessage: report.TODO_GlobalHelp},
+		{name: "low requires yes outside TTY", risk: "low", wantCode: 2, wantMessage: report.GlobalHelp},
 		{name: "low auto confirms latest", risk: "low", yes: true, explicitID: true, wantWrite: true},
 		{name: "low auto confirms named record", risk: "low", yes: true, explicitID: true, wantWrite: true},
 		{name: "medium refused outside TTY", risk: "medium", yes: true, explicitID: true, wantCode: 1, wantMessage: report.TTYOnly},
@@ -111,7 +111,7 @@ func TestUndoListJSONEmptyAndInvalidID(t *testing.T) {
 		t.Fatalf("%d %s %s", code, &out, &errout)
 	}
 	errout.Reset()
-	if code := runCLI([]string{"undo", "ffffffff", "--yes"}, scan.Config{}, x); code != 1 || !strings.Contains(errout.String(), report.TODO_UndoUnavailable) {
+	if code := runCLI([]string{"undo", "ffffffff", "--yes"}, scan.Config{}, x); code != 1 || !strings.Contains(errout.String(), report.UndoUnavailable) {
 		t.Fatalf("invalid ID %d %s", code, &errout)
 	}
 }
@@ -126,15 +126,15 @@ func TestUndoShortPrefixAmbiguityAndUndone(t *testing.T) {
 	f := historyFixture{tree: fstest.MapFS{"fixture/Library/Application Support/beaver/history.jsonl": {Data: []byte(data)}}}
 	var out, errout bytes.Buffer
 	x := execution{out: &out, err: &errout, engine: apply.Engine{Home: "/fixture", FS: f}}
-	if code := runCLI([]string{"undo", "abcdefab", "--yes"}, scan.Config{}, x); code != 1 || !strings.Contains(errout.String(), report.TODO_UndoAmbiguous) {
+	if code := runCLI([]string{"undo", "abcdefab", "--yes"}, scan.Config{}, x); code != 1 || !strings.Contains(errout.String(), report.UndoAmbiguous) {
 		t.Fatalf("ambiguous %d %s", code, &errout)
 	}
 	errout.Reset()
-	if code := runCLI([]string{"undo", one, "--yes"}, scan.Config{}, x); code != 1 || !strings.Contains(errout.String(), report.TODO_UndoUnavailable) {
+	if code := runCLI([]string{"undo", one, "--yes"}, scan.Config{}, x); code != 1 || !strings.Contains(errout.String(), report.UndoUnavailable) {
 		t.Fatalf("undone %d %s", code, &errout)
 	}
 	errout.Reset()
-	if code := runCLI([]string{"undo", "ffffffff", "--yes"}, scan.Config{}, x); code != 1 || !strings.Contains(errout.String(), report.TODO_UndoUnavailable) {
+	if code := runCLI([]string{"undo", "ffffffff", "--yes"}, scan.Config{}, x); code != 1 || !strings.Contains(errout.String(), report.UndoUnavailable) {
 		t.Fatalf("missing %d %s", code, &errout)
 	}
 }

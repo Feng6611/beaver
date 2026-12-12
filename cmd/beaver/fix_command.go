@@ -70,7 +70,7 @@ func (x execution) fixCommand(cfg scan.Config, args []string) int {
 	if plan {
 		r := scan.Scan(cfg)
 		if r.ScanStatus != "partial" && target != "" && !fixTargetFound(r, target) {
-			return x.fail(fmt.Errorf(report.TODO_FixNotFound, target))
+			return x.fail(fmt.Errorf(report.FixNotFound, target))
 		}
 		r.Actions = planner(r, scan.Managers(cfg, r))
 		if err := report.WriteWithOptions(x.out, r, "fix", report.TextOptions{Verbose: verbose, Home: cfg.Home}, json); err != nil {
@@ -80,7 +80,7 @@ func (x execution) fixCommand(cfg scan.Config, args []string) int {
 	}
 	x.stats = &executionStats{}
 	defer func() {
-		fmt.Fprintf(x.out, report.TODO_ExecutionSummary, x.stats.done, x.stats.failed, x.stats.skipped, x.stats.rolledBack)
+		fmt.Fprintf(x.out, report.ExecutionSummary, x.stats.done, x.stats.failed, x.stats.skipped, x.stats.rolledBack)
 	}()
 	if x.tty {
 		r, ok := x.scan(cfg)
@@ -88,7 +88,7 @@ func (x execution) fixCommand(cfg scan.Config, args []string) int {
 			return 11
 		}
 		if target != "" && !fixTargetFound(r, target) {
-			return x.fail(fmt.Errorf(report.TODO_FixNotFound, target))
+			return x.fail(fmt.Errorf(report.FixNotFound, target))
 		}
 		r.Actions = planner(r, scan.Managers(cfg, r))
 		if err := report.WriteWithOptions(x.out, r, "fix", report.TextOptions{Verbose: verbose, Home: cfg.Home}, false); err != nil {
@@ -101,7 +101,7 @@ func (x execution) fixCommand(cfg scan.Config, args []string) int {
 			return 11
 		}
 		if !fixTargetFound(r, target) {
-			return x.fail(fmt.Errorf(report.TODO_FixNotFound, target))
+			return x.fail(fmt.Errorf(report.FixNotFound, target))
 		}
 	}
 	skipped, skippedPath := false, false
@@ -160,7 +160,7 @@ func (x execution) fixCommand(cfg scan.Config, args []string) int {
 		}
 	}
 	if skippedPath {
-		fmt.Fprintln(x.err, report.TODO_SkippedPath)
+		fmt.Fprintln(x.err, report.SkippedPath)
 	}
 	if skipped {
 		return 11

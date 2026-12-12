@@ -107,13 +107,13 @@ func chooseUpgrade(result update.Result, only []string) ([]model.Update, error) 
 		for i, item := range result.Updates {
 			if item.UnitID == name || item.Name == name {
 				if index >= 0 {
-					return nil, fmt.Errorf(report.TODO_UpdateAmbiguous, name)
+					return nil, fmt.Errorf(report.UpdateAmbiguous, name)
 				}
 				index = i
 			}
 		}
 		if index < 0 {
-			return nil, fmt.Errorf(report.TODO_UpdateUnknownName, name)
+			return nil, fmt.Errorf(report.UpdateUnknownName, name)
 		}
 		item := result.Updates[index]
 		if item.Blocked != "" {
@@ -169,7 +169,7 @@ func (x execution) upgrade(cfg scan.Config, args []string) int {
 		result = result.Visible(all)
 		for _, name := range names {
 			if !slices.ContainsFunc(result.Updates, func(u model.Update) bool { return u.Name == name || u.UnitID == name }) {
-				return x.fail(fmt.Errorf(report.TODO_UpdateUnknownName, name))
+				return x.fail(fmt.Errorf(report.UpdateUnknownName, name))
 			}
 		}
 		result.Updates = slices.DeleteFunc(result.Updates, func(u model.Update) bool { return !slices.Contains(names, u.Name) && !slices.Contains(names, u.UnitID) })
@@ -201,7 +201,7 @@ func (x execution) upgrade(cfg scan.Config, args []string) int {
 	skipped := false
 	for _, name := range names {
 		if !slices.ContainsFunc(result.Updates, func(u model.Update) bool { return u.Name == name || u.UnitID == name }) {
-			return x.fail(fmt.Errorf(report.TODO_UpdateUnknownName, name))
+			return x.fail(fmt.Errorf(report.UpdateUnknownName, name))
 		}
 	}
 	for _, item := range result.Updates {
@@ -347,7 +347,7 @@ func (x execution) interactiveUpdate(cfg scan.Config, args []string) int {
 	entries, opts := updateText(result.Visible(false))
 	for _, name := range args {
 		if !slices.ContainsFunc(entries, func(u model.Update) bool { return u.Name == name || u.UnitID == name }) {
-			return x.fail(fmt.Errorf(report.TODO_UpdateUnknownName, name))
+			return x.fail(fmt.Errorf(report.UpdateUnknownName, name))
 		}
 	}
 	if len(args) > 0 {

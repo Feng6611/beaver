@@ -63,7 +63,7 @@ func TestRuntimeReviewAndDoctorShareUnitDecisions(t *testing.T) {
 	if err := report.WriteWithOptions(&out, r, "fix", opts, false); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), report.TODO_FixReview) {
+	if !strings.Contains(out.String(), report.FixReview) {
 		t.Fatalf("missing remove guidance: %s", out.String())
 	}
 

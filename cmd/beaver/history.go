@@ -91,7 +91,7 @@ func (x execution) undo(cfg scan.Config, args []string) int {
 	}
 	if len(records) == 0 {
 		if id != "" {
-			return x.fail(errors.New(report.TODO_UndoUnavailable))
+			return x.fail(errors.New(report.UndoUnavailable))
 		}
 		fmt.Fprintln(x.out, report.HistoryEmpty)
 		return 0
@@ -100,7 +100,7 @@ func (x execution) undo(cfg scan.Config, args []string) int {
 		for i, r := range records {
 			fmt.Fprintf(x.out, "  %d  %s  %s\n", i+1, r.ID[:8], report.SafeText(r.Action))
 		}
-		fmt.Fprint(x.out, report.TODO_UndoChoose)
+		fmt.Fprint(x.out, report.UndoChoose)
 		line, err := x.in.ReadString('\n')
 		if err != nil {
 			return x.fail(err)
@@ -125,14 +125,14 @@ func (x execution) undo(cfg scan.Config, args []string) int {
 		for n, r := range records {
 			if strings.HasPrefix(r.ID, id) {
 				if i >= 0 {
-					return x.fail(errors.New(report.TODO_UndoAmbiguous))
+					return x.fail(errors.New(report.UndoAmbiguous))
 				}
 				i = n
 			}
 		}
 	}
 	if i < 0 || records[i].Status != "done" || records[i].Undo.Action == "" {
-		return x.fail(errors.New(report.TODO_UndoUnavailable))
+		return x.fail(errors.New(report.UndoUnavailable))
 	}
 	record := records[i]
 	if err := x.engine.MigrateState(); err != nil {
@@ -145,7 +145,7 @@ func (x execution) undo(cfg scan.Config, args []string) int {
 	}
 	i = slices.IndexFunc(records, func(r model.HistoryEntry) bool { return r.ID == record.ID })
 	if i < 0 || records[i].Status != "done" {
-		return x.fail(errors.New(report.TODO_UndoUnavailable))
+		return x.fail(errors.New(report.UndoUnavailable))
 	}
 	record = records[i]
 	regenerate := func(_ model.Action) (model.Action, model.Managers, error) {

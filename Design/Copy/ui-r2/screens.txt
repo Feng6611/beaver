@@ -1,0 +1,67 @@
+Overview                                                                  56 findings · 1957 scanned
+
+  Multiple units
+    pymupdf        3 units   ● pip-script unknown       ✓ 1 removable
+    gemini         2 units   ● npm 0.39.1               ✓ 1 removable
+    node +3        4 units   ● nvm 22.22.1              ! 3 review
+    pip3           3 units   ● brew 3.13.1              ! 1 review  ◆ 2
+    pip3.10        3 units   ● pip-script unknown       ! 1 review
+    python3        3 units   ● brew 3.13.1              ! 1 review  ◆ 2
+    idle3 +2       2 units   ● brew 3.13.1              ! 1 review  ◆ 1
+    python3.10 +4  2 units   ● brew 3.10.16             ! 1 review
+    · 18 more tools  (--all to expand)
+
+  PATH
+    ! /Applications/Docker.app  12 links
+    ! /Applications/Nowledge Mem.app  2 links
+    ! /Applications/Ollama.app  1 links
+    ! /Applications/Paseo.app  1 links
+    ! /Applications/Trae.app  1 links
+    ! /Applications/Windsurf.app  1 links
+    ! ~/.hermes/hermes-agent/venv/bin  1 links
+    ! ~/.nvm/versions/node/v20.9.0/lib/node_modules/@openai/codex/bin  1 links
+    ! ~/.nvm/versions/node/v22.22.1/lib/node_modules/@googleworkspace/cli  1 links
+    · ~/.local/bin  fixed (new shell)
+    · /usr/bin/python  fixed (new shell)
+    · 1 missing system paths  (--verbose to list)
+
+  Next:  beaver fix --plan  ·  beaver why <cmd>
+
+fix --plan                                                                 dry run — nothing changed
+
+  ✓ Broken links
+    1  /Applications/Docker.app  12 links
+    2  /Applications/Nowledge Mem.app  2 links
+    3  /Applications/Ollama.app  1 links
+    4  /Applications/Paseo.app  1 links
+    5  /Applications/Trae.app  1 links
+    6  /Applications/Windsurf.app  1 links
+    7  ~/.hermes/hermes-agent/venv/bin  1 links
+    8  ~/.nvm/versions/node/v20.9.0/lib/node_modules/@openai/codex/bin  1 links
+    9  ~/.nvm/versions/node/v22.22.1/lib/node_modules/@googleworkspace/cli  1 links
+
+  ✓ Redundant units
+    10  /opt/homebrew/bin/brew uninstall --formula pymupdf
+    11  ~/.nvm/versions/node/v20.9.0/bin/npm --prefix ~/.nvm/versions/node/v20.9.0 uninstall --global @google/gemini-cli
+
+  · Review other units with beaver remove <cmd>.
+
+list                                                                           788 tools · by source
+
+  Sources
+    app-bundle 5 · brew cask 1 · brew 1216 · manual 117 · npm 44 · nvm 3 · pip-script 57 · pkg 1 · system 1189
+
+  2to3  3 copies
+  ● /Library/Frameworks/Pyt…k/Versions/3.10/bin/2to3  3.10.4        manual      active
+
+  2to3-3.10  5 copies
+  ● /opt/homebrew/bin/2to3-3.10                       3.10.16       brew        active
+
+  2to3-3.11  2 copies
+
+Execution history
+  a0870039  2026-12-11T10:39:36.247577Z  done  rc-disable-line
+    ↳ ~/.zshrc
+  33b727a0  2026-12-11T10:39:26.762815Z  done  rc-disable-line
+    ↳ ~/.zshrc
+  62bef952  2026-12-11T10:39:17.536315Z  done  rc-disable-line

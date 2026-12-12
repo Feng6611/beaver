@@ -99,7 +99,7 @@ const Help = "beaver v0.1.0 — read-only tool provenance\nUsage:\n  beaver list
 
 var Version = "dev"
 
-const TODO_VersionFormat = "beaver %s\n"
+const VersionFormat = "beaver %s\n"
 
 // LevelNames is used only for display; JSON keeps the original enum.
 var LevelNames = map[string]string{
@@ -255,7 +255,6 @@ const (
 	WriteRejected        = "Write action rejected; nothing changed: %s."
 	StateUnsafe          = "Path outside allowed write boundary, left untouched: %s."
 	HistoryInvalid       = "Malformed history record at line %d; no changes made."
-	PendingHistory       = "Previous execution interrupted: %s (%s).  Next:  beaver history"
 	Revalidate           = "System state changed since plan; nothing applied."
 	ManagerFailed        = "%s failed: %w"
 	ExecutionPlan        = "Execution plan"
@@ -266,7 +265,6 @@ const (
 	NoConfirmationOutput = "Could not display execution plan; nothing changed."
 	RequireForce         = "Unit %s requires explicit --unit and --force; nothing changed."
 	ExecutionProgress    = "[%d/%d] %s … "
-	ExecutionSummary     = "%d done · %d failed · %d skipped\n"
 	Irreversible         = "irreversible"
 	NoActions            = "No actions to apply; nothing changed."
 	UndoNext             = "Next:  beaver undo %s\n"
@@ -283,7 +281,6 @@ const (
 	RemoveUnsupported    = "No supported uninstaller for %s (%s); unit left untouched."
 	HistoryTitle         = "Execution history"
 	HistoryEmpty         = "No execution records."
-	UndoUnavailable      = "No matching reversible record; nothing changed.  Next:  beaver history"
 	UndoConflict         = "Current state conflicts with recorded undo; nothing changed: %s."
 	UndoLineOnly         = "Startup file changed since edit; undo restores only the marked line."
 	UpdateTitle          = "Available updates"
@@ -299,8 +296,6 @@ const (
 	MasPrivileges        = "Blocked: mas may prompt for elevated privileges; update via App Store."
 	BrewPinned           = "Pinned by Homebrew."
 	UpdateInUse          = "Running, referenced, or has dependent units."
-	UpdateUnknownName    = "No matching update entry for %s; nothing changed.  Next:  beaver outdated"
-	UpdateAmbiguous      = "Multiple updates match %s; nothing changed.  Next:  beaver outdated"
 	UpdateSourceFailed   = "Could not check updates from %s; source skipped."
 	CacheUnavailable     = "Update cache unavailable; continuing without cache: %s."
 	CaskInstaller        = "Cask installer artifacts require manual review."
@@ -325,55 +320,55 @@ const (
 
 const FixedNeedsNewShell = "fixed (new shell)"
 
-const TODO_CleanTitle = "Clean preview"
-const TODO_CleanBroken = "Broken link"
-const TODO_CleanBrew = "Broken link managed by Homebrew. Next: brew cleanup"
-const TODO_CleanNPM = "Broken link managed by npm. Next: %s"
-const TODO_CleanMissing = "Missing PATH directory"
+const CleanTitle = "Links and PATH"
+const CleanBroken = "Broken link"
+const CleanBrew = "Broken link managed by Homebrew. Next:  brew cleanup"
+const CleanNPM = "Broken link managed by npm. Next:  %s"
+const CleanMissing = "Missing PATH directory"
 
-const TODO_CleanSummary = "%d actions available"
-const TODO_CleanLinks = "Broken links"
-const TODO_CleanLinkGroup = "%s  %d links"
-const TODO_CleanRC = "Missing PATH declarations"
-const TODO_CleanManaged = "Managed links"
-const TODO_CleanSystem = "%d missing system PATH directories (--verbose to list)"
-const TODO_CleanUnknown = "Other missing PATH directories"
+const CleanSummary = "actions: %d"
+const CleanLinks = "Broken links"
+const CleanLinkGroup = "%s  links: %d"
+const CleanRC = "Missing PATH declarations"
+const CleanManaged = "Managed links"
+const CleanSystem = "missing system PATH entries: %d (--verbose to list)"
+const CleanUnknown = "Other missing PATH directories"
 
-const TODO_RemovedClean = "Use beaver fix --only links,path."
-const TODO_RemovedOutdated = "Use beaver upgrade --plan."
-const TODO_RemovedUpdate = "Use beaver upgrade."
-const TODO_RemovedHistory = "Use beaver undo --list."
-const TODO_OverviewEmpty = "Use beaver list to browse tools."
-const TODO_GlobalHelp = "Beaver inspects and manages command-line tools.\nUsage: beaver [--verbose|--json] or beaver <command> [options]\n\nInspect:\n  list    List tools\n  why     Explain a tool\nOrganize:\n  fix     Fix findings\n  remove  Remove a unit\nUpgrade and undo:\n  upgrade Upgrade tools\n  undo    Undo an action\n\nOptions: --json, --help, --version\nExit codes:\n  0 success\n  1 error\n  2 usage\n  10 findings\n  11 partial\n\nOther: completion zsh|bash|fish\nExamples: beaver; beaver why node; beaver fix --plan\n"
-const TODO_HelpList = "Usage: beaver list [--source NAME] [--all] [--json]\nList installed tools.\nFlags: --source NAME, --all, --json\nExample: beaver list --all\n"
-const TODO_HelpWhy = "Usage: beaver why <cmd> [--all] [--trace-shell] [--json]\nExplain a tool.\nFlags: --all, --trace-shell, --json\nExample: beaver why node\n"
-const TODO_HelpFix = "Usage: beaver fix [<cmd>] [--only links|path|units] [--plan] [--yes] [--verbose] [--json]\nOrganize tool installations.\nFlags: --only, --plan, --yes, --verbose, --json\nExample: beaver fix --plan\n"
-const TODO_HelpRemove = "Usage: beaver remove <cmd> [--unit ID|--all] [--force] [--plan] [--yes] [--json]\nRemove an installation unit.\nFlags: --unit, --all, --force, --plan, --yes, --json\nExample: beaver remove node --plan\n"
-const TODO_HelpUpgrade = "Usage: beaver upgrade [<name>...] [--plan] [--all] [--refresh] [--yes] [--json]\nInspect or upgrade tools.\nFlags: --plan, --all, --refresh, --yes, --json\nExample: beaver upgrade --plan\n"
-const TODO_HelpUndo = "Usage: beaver undo [<id>|last] [--list] [--yes] [--json]\nInspect or undo actions.\nFlags: --list, --yes, --json\nExample: beaver undo --list\n"
-const TODO_FixLinks = "Broken links"
-const TODO_FixPath = "PATH declarations"
-const TODO_FixUnits = "Redundant units"
-const TODO_SkippedPath = "PATH changes require a terminal."
+const RemovedClean = "Command removed. Next:  beaver fix --only links,path"
+const RemovedOutdated = "Command removed. Next:  beaver upgrade --plan"
+const RemovedUpdate = "Command removed. Next:  beaver upgrade"
+const RemovedHistory = "Command removed. Next:  beaver undo --list"
+const OverviewEmpty = "No findings. Next:  beaver list"
+const GlobalHelp = "Beaver inspects and manages command-line tools.\nUsage: beaver [--verbose|--json] or beaver <command> [options]\n\nInspect:\n  list     List installed tools\n  why      Inspect a tool's copies, units, and PATH\nOrganize:\n  fix      Fix links, PATH, and redundant units\n  remove   Remove an installation unit\nUpgrade and undo:\n  upgrade  Inspect or upgrade tools\n  undo     Inspect or undo past actions\n\nOptions: --json, --help, --version\nExit codes:\n  0   success\n  1   error\n  2   usage\n  10  findings\n  11  partial\n\nOther: completion zsh|bash|fish\nExamples: beaver; beaver why node; beaver fix --plan\n"
+const HelpList = "Usage: beaver list [--source NAME] [--all] [--json]\nList installed tools.\nFlags: --source NAME, --all, --json\nExample: beaver list --all\n"
+const HelpWhy = "Usage: beaver why <cmd> [--all] [--trace-shell] [--json]\nInspect a tool's copies, units, and PATH.\nFlags: --all, --trace-shell, --json\nExample: beaver why node\n"
+const HelpFix = "Usage: beaver fix [<cmd>] [--only links|path|units] [options]\nFix broken links, PATH declarations, and redundant units.\nFlags: --only, --plan, --yes, --verbose, --json\nExample: beaver fix --plan\n"
+const HelpRemove = "Usage: beaver remove <cmd> [--unit ID|--all] [--force] [--plan] [--yes] [--json]\nRemove an installation unit.\nFlags: --unit, --all, --force, --plan, --yes, --json\nExample: beaver remove node --plan\n"
+const HelpUpgrade = "Usage: beaver upgrade [<name>...] [--plan] [options]\nInspect or upgrade tools.\nFlags: --plan, --all, --refresh, --yes, --json\nExample: beaver upgrade --plan\n"
+const HelpUndo = "Usage: beaver undo [<id>|last] [--list] [--yes] [--json]\nInspect or undo actions.\nFlags: --list, --yes, --json\nExample: beaver undo --list\n"
+const FixLinks = "Broken links"
+const FixPath = "PATH declarations"
+const FixUnits = "Redundant units"
+const SkippedPath = "PATH changes require a terminal."
 
-const TODO_UndoChoose = "Choose an operation (q to cancel): "
-const TODO_UndoAmbiguous = "History ID prefix is ambiguous."
+const UndoChoose = "Choose an operation (q to cancel): "
+const UndoAmbiguous = "Action ID prefix is ambiguous."
 
-const TODO_ListCopies = "%d copies"
+const ListCopies = "copies: %d"
 
-const TODO_RemoveChoose = "Choose a unit number (q to cancel): "
-const TODO_RemoveSkipped = "Some units were not eligible for this operation."
-const TODO_RemoveNotFound = "No matching tool found."
+const RemoveChoose = "Choose a unit number (q to cancel): "
+const RemoveSkipped = "Some units were not eligible for this operation."
+const RemoveNotFound = "No matching tool found."
 
-const TODO_FixTrash = "Move link to Trash: %s"
-const TODO_FixRCAction = "Disable PATH declaration: %s:%d"
-const TODO_FixReview = "Review other units with beaver remove <cmd>."
+const FixTrash = "Move link to Trash: %s"
+const FixRCAction = "Disable PATH declaration: %s:%d"
+const FixReview = "Other units need review. Next:  beaver remove <cmd>"
 
-const TODO_RemoveUnavailable = "unavailable"
+const RemoveUnavailable = "unavailable"
 
-const TODO_UnitID = "unit: %s"
+const UnitID = "unit: %s"
 
-const TODO_CompletionBash = `# beaver bash completion
+const CompletionBash = `# beaver bash completion
 _beaver_complete() {
   local current="${COMP_WORDS[COMP_CWORD]}" previous="${COMP_WORDS[COMP_CWORD-1]}" command="${COMP_WORDS[1]}" words=""
   if (( COMP_CWORD == 1 )); then
@@ -398,7 +393,7 @@ _beaver_complete() {
 }
 complete -F _beaver_complete beaver
 `
-const TODO_CompletionZsh = `#compdef beaver
+const CompletionZsh = `#compdef beaver
 _beaver() {
   local -a candidates
   if (( CURRENT == 2 )); then
@@ -423,7 +418,7 @@ _beaver() {
 }
 compdef _beaver beaver
 `
-const TODO_CompletionFish = `# beaver fish completion
+const CompletionFish = `# beaver fish completion
 complete -c beaver -f -n 'not __fish_seen_subcommand_from list why fix remove upgrade undo completion' -a 'list why fix remove upgrade undo completion'
 complete -c beaver -n 'not __fish_seen_subcommand_from list why fix remove upgrade undo completion' -l help -l version -l json -l verbose
 complete -c beaver -n '__fish_seen_subcommand_from list' -l help -l all -l json
@@ -438,13 +433,13 @@ complete -c beaver -n '__fish_seen_subcommand_from undo' -l help -l list -l yes 
 complete -c beaver -n '__fish_seen_subcommand_from completion' -a 'zsh bash fish'
 `
 
-const TODO_FixNotFound = "No matching tool or broken link: %s"
+const FixNotFound = "No matching tool or broken link: %s"
 
-const TODO_WhyNotFound = "Tool not found: %s\n"
+const WhyNotFound = "Tool not found: %s\n"
 
-const TODO_PendingHistory = "Previous execution interrupted: %s (%s). Next: beaver undo --list"
-const TODO_UndoUnavailable = "No matching reversible record. Next: beaver undo --list"
-const TODO_UpdateUnknownName = "No matching update entry for %s. Next: beaver upgrade --plan"
-const TODO_UpdateAmbiguous = "Multiple updates match %s. Next: beaver upgrade --plan"
-const TODO_ExecutionSummary = "%d done · %d failed · %d skipped · %d rolled back\n"
-const TODO_OverviewTitle = "Overview"
+const PendingHistory = "Previous execution interrupted: %s (%s). Next:  beaver undo --list"
+const UndoUnavailable = "No matching reversible record. Next:  beaver undo --list"
+const UpdateUnknownName = "No matching upgrade entry for %s. Next:  beaver upgrade --plan"
+const UpdateAmbiguous = "Multiple upgrades match %s. Next:  beaver upgrade --plan"
+const ExecutionSummary = "%d done · %d failed · %d skipped · %d rolled back\n"
+const OverviewTitle = "Overview"

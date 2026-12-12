@@ -24,7 +24,7 @@ func TestBashCompletionIsScopedToCommandAndOptionValues(t *testing.T) {
 		{"list", "--source", "", []string{"system", "brew", "npm"}, []string{"--json"}},
 	} {
 		t.Run(tc.command+tc.previous, func(t *testing.T) {
-			script := report.TODO_CompletionBash + fmt.Sprintf("\nCOMP_WORDS=(beaver %q %q %q); COMP_CWORD=3; _beaver_complete; printf '%%s\\n' \"${COMPREPLY[@]}\"\n", tc.command, tc.previous, tc.current)
+			script := report.CompletionBash + fmt.Sprintf("\nCOMP_WORDS=(beaver %q %q %q); COMP_CWORD=3; _beaver_complete; printf '%%s\\n' \"${COMPREPLY[@]}\"\n", tc.command, tc.previous, tc.current)
 			cmd := exec.Command("/bin/bash", "--noprofile", "--norc", "-c", script)
 			cmd.Env = []string{"PATH=/nonexistent", "HOME=/fixture"}
 			output, err := cmd.CombinedOutput()
@@ -54,7 +54,7 @@ func containsWord(words []string, word string) bool {
 	return false
 }
 func TestZshAndFishCompletionScopeAndNoScan(t *testing.T) {
-	for _, shell := range []struct{ name, script string }{{"zsh", report.TODO_CompletionZsh}, {"fish", report.TODO_CompletionFish}} {
+	for _, shell := range []struct{ name, script string }{{"zsh", report.CompletionZsh}, {"fish", report.CompletionFish}} {
 		if strings.Contains(shell.script, "beaver list") || strings.Contains(shell.script, "--json |") {
 			t.Fatalf("%s completion scans", shell.name)
 		}
@@ -65,13 +65,13 @@ func TestZshAndFishCompletionScopeAndNoScan(t *testing.T) {
 		}
 	}
 	cmd := exec.Command("/bin/zsh", "-n")
-	cmd.Stdin = strings.NewReader(report.TODO_CompletionZsh)
+	cmd.Stdin = strings.NewReader(report.CompletionZsh)
 	cmd.Env = []string{"HOME=/fixture", "PATH=/nonexistent"}
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("zsh syntax: %s %v", out, err)
 	}
 	for _, entry := range []string{"__fish_seen_subcommand_from list' -l source", "__fish_seen_subcommand_from why' -l help -l all -l trace-shell", "__fish_seen_subcommand_from remove' -l unit"} {
-		if !strings.Contains(report.TODO_CompletionFish, entry) {
+		if !strings.Contains(report.CompletionFish, entry) {
 			t.Errorf("missing fish context %q", entry)
 		}
 	}
@@ -82,7 +82,7 @@ func TestZshCompletionIsScopedToCommand(t *testing.T) {
 		command       string
 		want, notWant string
 	}{{"list", "--source", "--unit"}, {"why", "--trace-shell", "--refresh"}, {"remove", "--unit", "--source"}, {"upgrade", "--refresh", "--unit"}, {"undo", "--list", "--force"}} {
-		script := "compdef() { :; }; compadd() { shift; print -l -- \"$@\"; }\n" + report.TODO_CompletionZsh + fmt.Sprintf("\nwords=(beaver %s --); CURRENT=3; _beaver\n", tc.command)
+		script := "compdef() { :; }; compadd() { shift; print -l -- \"$@\"; }\n" + report.CompletionZsh + fmt.Sprintf("\nwords=(beaver %s --); CURRENT=3; _beaver\n", tc.command)
 		cmd := exec.Command("/bin/zsh", "-f", "-c", script)
 		cmd.Env = []string{"PATH=/nonexistent", "HOME=/fixture"}
 		out, err := cmd.CombinedOutput()

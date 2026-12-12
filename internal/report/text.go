@@ -177,7 +177,7 @@ func (p *textRenderer) copy(c model.Copy, evidence bool) {
 	}
 	unitText := ""
 	if evidence && c.UnitID != "" {
-		unitText = "  " + fmt.Sprintf(TODO_UnitID, clean(c.UnitID))
+		unitText = "  " + fmt.Sprintf(UnitID, clean(c.UnitID))
 	}
 	pathWidth := max(3, p.width-4-(2+12+2+chWidth+2+11+2+utf8.RuneCountInString(RunningBadge))-utf8.RuneCountInString(unitText))
 	path := p.path(c.Path, pathWidth)
@@ -385,7 +385,7 @@ func (p *textRenderer) list(r model.Report) {
 		}
 		fmt.Fprintf(p, "\n  %s", clean(t.Name))
 		if len(copies) > 1 {
-			fmt.Fprintf(p, "  "+TODO_ListCopies, len(copies))
+			fmt.Fprintf(p, "  "+ListCopies, len(copies))
 		}
 		fmt.Fprintln(p)
 		if p.All {
@@ -465,10 +465,10 @@ func (p *textRenderer) doctor(r model.Report) {
 	}
 	if issues == 0 && hidden == 0 && len(r.PathRestartPending) == 0 && r.ScanStatus != "partial" {
 		fmt.Fprintln(p, DoctorAllClear)
-		fmt.Fprintln(p, TODO_OverviewEmpty)
+		fmt.Fprintln(p, OverviewEmpty)
 		return
 	}
-	p.title(TODO_OverviewTitle, count(issues, SummaryIssuesSingular, SummaryIssuesPlural)+" · "+fmt.Sprintf(SummaryScanned, len(r.Tools)), r)
+	p.title(OverviewTitle, count(issues, SummaryIssuesSingular, SummaryIssuesPlural)+" · "+fmt.Sprintf(SummaryScanned, len(r.Tools)), r)
 	p.multi(r, SectionDuplicates, true)
 	if len(findings) > 0 || hidden > 0 || len(r.PathRestartPending) > 0 {
 		fmt.Fprintf(p, "\n  %s\n", SectionPath)
@@ -489,11 +489,11 @@ func (p *textRenderer) doctor(r model.Report) {
 		case "path-missing-dir":
 			label = MissingPath
 		case "path-broken-link":
-			label = TODO_CleanBroken
+			label = CleanBroken
 		case "path-broken-brew":
-			label = TODO_CleanBrew
+			label = CleanBrew
 		case "path-broken-npm":
-			label = fmt.Sprintf(TODO_CleanNPM, p.home(ActionCommand([]string{"npm", "--prefix", f.ManagerPrefix, "uninstall", "--global", f.Owner})))
+			label = fmt.Sprintf(CleanNPM, p.home(ActionCommand([]string{"npm", "--prefix", f.ManagerPrefix, "uninstall", "--global", f.Owner})))
 		case "path-not-a-dir":
 			label = PathNotADir
 		case "path-inherited":
@@ -526,7 +526,7 @@ func (p *textRenderer) doctor(r model.Report) {
 		sort.Strings(keys)
 		for _, key := range keys {
 			group := brokenGroups[key]
-			fmt.Fprintf(p, "    ! %s\n", fmt.Sprintf(TODO_CleanLinkGroup, p.home(key), len(group)))
+			fmt.Fprintf(p, "    ! %s\n", fmt.Sprintf(CleanLinkGroup, p.home(key), len(group)))
 			if p.Verbose {
 				for _, f := range group {
 					fmt.Fprintf(p, "      ↳ %s\n", p.home(f.Path))
@@ -555,7 +555,7 @@ func (p *textRenderer) doctor(r model.Report) {
 func (p *textRenderer) plan(r model.Report) {
 	p.title(PlanTitle, PlanNoteNoExecution, r)
 	n := 0
-	for _, group := range []struct{ kind, title string }{{"trash-path", TODO_FixLinks}, {"rc-disable-line", TODO_FixPath}, {"uninstall-unit", TODO_FixUnits}} {
+	for _, group := range []struct{ kind, title string }{{"trash-path", FixLinks}, {"rc-disable-line", FixPath}, {"uninstall-unit", FixUnits}} {
 		hasItems := false
 		for _, a := range r.Actions {
 			if a.Action == group.kind {
@@ -586,7 +586,7 @@ func (p *textRenderer) plan(r model.Report) {
 			sort.Strings(keys)
 			for _, key := range keys {
 				n++
-				fmt.Fprintf(p, "    %d  %s\n", n, fmt.Sprintf(TODO_CleanLinkGroup, p.home(key), len(groups[key])))
+				fmt.Fprintf(p, "    %d  %s\n", n, fmt.Sprintf(CleanLinkGroup, p.home(key), len(groups[key])))
 				if p.Verbose {
 					for _, a := range groups[key] {
 						fmt.Fprintf(p, "       ↳ %s\n", p.home(a.Path))
@@ -602,14 +602,14 @@ func (p *textRenderer) plan(r model.Report) {
 			n++
 			label := p.home(a.Command)
 			if a.Action == "rc-disable-line" {
-				label = fmt.Sprintf(TODO_FixRCAction, p.home(a.Path), a.Edit.Line)
+				label = fmt.Sprintf(FixRCAction, p.home(a.Path), a.Edit.Line)
 			}
 			fmt.Fprintf(p, "    %d  %s\n", n, label)
 		}
 	}
 	for _, a := range r.UnitAssessments {
 		if a.NeedsDecision || a.Active {
-			fmt.Fprintf(p, "\n  · %s\n", TODO_FixReview)
+			fmt.Fprintf(p, "\n  · %s\n", FixReview)
 			break
 		}
 	}
@@ -667,7 +667,7 @@ func (p *textRenderer) textImpacts(impacts []string) []string {
 }
 
 func (p *textRenderer) cleanPlan(r model.Report) {
-	p.title(TODO_CleanTitle, fmt.Sprintf(TODO_CleanSummary, len(r.Actions)), r)
+	p.title(CleanTitle, fmt.Sprintf(CleanSummary, len(r.Actions)), r)
 	groups := map[string][]model.Finding{}
 	var managed, missing []model.Finding
 	system := map[string]model.Finding{}
@@ -687,7 +687,7 @@ func (p *textRenderer) cleanPlan(r model.Report) {
 		}
 	}
 	if len(groups) > 0 {
-		fmt.Fprintf(p, "\n  ✓ %s\n", TODO_CleanLinks)
+		fmt.Fprintf(p, "\n  ✓ %s\n", CleanLinks)
 		keys := make([]string, 0, len(groups))
 		for key := range groups {
 			keys = append(keys, key)
@@ -695,7 +695,7 @@ func (p *textRenderer) cleanPlan(r model.Report) {
 		sort.Strings(keys)
 		for _, key := range keys {
 			items := groups[key]
-			fmt.Fprintf(p, "    %s\n", fmt.Sprintf(TODO_CleanLinkGroup, p.home(key), len(items)))
+			fmt.Fprintf(p, "    %s\n", fmt.Sprintf(CleanLinkGroup, p.home(key), len(items)))
 			if p.Verbose {
 				for _, f := range items {
 					fmt.Fprintf(p, "      ↳ %s\n", p.home(f.Path))
@@ -710,33 +710,33 @@ func (p *textRenderer) cleanPlan(r model.Report) {
 		}
 	}
 	if len(rc) > 0 {
-		fmt.Fprintf(p, "\n  ! %s\n", TODO_CleanRC)
+		fmt.Fprintf(p, "\n  ! %s\n", CleanRC)
 		for _, a := range rc {
 			fmt.Fprintf(p, "    %s:%d  %s\n", p.home(a.Path), a.Edit.Line, p.home(a.Edit.Directory))
 		}
 	}
 	if len(missing) > 0 {
-		fmt.Fprintf(p, "\n  · %s\n", TODO_CleanUnknown)
+		fmt.Fprintf(p, "\n  · %s\n", CleanUnknown)
 		seen := map[string]bool{}
 		for _, f := range missing {
 			if !seen[f.Path] {
-				fmt.Fprintf(p, "    %s  %s\n", p.home(f.Path), TODO_CleanMissing)
+				fmt.Fprintf(p, "    %s  %s\n", p.home(f.Path), CleanMissing)
 				seen[f.Path] = true
 			}
 		}
 	}
 	if len(managed) > 0 {
-		fmt.Fprintf(p, "\n  ◆ %s\n", TODO_CleanManaged)
+		fmt.Fprintf(p, "\n  ◆ %s\n", CleanManaged)
 		for _, f := range managed {
-			label := TODO_CleanBrew
+			label := CleanBrew
 			if f.Kind == "path-broken-npm" {
-				label = fmt.Sprintf(TODO_CleanNPM, p.home(ActionCommand([]string{"npm", "--prefix", f.ManagerPrefix, "uninstall", "--global", f.Owner})))
+				label = fmt.Sprintf(CleanNPM, p.home(ActionCommand([]string{"npm", "--prefix", f.ManagerPrefix, "uninstall", "--global", f.Owner})))
 			}
 			fmt.Fprintf(p, "    %s  %s\n", p.home(f.Path), label)
 		}
 	}
 	if len(system) > 0 {
-		fmt.Fprintf(p, "\n  ◆ %s\n", fmt.Sprintf(TODO_CleanSystem, len(system)))
+		fmt.Fprintf(p, "\n  ◆ %s\n", fmt.Sprintf(CleanSystem, len(system)))
 		if p.Verbose {
 			keys := make([]string, 0, len(system))
 			for key := range system {

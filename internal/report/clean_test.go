@@ -2,6 +2,7 @@ package report
 
 import (
 	"bytes"
+	"fmt"
 	"github.com/Feng6611/beaver/internal/model"
 	"strings"
 	"testing"
@@ -21,7 +22,7 @@ func TestCleanPlanGroupingAndVerbose(t *testing.T) {
 			t.Fatal(err)
 		}
 		out := b.String()
-		if !strings.Contains(out, "/Applications/Docker.app  2 links") || !strings.Contains(out, "@scope/pkg") || strings.Count(out, "/missing") != 1 || strings.Contains(out, "trash-path /home") || strings.Contains(out, "/home/test") {
+		if !strings.Contains(out, fmt.Sprintf(CleanLinkGroup, "/Applications/Docker.app", 2)) || !strings.Contains(out, "@scope/pkg") || strings.Count(out, "/missing") != 1 || strings.Contains(out, "trash-path /home") || strings.Contains(out, "/home/test") {
 			t.Fatal(out)
 		}
 		if strings.Contains(out, "~/bin/a") != verbose || strings.Contains(out, "/system  /etc/paths:1") != verbose {
@@ -40,7 +41,7 @@ func TestOverviewGroupsBrokenLinksByApplication(t *testing.T) {
 		if err := WriteWithOptions(&out, r, "doctor", TextOptions{Home: "/home/test", Verbose: verbose}, false); err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(out.String(), "/Applications/Docker.app  2 links") || strings.Contains(out.String(), "~/bin/a") != verbose {
+		if !strings.Contains(out.String(), fmt.Sprintf(CleanLinkGroup, "/Applications/Docker.app", 2)) || strings.Contains(out.String(), "~/bin/a") != verbose {
 			t.Fatal(out.String())
 		}
 	}
@@ -58,7 +59,7 @@ func TestFixPlanGroupsLinksAndVerboseExpands(t *testing.T) {
 			t.Fatal(err)
 		}
 		s := out.String()
-		if !strings.Contains(s, "/Applications/Docker.app  2 links") || !strings.Contains(s, "/Applications/Ollama.app  1 links") || strings.Contains(s, "~/bin/docker") != verbose {
+		if !strings.Contains(s, fmt.Sprintf(CleanLinkGroup, "/Applications/Docker.app", 2)) || !strings.Contains(s, fmt.Sprintf(CleanLinkGroup, "/Applications/Ollama.app", 1)) || strings.Contains(s, "~/bin/docker") != verbose {
 			t.Fatal(s)
 		}
 	}
@@ -90,8 +91,8 @@ func TestFixPlanOmitsEmptyGroups(t *testing.T) {
 		present string
 		absent  []string
 	}{
-		{nil, "", []string{TODO_FixLinks, TODO_FixPath, TODO_FixUnits}},
-		{[]model.Action{{Action: "uninstall-unit", Command: "brew uninstall example"}}, TODO_FixUnits, []string{TODO_FixLinks, TODO_FixPath}},
+		{nil, "", []string{FixLinks, FixPath, FixUnits}},
+		{[]model.Action{{Action: "uninstall-unit", Command: "brew uninstall example"}}, FixUnits, []string{FixLinks, FixPath}},
 	}
 	for _, tc := range cases {
 		var out bytes.Buffer

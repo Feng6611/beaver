@@ -3,7 +3,7 @@ list                                                                            
   Sources
     app-bundle 1 · manual 1 · nvm 2 · pkg 1 · system 1
 
-  node  5 copies
+  node  copies: 5
   ● ~/.nvm/versions/node/v22/bin/node                 22.1          nvm         active       running
 
   solo

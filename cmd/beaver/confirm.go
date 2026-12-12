@@ -54,7 +54,7 @@ func (x execution) confirm(actions []model.Action) (bool, error) {
 		if home != "" && strings.HasPrefix(group, home+"/") {
 			group = "~" + strings.TrimPrefix(group, home)
 		}
-		fmt.Fprintf(&plan, "  %s\n", fmt.Sprintf(report.TODO_CleanLinkGroup, report.SafeText(group), len(actions)))
+		fmt.Fprintf(&plan, "  %s\n", fmt.Sprintf(report.CleanLinkGroup, report.SafeText(group), len(actions)))
 	} else {
 		for i, action := range actions {
 			reversible := report.Irreversible
@@ -167,7 +167,7 @@ func (x execution) runActions(actions []model.Action, refresh apply.Refresh) ([]
 		x.stats.skipped += skipped
 		x.stats.rolledBack += rolledBack
 	}
-	fmt.Fprintf(x.out, report.TODO_ExecutionSummary, len(completed), failed, skipped, rolledBack)
+	fmt.Fprintf(x.out, report.ExecutionSummary, len(completed), failed, skipped, rolledBack)
 	if undo != "" {
 		fmt.Fprintf(x.out, report.UndoNext, undo)
 	}
