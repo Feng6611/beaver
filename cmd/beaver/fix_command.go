@@ -77,6 +77,10 @@ func (x execution) fixCommand(cfg scan.Config, args []string) int {
 		}
 		return exitCode(r, "fix")
 	}
+	x.stats = &executionStats{}
+	defer func() {
+		fmt.Fprintf(x.out, report.TODO_ExecutionSummary, x.stats.done, x.stats.failed, x.stats.skipped, x.stats.rolledBack)
+	}()
 	if x.tty {
 		r, ok := x.scan(cfg)
 		if !ok {
@@ -116,6 +120,7 @@ func (x execution) fixCommand(cfg scan.Config, args []string) int {
 				if kind == "rc-disable-line" {
 					if !x.tty {
 						skipped = true
+						x.stats.skipped++
 						continue
 					}
 					if seen[a.Path] {

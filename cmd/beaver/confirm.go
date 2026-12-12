@@ -22,7 +22,10 @@ type execution struct {
 	force    bool
 	explicit map[string]bool
 	argv     []string
+	stats    *executionStats
 }
+
+type executionStats struct{ done, failed, skipped, rolledBack int }
 
 func actionLabel(action model.Action) string {
 	if len(action.Argv) > 0 {
@@ -141,6 +144,12 @@ func (x execution) runActions(actions []model.Action, refresh apply.Refresh) ([]
 				fmt.Fprintf(x.err, report.RuntimeError, report.SafeText(err.Error()))
 			}
 		}
+	}
+	if x.stats != nil {
+		x.stats.done += len(completed)
+		x.stats.failed += failed
+		x.stats.skipped += skipped
+		x.stats.rolledBack += rolledBack
 	}
 	fmt.Fprintf(x.out, report.TODO_ExecutionSummary, len(completed), failed, skipped, rolledBack)
 	if undo != "" {
