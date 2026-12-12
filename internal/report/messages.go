@@ -387,3 +387,8 @@ complete -c beaver -l help -l version -l json -l all -l source -l trace-shell -l
 const TODO_FixNotFound = "No matching tool or broken link: %s"
 
 const TODO_WhyNotFound = "Tool not found: %s\n"
+
+const TODO_PendingHistory = "Previous execution interrupted: %s (%s). Next: beaver undo --list"
+const TODO_UndoUnavailable = "No matching reversible record. Next: beaver undo --list"
+const TODO_UpdateUnknownName = "No matching update entry for %s. Next: beaver upgrade --plan"
+const TODO_UpdateAmbiguous = "Multiple updates match %s. Next: beaver upgrade --plan"

@@ -67,7 +67,7 @@ func (e Engine) Apply(action model.Action, commandLine []string, refresh Refresh
 	}
 	for _, record := range records {
 		if record.Status == "pending" && (record.UnitID == action.UnitID || record.Before.Path != "" && record.Before.Path == action.Before.Path) {
-			return model.HistoryEntry{}, fmt.Errorf(messages.PendingHistory, record.ID, record.Action)
+			return model.HistoryEntry{}, fmt.Errorf(messages.TODO_PendingHistory, record.ID, record.Action)
 		}
 	}
 	current, managers, err := refresh(action)

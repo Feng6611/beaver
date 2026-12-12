@@ -111,7 +111,7 @@ func TestUndoListJSONEmptyAndInvalidID(t *testing.T) {
 		t.Fatalf("%d %s %s", code, &out, &errout)
 	}
 	errout.Reset()
-	if code := runCLI([]string{"undo", "ffffffff", "--yes"}, scan.Config{}, x); code != 1 || !strings.Contains(errout.String(), report.UndoUnavailable) {
+	if code := runCLI([]string{"undo", "ffffffff", "--yes"}, scan.Config{}, x); code != 1 || !strings.Contains(errout.String(), report.TODO_UndoUnavailable) {
 		t.Fatalf("invalid ID %d %s", code, &errout)
 	}
 }
@@ -130,11 +130,11 @@ func TestUndoShortPrefixAmbiguityAndUndone(t *testing.T) {
 		t.Fatalf("ambiguous %d %s", code, &errout)
 	}
 	errout.Reset()
-	if code := runCLI([]string{"undo", one, "--yes"}, scan.Config{}, x); code != 1 || !strings.Contains(errout.String(), report.UndoUnavailable) {
+	if code := runCLI([]string{"undo", one, "--yes"}, scan.Config{}, x); code != 1 || !strings.Contains(errout.String(), report.TODO_UndoUnavailable) {
 		t.Fatalf("undone %d %s", code, &errout)
 	}
 	errout.Reset()
-	if code := runCLI([]string{"undo", "ffffffff", "--yes"}, scan.Config{}, x); code != 1 || !strings.Contains(errout.String(), report.UndoUnavailable) {
+	if code := runCLI([]string{"undo", "ffffffff", "--yes"}, scan.Config{}, x); code != 1 || !strings.Contains(errout.String(), report.TODO_UndoUnavailable) {
 		t.Fatalf("missing %d %s", code, &errout)
 	}
 }
