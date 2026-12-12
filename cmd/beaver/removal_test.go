@@ -236,4 +236,9 @@ func TestRemoveAllPartialFailureRecordsOutcomes(t *testing.T) {
 	if done != 1 || failed != 1 {
 		t.Fatalf("records=%+v", records)
 	}
+	out.Reset()
+	errout.Reset()
+	if code := runCLI([]string{"undo", "--list", "--json"}, cfg, x); code != 0 || strings.Contains(out.String(), `"status":"failed"`) || !strings.Contains(out.String(), `"status":"done"`) {
+		t.Fatalf("list code=%d out=%s err=%s", code, out, errout)
+	}
 }

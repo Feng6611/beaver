@@ -25,6 +25,11 @@ func (x execution) history(args []string) int {
 	if err != nil {
 		return x.fail(err)
 	}
+	// A bulk removal lists successful operations; the durable journal still
+	// retains failures for interruption recovery and diagnostics.
+	records = slices.DeleteFunc(records, func(r model.HistoryEntry) bool {
+		return r.Status == "failed" && slices.Contains(r.CommandLine, "remove") && slices.Contains(r.CommandLine, "--all")
+	})
 	if len(args) == 1 {
 		view := struct {
 			Schema  int                  `json:"schema"`

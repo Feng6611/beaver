@@ -222,3 +222,5 @@ errors are reported by the existing exclusive Trash move. Manager ownership uses
 requires an existing package directory; npm ownership requires an existing
 package directory and a matching package.json bin name. Clean shares the
 verified PATH-repair state with doctor and hides Apple cryptex paths.
+
+Bulk removal history lists successful actions; failed actions remain in the append-only journal for recovery and diagnostics.
