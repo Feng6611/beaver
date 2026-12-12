@@ -375,3 +375,29 @@ func TestFrameworkWithoutReceiptUsesLayoutEvidence(t *testing.T) {
 		t.Fatal("missing Framework fixture")
 	}
 }
+
+func TestOverviewActiveUsesFirstPATHMatch(t *testing.T) {
+	cfg, _ := fixture(t)
+	r := Scan(cfg)
+	for _, tool := range r.Tools {
+		if tool.Name != "node" {
+			continue
+		}
+		var active *model.Copy
+		minIndex := int(^uint(0) >> 1)
+		for i := range tool.Copies {
+			c := &tool.Copies[i]
+			if c.OnPath && c.PathIndex < minIndex {
+				minIndex = c.PathIndex
+			}
+			if c.Resolution == "active" {
+				active = c
+			}
+		}
+		if active == nil || active.PathIndex != minIndex || active.Path != "/home/.nvm/versions/node/v22.22.1/bin/node" {
+			t.Fatalf("active=%+v copies=%+v", active, tool.Copies)
+		}
+		return
+	}
+	t.Fatal("node fixture missing")
+}

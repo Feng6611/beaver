@@ -438,3 +438,17 @@ func TestUndoInstallerUnavailableOriginalVersionFails(t *testing.T) {
 		t.Fatalf("%+v %v calls=%v", result, err, calls)
 	}
 }
+
+func TestFixRCCommentsOriginalLineWithoutDeletingIt(t *testing.T) {
+	e, f, a, original := rcFixture(t, false)
+	if _, err := e.Apply(a, nil, stable(a, Managers{})); err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.ReadFile(a.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(got, []byte("# beaver: disabled ")) || !bytes.Contains(got, bytes.TrimSpace(original)) {
+		t.Fatalf("original line not preserved: %q", got)
+	}
+}

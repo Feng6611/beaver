@@ -136,3 +136,24 @@ func TestPrimaryUseAndProtectedUnitsStayKept(t *testing.T) {
 		})
 	}
 }
+
+func TestFixNeverPlansActiveOrReviewUnits(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		change func(*model.Report)
+	}{
+		{"active", func(r *model.Report) { r.Tools[0].Copies[0].Resolution = "active" }},
+		{"review", func(r *model.Report) { r.Tools[0].Copies[0].TakesWithIt = []string{"dependent"} }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := planFixture()
+			tc.change(&r)
+			m := model.Managers{NPM: map[string]string{"/old": "/old/bin/npm", "/new": "/new/bin/npm"}}
+			for _, a := range RemovalActions(r, m, Removal{}) {
+				if a.UnitID == "old" {
+					t.Fatalf("%s entered fix plan: %+v", tc.name, a)
+				}
+			}
+		})
+	}
+}
