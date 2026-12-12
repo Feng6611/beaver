@@ -270,7 +270,7 @@ type upgradePolicyRunner struct{ fixtureUpdates }
 
 func (r *upgradePolicyRunner) Run(name string, args ...string) run.Result {
 	if filepath.Base(name) == "mas" && len(args) > 0 && args[0] == "outdated" {
-		return run.Result{Stdout: "12345 App (1.0 -> 2.0)\n"}
+		return run.Result{Stdout: "  12345678  Sample App (1.2 → 1.3)\n"}
 	}
 	if len(args) > 0 && args[0] == "outdated" {
 		r.queries++
@@ -287,6 +287,10 @@ func TestUpgradeNonTTYOnlyPatchMinorAndNeverMASOrMajor(t *testing.T) {
 	cfg.Runner = runner
 	x.engine.Writer = runner
 	cfg.FS.(versionFixtureFS).tree["opt/homebrew/bin/mas"] = &fstest.MapFile{Mode: 0755}
+	_, _, result := x.checkUpdates(cfg, true, false)
+	if !slices.ContainsFunc(result.Updates, func(u model.Update) bool { return u.Kind == "mas" }) {
+		t.Fatalf("MAS fixture absent: %+v", result)
+	}
 	if code := runCLI([]string{"upgrade", "--yes"}, cfg, x); code != 11 || len(runner.writes) != 2 {
 		t.Fatalf("code=%d writes=%v out=%s err=%s", code, runner.writes, out, errout)
 	}
