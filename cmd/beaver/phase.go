@@ -323,10 +323,23 @@ func (x execution) remove(cfg scan.Config, args []string) int {
 				units = append(units, u)
 			}
 		}
+		selectable := assessRemoval(cfg, r, scan.Managers(cfg, r), rules.Removal{Target: request.Target, All: true})
+		byID := map[string]model.Action{}
+		for _, a := range selectable.actions {
+			byID[a.UnitID] = a
+		}
 		for i, u := range units {
-			fmt.Fprintf(x.out, "  %d  %s  %s\n", i+1, report.SafeText(u.ID), report.SafeText(u.Root))
-			for _, note := range u.Notes {
+			action, ok := byID[u.ID]
+			risk := report.TODO_RemoveUnavailable
+			if ok {
+				risk = action.Risk
+			}
+			fmt.Fprintf(x.out, "  %d  %s  %s  [%s]\n", i+1, report.SafeText(u.ID), report.SafeText(u.Root), risk)
+			for _, note := range append(append(append([]string{}, u.Notes...), action.Reasons...), action.TakesWithIt...) {
 				fmt.Fprintf(x.out, "    ↳ %s\n", report.SafeText(note))
+			}
+			if reason := selectable.blocked[u.ID]; reason != "" {
+				fmt.Fprintf(x.out, "    ↳ %s\n", report.SafeText(reason))
 			}
 		}
 		fmt.Fprint(x.out, report.TODO_RemoveChoose)
