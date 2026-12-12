@@ -155,3 +155,20 @@ func TestRemoveUnknownUnitReturnsOne(t *testing.T) {
 		t.Fatalf("code=%d writes=%v out=%s err=%s", code, runner.writes, out, errout)
 	}
 }
+
+func TestFixNonTTYExecutesLowAndSkipsPATH(t *testing.T) {
+	cfg, x, runner, out, errout := versionCLI(t)
+	f := caskFixtureFS{cfg.FS.(versionFixtureFS)}
+	cfg.FS, x.engine.FS = f, f
+	cfg.Runner = removalFixtureRunner{artifacts: `[{"binary":["claude"]}]`}
+	cfg.Path = "/fixture/active/bin:/opt/homebrew/bin:/fixture/missing"
+	f.tree["fixture/active/bin/claude"] = &fstest.MapFile{Mode: 0755}
+	f.tree["opt/homebrew/bin/claude"] = &fstest.MapFile{Mode: 0755}
+	f.tree[strings.TrimPrefix(caskBinary, "/")] = &fstest.MapFile{Mode: 0755}
+	f.tree["fixture/.zshrc"] = &fstest.MapFile{Data: []byte("export PATH=\"$HOME/missing:$PATH\"\n")}
+	f.tree[caskMetadata+"2.1.274/20260926/Casks/claude-code.json"] = &fstest.MapFile{Data: []byte(`{}`)}
+	f.tree[caskMetadata+"INSTALL_RECEIPT.json"] = &fstest.MapFile{Data: []byte(`{"uninstall_flight_blocks":false,"uninstall_artifacts":[{"binary":["claude"]}]}`)}
+	if code := runCLI([]string{"fix", "--yes"}, cfg, x); code != 11 || len(runner.writes) != 1 || !strings.Contains(errout.String(), report.TODO_SkippedPath) {
+		t.Fatalf("code=%d writes=%v out=%s err=%s", code, runner.writes, out, errout)
+	}
+}
