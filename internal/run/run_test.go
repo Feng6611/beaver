@@ -75,3 +75,11 @@ func TestShellTraceUsesCleanEnvironment(t *testing.T) {
 		t.Fatal("trace command allowlist")
 	}
 }
+
+func TestLegacyMusterTimeoutIsNotAccepted(t *testing.T) {
+	t.Setenv("BEAVER_TIMEOUT_BREW", "")
+	t.Setenv("MUSTER_TIMEOUT_BREW", "1ms")
+	if got := Timeout("brew"); got != Timeouts["brew"] {
+		t.Fatalf("legacy variable changed timeout: %v", got)
+	}
+}
