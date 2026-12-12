@@ -134,3 +134,19 @@ func TestProfileDisabledByDefault(t *testing.T) {
 		t.Fatal("unexpected diagnostics")
 	}
 }
+
+func TestNeedsMigration(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want bool
+	}{
+		{[]string{"list"}, false}, {[]string{"history"}, false}, {[]string{"clean", "--plan"}, false},
+		{[]string{"fix", "--plan"}, false}, {[]string{"upgrade", "--plan"}, false},
+		{[]string{"fix"}, true}, {[]string{"clean"}, true}, {[]string{"undo"}, true},
+		{[]string{"upgrade", "--apply"}, true}, {[]string{"remove", "--help"}, false},
+	} {
+		if got := needsMigration(tc.args); got != tc.want {
+			t.Errorf("%v: %v", tc.args, got)
+		}
+	}
+}

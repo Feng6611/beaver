@@ -210,3 +210,5 @@ Substitute IDs observed in the preview.
 ## Beaver state migration
 
 History backup and trash paths under the legacy support directory are mapped to the new directory when read; the journal is not rewritten.
+
+Read-only commands use the legacy support directory when the Beaver directory does not exist. Migration is performed only before a command that can write.

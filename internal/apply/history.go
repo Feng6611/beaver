@@ -51,11 +51,22 @@ func (e Engine) MigrateState() error {
 
 func (e Engine) historyPath() string { return filepath.Join(e.state(), "history.jsonl") }
 
+func (e Engine) readState() string {
+	if _, err := e.FS.Lstat(e.state()); errors.Is(err, fs.ErrNotExist) {
+		old := filepath.Join(e.Home, "Library", "Application Support", "muster")
+		if _, oldErr := e.FS.Lstat(old); oldErr == nil {
+			return old
+		}
+	}
+	return e.state()
+}
+
 func (e Engine) History() ([]model.HistoryEntry, error) {
-	if err := e.checkPath(e.historyPath(), false, false); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	historyPath := filepath.Join(e.readState(), "history.jsonl")
+	if err := e.checkPath(historyPath, false, false); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
-	body, err := e.FS.ReadFile(e.historyPath())
+	body, err := e.FS.ReadFile(historyPath)
 	records := []model.HistoryEntry{}
 	if errors.Is(err, fs.ErrNotExist) {
 		return records, nil
@@ -75,7 +86,7 @@ func (e Engine) History() ([]model.HistoryEntry, error) {
 		old := filepath.Join(e.Home, "Library", "Application Support", "muster") + string(filepath.Separator)
 		for _, path := range []*string{&record.Undo.BackupPath, &record.Undo.TrashPath} {
 			if strings.HasPrefix(*path, old) {
-				*path = filepath.Join(e.state(), strings.TrimPrefix(*path, old))
+				*path = filepath.Join(e.readState(), strings.TrimPrefix(*path, old))
 			}
 		}
 		pos, exists := index[record.ID]

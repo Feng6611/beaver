@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"slices"
 	"time"
 )
 
@@ -137,9 +138,11 @@ func main() {
 		os.Exit(1)
 	}
 	engine := apply.New(home)
-	if err := engine.MigrateState(); err != nil {
-		fmt.Fprintf(os.Stderr, report.RuntimeError, err)
-		os.Exit(1)
+	if needsMigration(os.Args[1:]) {
+		if err := engine.MigrateState(); err != nil {
+			fmt.Fprintf(os.Stderr, report.RuntimeError, err)
+			os.Exit(1)
+		}
 	}
 	cfg := scan.Config{FS: scan.OSFS{}, Runner: run.OS{}, Home: home, Path: os.Getenv("PATH")}
 	x := execution{
@@ -147,4 +150,17 @@ func main() {
 		tty: terminal(os.Stdin) && terminal(os.Stdout), argv: os.Args,
 	}
 	os.Exit(runCLI(os.Args[1:], cfg, x))
+}
+
+func needsMigration(args []string) bool {
+	if len(args) == 0 || slices.Contains(args, "--plan") || slices.Contains(args, "--help") || slices.Contains(args, "-h") {
+		return false
+	}
+	switch args[0] {
+	case "fix", "remove", "update", "clean", "undo":
+		return true
+	case "upgrade":
+		return slices.Contains(args, "--apply")
+	}
+	return false
 }
