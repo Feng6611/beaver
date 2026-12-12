@@ -41,17 +41,33 @@ func (x execution) confirm(actions []model.Action) (bool, error) {
 	var plan bytes.Buffer
 	fmt.Fprintln(&plan, report.ExecutionPlan)
 	prompt := !x.yes
-	for i, action := range actions {
-		reversible := report.Irreversible
-		if action.Reversible {
-			reversible = report.ReversibleBadge
+	isLinkGroup := len(actions) > 0 && actions[0].Action == "trash-path" && actions[0].LinkGroup != ""
+	for _, a := range actions {
+		if a.Action != "trash-path" || a.LinkGroup != actions[0].LinkGroup {
+			isLinkGroup = false
+			break
 		}
-		fmt.Fprintf(&plan, "  %d  %s  [%s · %s]\n", i+1, actionLabel(action), action.Risk, reversible)
-		for _, reason := range append(append([]string{}, action.Reasons...), action.TakesWithIt...) {
-			fmt.Fprintf(&plan, "     ↳ %s\n", report.SafeText(reason))
+	}
+	if isLinkGroup {
+		group := actions[0].LinkGroup
+		home := x.engine.Home
+		if home != "" && strings.HasPrefix(group, home+"/") {
+			group = "~" + strings.TrimPrefix(group, home)
 		}
-		if len(action.Undo.Argv) > 1 && action.Undo.Argv[1] == "install" && strings.HasSuffix(action.Undo.Argv[0], "/brew") {
-			fmt.Fprintf(&plan, "     ↳ "+report.BrewReinstall+"\n", report.SafeText(action.Before.Version))
+		fmt.Fprintf(&plan, "  %s\n", fmt.Sprintf(report.TODO_CleanLinkGroup, report.SafeText(group), len(actions)))
+	} else {
+		for i, action := range actions {
+			reversible := report.Irreversible
+			if action.Reversible {
+				reversible = report.ReversibleBadge
+			}
+			fmt.Fprintf(&plan, "  %d  %s  [%s · %s]\n", i+1, actionLabel(action), action.Risk, reversible)
+			for _, reason := range append(append([]string{}, action.Reasons...), action.TakesWithIt...) {
+				fmt.Fprintf(&plan, "     ↳ %s\n", report.SafeText(reason))
+			}
+			if len(action.Undo.Argv) > 1 && action.Undo.Argv[1] == "install" && strings.HasSuffix(action.Undo.Argv[0], "/brew") {
+				fmt.Fprintf(&plan, "     ↳ "+report.BrewReinstall+"\n", report.SafeText(action.Before.Version))
+			}
 		}
 	}
 	if _, err := plan.WriteTo(x.out); err != nil {

@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/Feng6611/beaver/internal/model"
@@ -133,6 +134,18 @@ func (x execution) fixCommand(cfg scan.Config, args []string) int {
 			if len(group) == 0 {
 				break
 			}
+			if kind == "trash-path" {
+				for _, links := range groupFixLinks(group) {
+					completed, code := x.runActions(links, refresh(cfg, planner))
+					if code != 0 {
+						return code
+					}
+					if len(completed) < len(links) {
+						skipped = true
+					}
+				}
+				break
+			}
 			completed, code := x.runActions(group, refresh(cfg, planner))
 			if code != 0 {
 				return code
@@ -159,8 +172,15 @@ func (x execution) fixPlanner(cfg scan.Config, only map[string]bool, target stri
 			return nil
 		}
 		actions := []model.Action{}
+		targets := map[string]string{}
+		for _, f := range r.Findings {
+			if f.Kind == "path-broken-link" {
+				targets[f.Path] = report.LinkTargetGroup(f.Source)
+			}
+		}
 		for _, a := range x.cleanPlan(cfg)(r, m) {
 			if a.Action == "trash-path" && only["links"] && (target == "" || filepath.Base(a.Path) == target) {
+				a.LinkGroup = targets[a.Path]
 				actions = append(actions, a)
 			}
 		}
@@ -189,4 +209,25 @@ func fixTargetFound(r model.Report, target string) bool {
 		}
 	}
 	return false
+}
+
+func groupFixLinks(actions []model.Action) [][]model.Action {
+	groups := map[string][]model.Action{}
+	keys := []string{}
+	for _, a := range actions {
+		key := a.LinkGroup
+		if key == "" {
+			key = filepath.Dir(a.Path)
+		}
+		if _, ok := groups[key]; !ok {
+			keys = append(keys, key)
+		}
+		groups[key] = append(groups[key], a)
+	}
+	sort.Strings(keys)
+	out := make([][]model.Action, 0, len(keys))
+	for _, key := range keys {
+		out = append(out, groups[key])
+	}
+	return out
 }

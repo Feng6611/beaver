@@ -45,3 +45,21 @@ func TestOverviewGroupsBrokenLinksByApplication(t *testing.T) {
 		}
 	}
 }
+
+func TestFixPlanGroupsLinksAndVerboseExpands(t *testing.T) {
+	r := model.Report{Schema: 1, ScanStatus: "complete", Actions: []model.Action{
+		{Action: "trash-path", Path: "/home/test/bin/docker", LinkGroup: "/Applications/Docker.app"},
+		{Action: "trash-path", Path: "/home/test/bin/docker-compose", LinkGroup: "/Applications/Docker.app"},
+		{Action: "trash-path", Path: "/home/test/bin/ollama", LinkGroup: "/Applications/Ollama.app"},
+	}}
+	for _, verbose := range []bool{false, true} {
+		var out bytes.Buffer
+		if err := WriteWithOptions(&out, r, "fix", TextOptions{Home: "/home/test", Verbose: verbose}, false); err != nil {
+			t.Fatal(err)
+		}
+		s := out.String()
+		if !strings.Contains(s, "/Applications/Docker.app  2 links") || !strings.Contains(s, "/Applications/Ollama.app  1 links") || strings.Contains(s, "~/bin/docker") != verbose {
+			t.Fatal(s)
+		}
+	}
+}

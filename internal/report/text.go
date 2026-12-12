@@ -477,7 +477,7 @@ func (p *textRenderer) doctor(r model.Report) {
 	brokenGroups := map[string][]pathFinding{}
 	for _, f := range findings {
 		if strings.HasPrefix(f.Kind, "path-broken-") {
-			key := brokenTargetGroup(f.Source)
+			key := LinkTargetGroup(f.Source)
 			brokenGroups[key] = append(brokenGroups[key], f)
 			continue
 		}
@@ -557,15 +557,41 @@ func (p *textRenderer) plan(r model.Report) {
 	for _, group := range []struct{ kind, title string }{{"trash-path", TODO_FixLinks}, {"rc-disable-line", TODO_FixPath}, {"uninstall-unit", TODO_FixUnits}} {
 		fmt.Fprintf(p, "\n  ✓ %s\n", group.title)
 		n := 0
+		if group.kind == "trash-path" {
+			groups := map[string][]model.Action{}
+			keys := []string{}
+			for _, a := range r.Actions {
+				if a.Action != "trash-path" {
+					continue
+				}
+				key := a.LinkGroup
+				if key == "" {
+					key = filepath.Dir(a.Path)
+				}
+				if _, ok := groups[key]; !ok {
+					keys = append(keys, key)
+				}
+				groups[key] = append(groups[key], a)
+			}
+			sort.Strings(keys)
+			for _, key := range keys {
+				n++
+				fmt.Fprintf(p, "    %d  %s\n", n, fmt.Sprintf(TODO_CleanLinkGroup, p.home(key), len(groups[key])))
+				if p.Verbose {
+					for _, a := range groups[key] {
+						fmt.Fprintf(p, "       ↳ %s\n", p.home(a.Path))
+					}
+				}
+			}
+			continue
+		}
 		for _, a := range r.Actions {
 			if a.Action != group.kind {
 				continue
 			}
 			n++
 			label := p.home(a.Command)
-			if a.Action == "trash-path" {
-				label = fmt.Sprintf(TODO_FixTrash, p.home(a.Path))
-			} else if a.Action == "rc-disable-line" {
+			if a.Action == "rc-disable-line" {
 				label = fmt.Sprintf(TODO_FixRCAction, p.home(a.Path), a.Edit.Line)
 			}
 			fmt.Fprintf(p, "    %d  %s\n", n, label)
@@ -638,7 +664,7 @@ func (p *textRenderer) cleanPlan(r model.Report) {
 	for _, f := range r.Findings {
 		switch f.Kind {
 		case "path-broken-link":
-			group := brokenTargetGroup(f.Source)
+			group := LinkTargetGroup(f.Source)
 			groups[group] = append(groups[group], f)
 		case "path-broken-brew", "path-broken-npm":
 			managed = append(managed, f)
@@ -716,7 +742,7 @@ func (p *textRenderer) cleanPlan(r model.Report) {
 	p.skipped(r)
 }
 
-func brokenTargetGroup(target string) string {
+func LinkTargetGroup(target string) string {
 	if i := strings.Index(target, ".app/"); i >= 0 {
 		return target[:i+4]
 	}

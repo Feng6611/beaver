@@ -43,3 +43,24 @@ func TestConfirmationRequiresVisiblePlan(t *testing.T) {
 		t.Fatalf("confirmation: %t, %v", got, err)
 	}
 }
+
+func TestFixLinkGroupsConfirmIndependently(t *testing.T) {
+	actions := []model.Action{{Action: "trash-path", Path: "/home/bin/a", LinkGroup: "/Applications/Docker.app", Risk: "low"}, {Action: "trash-path", Path: "/home/bin/b", LinkGroup: "/Applications/Docker.app", Risk: "low"}, {Action: "trash-path", Path: "/home/bin/c", LinkGroup: "/Applications/Ollama.app", Risk: "low"}}
+	groups := groupFixLinks(actions)
+	if len(groups) != 2 || len(groups[0]) != 2 || len(groups[1]) != 1 {
+		t.Fatal(groups)
+	}
+	var out bytes.Buffer
+	x := execution{out: &out, err: io.Discard, in: bufio.NewReader(strings.NewReader("n\ny\n")), tty: true}
+	first, err := x.confirm(groups[0])
+	if err != nil || first {
+		t.Fatalf("first=%v err=%v", first, err)
+	}
+	second, err := x.confirm(groups[1])
+	if err != nil || !second {
+		t.Fatalf("second=%v err=%v", second, err)
+	}
+	if !strings.Contains(out.String(), "Docker.app  2 links") || !strings.Contains(out.String(), "Ollama.app  1 links") || strings.Contains(out.String(), "/home/bin/a") {
+		t.Fatal(out.String())
+	}
+}
