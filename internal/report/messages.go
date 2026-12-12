@@ -357,3 +357,7 @@ const TODO_UndoChoose = "Choose an operation (q to cancel): "
 const TODO_UndoAmbiguous = "History ID prefix is ambiguous."
 
 const TODO_ListCopies = "%d copies"
+
+const TODO_RemoveChoose = "Choose a unit number (q to cancel): "
+const TODO_RemoveSkipped = "Some units were not eligible for this operation."
+const TODO_RemoveNotFound = "No matching tool found."

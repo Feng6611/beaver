@@ -80,8 +80,8 @@ func TestCaskRemovalMatchesPreview(t *testing.T) {
 				t.Fatalf("preview code %d\n%s\n%s", code, out, errout)
 			}
 			out.Reset()
-			if code := runCLI([]string{"remove", "claude", "--yes"}, cfg, x); code != 0 ||
-				(len(runner.writes) == 1) != tc.allowed || strings.Contains(out.String(), report.CaskInstaller) == tc.allowed {
+			if code := runCLI([]string{"remove", "claude", "--unit", "brew-cask:claude-code", "--yes"}, cfg, x); (code != 0) != !tc.allowed ||
+				(len(runner.writes) == 1) != tc.allowed || strings.Contains(out.String()+errout.String(), report.CaskInstaller) == tc.allowed {
 				t.Fatalf("remove code %d, writes %v\n%s\n%s", code, runner.writes, out, errout)
 			}
 		})

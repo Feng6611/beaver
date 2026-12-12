@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/Feng6611/beaver/internal/apply"
@@ -260,90 +261,136 @@ func (x execution) remove(cfg scan.Config, args []string) int {
 		return x.usage()
 	}
 	request := rules.Removal{Target: args[0]}
+	plan, jsonOut := false, false
 	for i := 1; i < len(args); i++ {
 		switch args[i] {
 		case "--unit":
-			if request.Unit != "" || i+1 >= len(args) || args[i+1] == "" || strings.HasPrefix(args[i+1], "-") {
+			if request.Unit != "" || i+1 >= len(args) || strings.HasPrefix(args[i+1], "-") {
 				return x.usage()
 			}
 			i++
 			request.Unit = args[i]
 		case "--all":
+			if request.All {
+				return x.usage()
+			}
 			request.All = true
 		case "--force":
+			if x.force {
+				return x.usage()
+			}
 			x.force = true
 		case "--yes":
+			if x.yes {
+				return x.usage()
+			}
 			x.yes = true
+		case "--plan":
+			if plan {
+				return x.usage()
+			}
+			plan = true
+		case "--json":
+			if jsonOut {
+				return x.usage()
+			}
+			jsonOut = true
 		default:
 			return x.usage()
 		}
 	}
-	if request.All && (request.Unit != "" || !x.force) {
+	if request.All && request.Unit != "" || jsonOut && !plan || plan && x.yes {
+		return x.usage()
+	}
+	if !plan && !x.tty && (!x.yes || request.Unit == "" && !request.All) {
 		return x.usage()
 	}
 	r, ok := x.scan(cfg)
 	if !ok {
 		return 11
 	}
-	plan := removalPlan(cfg, request)
-	assessment := assessRemoval(cfg, r, scan.Managers(cfg, r), request)
-	actions := assessment.actions
 	selected := rules.Targets(r, request.Target)
+	if len(selected) == 0 {
+		return x.fail(errors.New(report.TODO_RemoveNotFound))
+	}
 	if request.Unit != "" && !selected[request.Unit] {
 		return x.fail(fmt.Errorf(report.UnknownUnit, request.Unit))
 	}
-	x.explicit = map[string]bool{request.Unit: true}
-	for _, a := range actions {
-		delete(selected, a.UnitID)
-		if request.All {
-			x.explicit[a.UnitID] = true // The terminal still requires each exact ID.
+	if x.tty && !plan && request.Unit == "" && !request.All {
+		units := []model.InstallUnit{}
+		for _, u := range r.Units {
+			if selected[u.ID] {
+				units = append(units, u)
+			}
 		}
-	}
-	for _, u := range r.Units {
-		if selected[u.ID] && (request.Unit == "" || request.Unit == u.ID) {
-			switch u.Kind {
-			case "brew-formula", "brew-cask", "npm-global":
-				fmt.Fprintf(x.out, report.RemoveKept+"\n", report.SafeText(u.ID))
-			default:
-				fmt.Fprintf(x.out, report.RemoveUnsupported+"\n", report.SafeText(u.ID), u.Kind)
-			}
-			if reason := assessment.blocked[u.ID]; reason != "" {
-				fmt.Fprintf(x.out, "  ↳ %s\n", reason)
-			}
+		for i, u := range units {
+			fmt.Fprintf(x.out, "  %d  %s  %s\n", i+1, report.SafeText(u.ID), report.SafeText(u.Root))
 			for _, note := range u.Notes {
-				fmt.Fprintf(x.out, "  ↳ %s\n", report.SafeText(note))
+				fmt.Fprintf(x.out, "    ↳ %s\n", report.SafeText(note))
 			}
 		}
+		fmt.Fprint(x.out, report.TODO_RemoveChoose)
+		line, err := x.in.ReadString('\n')
+		if err != nil {
+			return x.fail(err)
+		}
+		line = strings.TrimSpace(line)
+		if line == "" || line == "q" {
+			return 0
+		}
+		n, err := strconv.Atoi(line)
+		if err != nil || n < 1 || n > len(units) {
+			return x.usage()
+		}
+		request.Unit = units[n-1].ID
 	}
-	completed, code := x.runActions(actions, refresh(cfg, plan))
-	if code != 0 || len(completed) == 0 {
-		return code
-	}
-	fmt.Fprintf(x.out, report.ManualCleanup+"\n", request.Target)
-	if !x.tty {
+	assessment := assessRemoval(cfg, r, scan.Managers(cfg, r), request)
+	actions := assessment.actions
+	if plan {
+		r.Actions = actions
+		if err := report.WriteWithOptions(x.out, r, "fix", report.TextOptions{Home: cfg.Home}, jsonOut); err != nil {
+			return x.fail(err)
+		}
 		return 0
 	}
-	for _, a := range completed {
-		if code := x.runRC(cfg, a.Path); code != 0 {
-			return code
+	skipped := false
+	filtered := []model.Action{}
+	for _, a := range actions {
+		if a.Risk != "low" && (!x.tty || !x.force) {
+			if !request.All {
+				return x.usage()
+			}
+			skipped = true
+			continue
 		}
+		filtered = append(filtered, a)
 	}
-	if request.All {
-		r, ok := x.scan(cfg)
-		if !ok {
+	if request.Unit != "" && len(filtered) == 0 {
+		if reason := assessment.blocked[request.Unit]; reason != "" {
+			return x.fail(errors.New(reason))
+		}
+		return x.fail(fmt.Errorf(report.RemoveUnsupported, request.Unit, ""))
+	}
+	if request.All && len(actions) < len(selected) {
+		skipped = true
+	}
+	x.explicit = map[string]bool{}
+	for _, a := range filtered {
+		x.explicit[a.UnitID] = true
+	}
+	completed, code := x.runActions(filtered, refresh(cfg, removalPlan(cfg, request)))
+	if code != 0 {
+		if request.All && len(completed) > 0 {
 			return 11
 		}
-		shared := filepath.Join(cfg.Home, ".claude")
-		trash := func(r model.Report, _ model.Managers) []model.Action {
-			return rules.SharedTrash(r, request, cfg.Home, x.engine.PathIdentity(shared))
-		}
-		actions := trash(r, model.Managers{})
-		if len(actions) != 0 {
-			fmt.Fprintln(x.out, report.ActionCommand([]string{actions[0].Path}))
-			if x.ask(report.SharedData, "y") {
-				return x.run(actions, refresh(cfg, trash))
-			}
-		}
+		return code
+	}
+	if len(completed) > 0 {
+		fmt.Fprintf(x.out, report.ManualCleanup+"\n", request.Target)
+	}
+	if skipped {
+		fmt.Fprintln(x.err, report.TODO_RemoveSkipped)
+		return 11
 	}
 	return 0
 }

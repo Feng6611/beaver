@@ -39,20 +39,21 @@ func RemovalActions(r model.Report, m model.Managers, request Removal) []model.A
 			continue
 		}
 		a := assessments[u.ID]
+		explicit := request.All || request.Unit != ""
 		if !a.HasPrimary || a.Running || a.Protected ||
-			a.KeptReason != "" && !(request.All && a.Active && a.KeptReason == messages.UnitUsed) ||
-			!request.All && (a.Active || len(a.WouldLose) != 0) ||
-			request.All && slices.ContainsFunc(a.WouldLose, func(s string) bool { return s != request.Target }) {
+			a.KeptReason != "" && !(explicit && a.Active && a.KeptReason == messages.UnitUsed) ||
+			!explicit && (a.Active || len(a.WouldLose) != 0) ||
+			explicit && slices.ContainsFunc(a.WouldLose, func(s string) bool { return s != request.Target }) {
 			continue
 		}
-		if !request.All && (a.Action == nil || request.Unit == "" && a.Action.Action != "uninstall") {
+		if !explicit && (a.Action == nil || a.Action.Action != "uninstall") {
 			continue
 		}
 		argv := removalArgv(u, m)
 		if len(argv) == 0 {
 			continue
 		}
-		decision := request.All || a.NeedsDecision
+		decision := a.Active || a.NeedsDecision || len(a.Impacts) > 0
 		action := model.Action{
 			UnitID: u.ID, Path: u.Root, Action: "uninstall-unit", Argv: argv,
 			Before: unitBefore(r, u), Risk: "low", Decision: decision, TakesWithIt: a.Impacts,
@@ -60,7 +61,7 @@ func RemovalActions(r model.Report, m model.Managers, request Removal) []model.A
 		}
 		slices.Sort(action.TakesWithIt)
 		if decision {
-			action.Risk, action.RequiresTTY = "medium", true
+			action.Risk, action.RequiresTTY = "high", true
 		}
 		undo := append([]string{}, argv...)
 		switch u.Kind {
