@@ -319,7 +319,11 @@ func (x execution) applyUpgrades(cfg scan.Config, m model.Managers, result updat
 		}
 		return model.Action{}, current, fmt.Errorf("%w %s", apply.ErrChanged, a.UnitID)
 	}
-	if code := x.run(actions, recheck); code != 0 {
+	completed, code := x.runActions(actions, recheck)
+	if code != 0 {
+		if len(completed) > 0 {
+			return 11
+		}
 		return code
 	}
 	return updateExit(result)
