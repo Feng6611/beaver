@@ -74,6 +74,16 @@ func (x execution) fixCommand(cfg scan.Config, args []string) int {
 		}
 		return exitCode(r, "fix")
 	}
+	if x.tty {
+		r, ok := x.scan(cfg)
+		if !ok {
+			return 11
+		}
+		r.Actions = planner(r, scan.Managers(cfg, r))
+		if err := report.WriteWithOptions(x.out, r, "fix", report.TextOptions{Verbose: verbose, Home: cfg.Home}, false); err != nil {
+			return x.fail(err)
+		}
+	}
 	skipped := false
 	for _, kind := range []string{"trash-path", "rc-disable-line", "uninstall-unit"} {
 		for {
