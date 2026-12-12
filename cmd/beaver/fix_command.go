@@ -91,38 +91,46 @@ func (x execution) fixCommand(cfg scan.Config, args []string) int {
 		}
 		return exitCode(r, "fix")
 	}
-	r, ok := x.scan(cfg)
-	if !ok {
-		return 11
-	}
-	actions := planner(r, scan.Managers(cfg, r))
 	skipped := false
 	for _, kind := range []string{"trash-path", "rc-disable-line", "uninstall-unit"} {
-		group := []model.Action{}
-		seen := map[string]bool{}
-		for _, a := range actions {
-			if a.Action != kind {
-				continue
+		for {
+			r, ok := x.scan(cfg)
+			if !ok {
+				return 11
 			}
-			if kind == "rc-disable-line" {
-				if !x.tty {
-					skipped = true
+			actions := planner(r, scan.Managers(cfg, r))
+			group := []model.Action{}
+			seen := map[string]bool{}
+			for _, a := range actions {
+				if a.Action != kind {
 					continue
 				}
-				if seen[a.Path] {
-					skipped = true
-					continue
+				if kind == "rc-disable-line" {
+					if !x.tty {
+						skipped = true
+						continue
+					}
+					if seen[a.Path] {
+						continue
+					}
+					seen[a.Path] = true
 				}
-				seen[a.Path] = true
+				group = append(group, a)
 			}
-			group = append(group, a)
-		}
-		if len(group) == 0 {
-			continue
-		}
-		_, code := x.runActions(group, refresh(cfg, planner))
-		if code != 0 {
-			return code
+			if len(group) == 0 {
+				break
+			}
+			completed, code := x.runActions(group, refresh(cfg, planner))
+			if code != 0 {
+				return code
+			}
+			if len(completed) < len(group) {
+				skipped = true
+				break
+			}
+			if kind != "rc-disable-line" {
+				break
+			}
 		}
 	}
 	if skipped {
