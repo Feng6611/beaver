@@ -12,6 +12,7 @@ import (
 	"testing/fstest"
 
 	"github.com/Feng6611/beaver/internal/apply"
+	"github.com/Feng6611/beaver/internal/model"
 	"github.com/Feng6611/beaver/internal/report"
 	"github.com/Feng6611/beaver/internal/run"
 	"github.com/Feng6611/beaver/internal/scan"
@@ -143,5 +144,36 @@ func TestCompletionScriptsAndUnsupportedShell(t *testing.T) {
 	x := execution{out: &out, err: io.Discard}
 	if code := runCLI([]string{"completion", "other"}, scan.Config{}, x); code != 2 {
 		t.Fatal(code)
+	}
+}
+
+func TestListSourceFilterAndInvalidSource(t *testing.T) {
+	cfg, x, _, out, errout := versionCLI(t)
+	cfg.Path = "/fixture/bin:/fixture/missing"
+	cfg.FS.(versionFixtureFS).tree["fixture/bin/tool"] = &fstest.MapFile{Mode: 0755, Data: []byte("#!/bin/sh\n")}
+	if code := runCLI([]string{"list", "--source", "manual", "--json"}, cfg, x); code != 0 {
+		t.Fatalf("code=%d err=%s", code, errout)
+	}
+	var r model.Report
+	if err := json.Unmarshal(out.Bytes(), &r); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Findings) != 0 {
+		t.Fatal(r.Findings)
+	}
+	if len(r.Tools) == 0 {
+		t.Fatal("manual fixture tool missing")
+	}
+	for _, tool := range r.Tools {
+		for _, copy := range tool.Copies {
+			if copy.Channel != "manual" {
+				t.Fatalf("unexpected copy %+v", copy)
+			}
+		}
+	}
+	out.Reset()
+	errout.Reset()
+	if code := runCLI([]string{"list", "--source", "invalid"}, cfg, x); code != 2 {
+		t.Fatalf("code=%d out=%s err=%s", code, out, errout)
 	}
 }
