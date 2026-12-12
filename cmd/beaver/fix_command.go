@@ -68,6 +68,9 @@ func (x execution) fixCommand(cfg scan.Config, args []string) int {
 	planner := x.fixPlanner(cfg, only, target)
 	if plan {
 		r := scan.Scan(cfg)
+		if r.ScanStatus != "partial" && target != "" && !fixTargetFound(r, target) {
+			return x.fail(fmt.Errorf(report.TODO_FixNotFound, target))
+		}
 		r.Actions = planner(r, scan.Managers(cfg, r))
 		if err := report.WriteWithOptions(x.out, r, "fix", report.TextOptions{Verbose: verbose, Home: cfg.Home}, json); err != nil {
 			return x.fail(err)
@@ -79,9 +82,21 @@ func (x execution) fixCommand(cfg scan.Config, args []string) int {
 		if !ok {
 			return 11
 		}
+		if target != "" && !fixTargetFound(r, target) {
+			return x.fail(fmt.Errorf(report.TODO_FixNotFound, target))
+		}
 		r.Actions = planner(r, scan.Managers(cfg, r))
 		if err := report.WriteWithOptions(x.out, r, "fix", report.TextOptions{Verbose: verbose, Home: cfg.Home}, false); err != nil {
 			return x.fail(err)
+		}
+	}
+	if !x.tty && target != "" {
+		r, ok := x.scan(cfg)
+		if !ok {
+			return 11
+		}
+		if !fixTargetFound(r, target) {
+			return x.fail(fmt.Errorf(report.TODO_FixNotFound, target))
 		}
 	}
 	skipped := false
@@ -152,4 +167,18 @@ func (x execution) fixPlanner(cfg scan.Config, only map[string]bool, target stri
 		}
 		return actions
 	}
+}
+
+func fixTargetFound(r model.Report, target string) bool {
+	for _, t := range r.Tools {
+		if t.Name == target {
+			return true
+		}
+	}
+	for _, f := range r.Findings {
+		if strings.HasPrefix(f.Kind, "path-broken-") && filepath.Base(f.Path) == target {
+			return true
+		}
+	}
+	return false
 }

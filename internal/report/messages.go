@@ -383,3 +383,5 @@ _arguments '*: :((list why fix remove upgrade undo completion --help --version -
 const TODO_CompletionFish = `complete -c beaver -f -a 'list why fix remove upgrade undo completion'
 complete -c beaver -l help -l version -l json -l all -l source -l trace-shell -l only -l plan -l yes -l verbose -l unit -l force -l refresh -l list
 `
+
+const TODO_FixNotFound = "No matching tool or broken link: %s"
