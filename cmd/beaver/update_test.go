@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -251,5 +252,16 @@ func TestUpgradePartialFailureReturnsEleven(t *testing.T) {
 	x.engine.Writer = runner
 	if code := runCLI([]string{"upgrade", "--yes"}, cfg, x); code != 11 || len(runner.writes) != 2 {
 		t.Fatalf("code=%d writes=%v out=%s err=%s", code, runner.writes, out, errout)
+	}
+}
+
+func TestUpgradePlanMatchesFormerOutdatedOutput(t *testing.T) {
+	cfgA, xA, _, outA, errA := versionCLI(t)
+	cfgB, xB, _, outB, errB := versionCLI(t)
+	codeA := xA.outdated(cfgA, []string{"--json", "--all"})
+	codeB := runCLI([]string{"upgrade", "--plan", "--json", "--all"}, cfgB, xB)
+	var a, b update.Result
+	if codeA != codeB || json.Unmarshal(outA.Bytes(), &a) != nil || json.Unmarshal(outB.Bytes(), &b) != nil || !reflect.DeepEqual(a, b) {
+		t.Fatalf("old=%d %s %s new=%d %s %s", codeA, outA, errA, codeB, outB, errB)
 	}
 }
