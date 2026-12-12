@@ -104,7 +104,7 @@ func (x execution) fixCommand(cfg scan.Config, args []string) int {
 			return x.fail(fmt.Errorf(report.TODO_FixNotFound, target))
 		}
 	}
-	skipped := false
+	skipped, skippedPath := false, false
 	for _, kind := range []string{"trash-path", "rc-disable-line", "uninstall-unit"} {
 		for {
 			r, ok := x.scan(cfg)
@@ -120,7 +120,7 @@ func (x execution) fixCommand(cfg scan.Config, args []string) int {
 				}
 				if kind == "rc-disable-line" {
 					if !x.tty {
-						skipped = true
+						skipped, skippedPath = true, true
 						x.stats.skipped++
 						continue
 					}
@@ -159,8 +159,10 @@ func (x execution) fixCommand(cfg scan.Config, args []string) int {
 			}
 		}
 	}
-	if skipped {
+	if skippedPath {
 		fmt.Fprintln(x.err, report.TODO_SkippedPath)
+	}
+	if skipped {
 		return 11
 	}
 	return 0

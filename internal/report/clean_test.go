@@ -63,3 +63,23 @@ func TestFixPlanGroupsLinksAndVerboseExpands(t *testing.T) {
 		}
 	}
 }
+
+func TestFixPlanNumbersContinueAcrossGroups(t *testing.T) {
+	r := model.Report{Schema: 1, ScanStatus: "complete", Actions: []model.Action{
+		{Action: "trash-path", Path: "/bin/a", LinkGroup: "/Applications/Docker.app"},
+		{Action: "trash-path", Path: "/bin/b", LinkGroup: "/Applications/Ollama.app"},
+		{Action: "rc-disable-line", Path: "/home/test/.zshrc", Edit: model.RCEdit{Line: 7}},
+		{Action: "uninstall-unit", Command: "brew uninstall --formula example"},
+	}}
+	for _, verbose := range []bool{false, true} {
+		var out bytes.Buffer
+		if err := WriteWithOptions(&out, r, "fix", TextOptions{Home: "/home/test", Verbose: verbose}, false); err != nil {
+			t.Fatal(err)
+		}
+		for _, expected := range []string{"1  /Applications/Docker.app", "2  /Applications/Ollama.app", "3  Disable PATH declaration", "4  brew uninstall"} {
+			if !strings.Contains(out.String(), expected) {
+				t.Fatalf("missing %q: %s", expected, out.String())
+			}
+		}
+	}
+}

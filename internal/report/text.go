@@ -554,9 +554,9 @@ func (p *textRenderer) doctor(r model.Report) {
 }
 func (p *textRenderer) plan(r model.Report) {
 	p.title(PlanTitle, PlanNoteNoExecution, r)
+	n := 0
 	for _, group := range []struct{ kind, title string }{{"trash-path", TODO_FixLinks}, {"rc-disable-line", TODO_FixPath}, {"uninstall-unit", TODO_FixUnits}} {
 		fmt.Fprintf(p, "\n  ✓ %s\n", group.title)
-		n := 0
 		if group.kind == "trash-path" {
 			groups := map[string][]model.Action{}
 			keys := []string{}
