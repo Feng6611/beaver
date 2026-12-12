@@ -148,6 +148,9 @@ func (x execution) undo(cfg scan.Config, args []string) int {
 		m := model.Managers{}
 		if record.Undo.Action == "restore-unit" || record.Undo.Action == "restore-rc" {
 			r = scan.Scan(cfg)
+			if r.ScanStatus == "partial" {
+				return model.Action{}, m, errors.New(report.IncompleteWriteScan)
+			}
 			m = scan.Managers(cfg, r)
 			argv := record.Undo.Argv
 			if record.Undo.Action == "restore-unit" && apply.Allowed(record.Undo.Action, argv, m) && filepath.Base(argv[0]) == "brew" {
