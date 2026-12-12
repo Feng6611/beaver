@@ -121,3 +121,24 @@ func TestRemoveHighRiskRequiresForceAndExactUnitConfirmation(t *testing.T) {
 		})
 	}
 }
+
+func TestRemoveTTYSelectsShadowedLowRiskUnit(t *testing.T) {
+	cfg, x, runner, out, errout := versionCLI(t)
+	f := caskFixtureFS{cfg.FS.(versionFixtureFS)}
+	cfg.FS, x.engine.FS = f, f
+	cfg.Runner = removalFixtureRunner{artifacts: `[{"binary":["claude"]}]`}
+	cfg.Path = "/fixture/active/bin:/opt/homebrew/bin"
+	f.tree["fixture/active/bin/claude"] = &fstest.MapFile{Mode: 0755}
+	f.tree["opt/homebrew/bin/claude"] = &fstest.MapFile{Mode: 0755}
+	f.tree[strings.TrimPrefix(caskBinary, "/")] = &fstest.MapFile{Mode: 0755}
+	f.tree[caskMetadata+"2.1.274/20260926/Casks/claude-code.json"] = &fstest.MapFile{Data: []byte(`{}`)}
+	f.tree[caskMetadata+"INSTALL_RECEIPT.json"] = &fstest.MapFile{Data: []byte(`{"uninstall_flight_blocks":false,"uninstall_artifacts":[{"binary":["claude"]}]}`)}
+	x.tty = true
+	x.in = bufio.NewReader(strings.NewReader("1\ny\n"))
+	if code := runCLI([]string{"remove", "claude"}, cfg, x); code != 0 || len(runner.writes) != 1 {
+		t.Fatalf("code=%d writes=%v out=%s err=%s", code, runner.writes, out, errout)
+	}
+	if !strings.Contains(out.String(), "brew-cask:claude-code") || !strings.Contains(out.String(), "[low]") {
+		t.Fatal(out.String())
+	}
+}
