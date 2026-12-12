@@ -469,7 +469,13 @@ func (p *textRenderer) doctor(r model.Report) {
 		fmt.Fprintf(p, "\n  %s\n", SectionPath)
 	}
 	staticSources := false
+	brokenGroups := map[string][]pathFinding{}
 	for _, f := range findings {
+		if strings.HasPrefix(f.Kind, "path-broken-") {
+			key := brokenTargetGroup(f.Source)
+			brokenGroups[key] = append(brokenGroups[key], f)
+			continue
+		}
 		label := UnknownVersion
 		mark, style := "!", "33"
 		switch f.Kind {
@@ -506,6 +512,22 @@ func (p *textRenderer) doctor(r model.Report) {
 		}
 
 		fmt.Fprintln(p, p.style(fmt.Sprintf("    %s %s  %s%s", mark, p.path(f.Path, max(40, p.width-10-utf8.RuneCountInString(label+suffix))), label, suffix), style))
+	}
+	if len(brokenGroups) > 0 {
+		keys := make([]string, 0, len(brokenGroups))
+		for key := range brokenGroups {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		for _, key := range keys {
+			group := brokenGroups[key]
+			fmt.Fprintf(p, "    ! %s\n", fmt.Sprintf(TODO_CleanLinkGroup, p.home(key), len(group)))
+			if p.Verbose {
+				for _, f := range group {
+					fmt.Fprintf(p, "      ↳ %s\n", p.home(f.Path))
+				}
+			}
+		}
 	}
 	for _, dir := range r.PathRestartPending {
 		path := p.path(dir, max(40, p.width-10-utf8.RuneCountInString(FixedNeedsNewShell)))
@@ -611,11 +633,7 @@ func (p *textRenderer) cleanPlan(r model.Report) {
 	for _, f := range r.Findings {
 		switch f.Kind {
 		case "path-broken-link":
-			target := f.Source
-			group := filepath.Dir(target)
-			if i := strings.Index(target, ".app/"); i >= 0 {
-				group = target[:i+4]
-			}
+			group := brokenTargetGroup(f.Source)
 			groups[group] = append(groups[group], f)
 		case "path-broken-brew", "path-broken-npm":
 			managed = append(managed, f)
@@ -691,4 +709,11 @@ func (p *textRenderer) cleanPlan(r model.Report) {
 		}
 	}
 	p.skipped(r)
+}
+
+func brokenTargetGroup(target string) string {
+	if i := strings.Index(target, ".app/"); i >= 0 {
+		return target[:i+4]
+	}
+	return filepath.Dir(target)
 }

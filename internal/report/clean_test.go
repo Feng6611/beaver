@@ -29,3 +29,19 @@ func TestCleanPlanGroupingAndVerbose(t *testing.T) {
 		}
 	}
 }
+
+func TestOverviewGroupsBrokenLinksByApplication(t *testing.T) {
+	r := model.Report{Schema: 1, ScanStatus: "complete", Findings: []model.Finding{
+		{Kind: "path-broken-link", Path: "/home/test/bin/a", Source: "/Applications/Docker.app/Contents/a"},
+		{Kind: "path-broken-link", Path: "/home/test/bin/b", Source: "/Applications/Docker.app/Contents/b"},
+	}}
+	for _, verbose := range []bool{false, true} {
+		var out bytes.Buffer
+		if err := WriteWithOptions(&out, r, "doctor", TextOptions{Home: "/home/test", Verbose: verbose}, false); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(out.String(), "/Applications/Docker.app  2 links") || strings.Contains(out.String(), "~/bin/a") != verbose {
+			t.Fatal(out.String())
+		}
+	}
+}
