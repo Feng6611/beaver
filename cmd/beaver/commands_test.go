@@ -1,0 +1,67 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
+	"strings"
+	"testing"
+
+	"github.com/Feng6611/beaver/internal/apply"
+	"github.com/Feng6611/beaver/internal/report"
+	"github.com/Feng6611/beaver/internal/scan"
+)
+
+func TestRemovedNamesGuidanceAndExit2(t *testing.T) {
+	for name, want := range map[string]string{"clean": report.TODO_RemovedClean, "outdated": report.TODO_RemovedOutdated, "update": report.TODO_RemovedUpdate, "history": report.TODO_RemovedHistory} {
+		var out, errout bytes.Buffer
+		x := execution{out: &out, err: &errout}
+		if code := runCLI([]string{name}, scan.Config{}, x); code != 2 || out.Len() != 0 || strings.TrimSpace(errout.String()) != want {
+			t.Fatalf("%s code=%d out=%q err=%q", name, code, out.String(), errout.String())
+		}
+	}
+}
+func TestOverviewDoctorAliasAndJSON(t *testing.T) {
+	cfg := scan.Config{FS: emptyFS{}, Runner: emptyRunner{}, Home: "/fixture"}
+	f := historyFixture{tree: nil}
+	run := func(args ...string) (int, string, string) {
+		var o, e bytes.Buffer
+		x := execution{out: &o, err: &e, engine: apply.Engine{Home: "/fixture", FS: f}}
+		code := runCLI(args, cfg, x)
+		return code, o.String(), e.String()
+	}
+	a, ao, ae := run()
+	b, bo, be := run("doctor")
+	if a != b || ao != bo || ae != be || !strings.Contains(ao, report.TODO_OverviewEmpty) {
+		t.Fatalf("overview %d %q %q doctor %d %q %q", a, ao, ae, b, bo, be)
+	}
+	c, out, _ := run("--json")
+	if c != 0 || !json.Valid([]byte(out)) {
+		t.Fatalf("code=%d %q", c, out)
+	}
+}
+
+type failReader struct{}
+
+func (failReader) Read([]byte) (int, error) { return 0, errors.New("stdin was read") }
+func TestNonTTYWriteCommandsRequirePlanOrYesWithoutReadingStdin(t *testing.T) {
+	cfg, x, _, _, errout := versionCLI(t)
+	x.in = bufio.NewReader(failReader{})
+	for _, args := range [][]string{{"fix"}, {"remove", "patch"}, {"upgrade"}, {"undo"}} {
+		errout.Reset()
+		if code := runCLI(args, cfg, x); code != 2 {
+			t.Fatalf("%v code %d: %s", args, code, errout)
+		}
+	}
+}
+func TestSubcommandHelp(t *testing.T) {
+	for _, name := range []string{"list", "why", "fix", "remove", "upgrade", "undo"} {
+		var out bytes.Buffer
+		x := execution{out: &out, err: io.Discard}
+		if code := runCLI([]string{name, "--help"}, scan.Config{}, x); code != 0 || !strings.Contains(out.String(), "Usage:") || !strings.Contains(out.String(), "Example:") {
+			t.Fatalf("%s: %d %q", name, code, out.String())
+		}
+	}
+}
