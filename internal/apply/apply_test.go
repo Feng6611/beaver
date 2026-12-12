@@ -375,3 +375,36 @@ func TestTrashLinkRejectsTargetThatAppeared(t *testing.T) {
 		t.Fatal("link with existing target must be rejected")
 	}
 }
+
+func TestUndoRCFreshShellRegressionRollsBack(t *testing.T) {
+	e, f, a, _ := rcFixture(t, false)
+	record, err := e.Apply(a, nil, stable(a, Managers{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited, _ := f.ReadFile(a.Path)
+	evidence, err := e.UndoEvidence(record, model.Report{}, Managers{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	undo := rules.UndoAction(record, evidence)
+	undo.ActiveNames = a.ActiveNames
+	originalReader := e.Reader
+	calls := 0
+	e.Reader = fixtureRunner(func(name string, args ...string) run.Result {
+		calls++
+		result := originalReader.Run(name, args...)
+		if calls == 2 {
+			result.Stdout = strings.Replace(result.Stdout, "/usr/bin:/bin", "/usr/bin", 1)
+		}
+		return result
+	})
+	result, err := e.Apply(undo, nil, stable(undo, Managers{}))
+	if err == nil || result.Status != "failed" {
+		t.Fatalf("%+v %v", result, err)
+	}
+	got, _ := f.ReadFile(a.Path)
+	if !bytes.Equal(got, edited) {
+		t.Fatalf("restoration rollback changed file: %q", got)
+	}
+}
