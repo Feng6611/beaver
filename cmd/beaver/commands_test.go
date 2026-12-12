@@ -6,12 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"strings"
 	"testing"
 	"testing/fstest"
 
 	"github.com/Feng6611/beaver/internal/apply"
 	"github.com/Feng6611/beaver/internal/report"
+	"github.com/Feng6611/beaver/internal/run"
 	"github.com/Feng6611/beaver/internal/scan"
 )
 
@@ -89,5 +91,42 @@ func TestFixOnlyFlagCombinationsAndInvalidValues(t *testing.T) {
 		if code := runCLI([]string{"fix", "--plan", "--only", only}, cfg, x); code != 2 {
 			t.Fatalf("%q code=%d", only, code)
 		}
+	}
+}
+
+type timeoutFixtureRunner struct{ emptyRunner }
+
+func (timeoutFixtureRunner) Run(name string, args ...string) run.Result {
+	if name == "ps" {
+		return run.Result{TimedOut: true}
+	}
+	return run.Result{}
+}
+func TestOverviewExitCodeMatrixAndListIgnoresFindings(t *testing.T) {
+	f := historyFixture{tree: fstest.MapFS{"fixture": {Mode: fs.ModeDir | 0700}}}
+	for _, tc := range []struct {
+		name, path string
+		runner     run.Runner
+		want       int
+	}{
+		{"clear", "", emptyRunner{}, 0}, {"findings", "/fixture/missing", emptyRunner{}, 10}, {"partial", "/fixture/missing", timeoutFixtureRunner{}, 11},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := scan.Config{Home: "/fixture", Path: tc.path, FS: emptyFS{}, Runner: tc.runner}
+			var out, errout bytes.Buffer
+			x := execution{out: &out, err: &errout, engine: apply.Engine{Home: cfg.Home, FS: f}}
+			if code := runCLI(nil, cfg, x); code != tc.want {
+				t.Fatalf("overview %d out=%s err=%s", code, &out, &errout)
+			}
+			out.Reset()
+			errout.Reset()
+			wantList := 0
+			if tc.want == 11 {
+				wantList = 11
+			}
+			if code := runCLI([]string{"list", "--json"}, cfg, x); code != wantList || !json.Valid(out.Bytes()) || strings.Contains(out.String(), "path-missing-dir") {
+				t.Fatalf("list %d out=%s err=%s", code, &out, &errout)
+			}
+		})
 	}
 }
