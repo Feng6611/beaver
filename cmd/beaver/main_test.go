@@ -150,3 +150,13 @@ func TestNeedsMigration(t *testing.T) {
 		}
 	}
 }
+
+func TestLegacyMusterProfileIsIgnored(t *testing.T) {
+	t.Setenv("BEAVER_PROFILE", "")
+	t.Setenv("MUSTER_PROFILE", "1")
+	var out, errout bytes.Buffer
+	cfg := scan.Config{FS: emptyFS{}, Runner: emptyRunner{}, Home: "/fixture"}
+	if code := execute([]string{"list"}, &out, &errout, cfg); code != 0 || strings.Contains(errout.String(), "profile stage=") {
+		t.Fatalf("code=%d err=%s", code, &errout)
+	}
+}
