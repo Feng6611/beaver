@@ -27,7 +27,7 @@ func execute(args []string, out, errout io.Writer, cfg scan.Config) int {
 		fmt.Fprintln(out, report.Version)
 		return 0
 	}
-	usage := func() int { fmt.Fprint(errout, report.UsagePhaseTwo); return 2 }
+	usage := func() int { fmt.Fprint(errout, report.TODO_GlobalHelp); return 2 }
 	if len(args) == 0 {
 		return usage()
 	}

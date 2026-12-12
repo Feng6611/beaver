@@ -345,6 +345,11 @@ func (x execution) interactiveUpdate(cfg scan.Config, args []string) int {
 	}
 	r, m, result := x.checkUpdates(cfg, true, false)
 	entries, opts := updateText(result.Visible(false))
+	for _, name := range args {
+		if !slices.ContainsFunc(entries, func(u model.Update) bool { return u.Name == name || u.UnitID == name }) {
+			return x.fail(fmt.Errorf(report.UpdateUnknownName, name))
+		}
+	}
 	if len(args) > 0 {
 		entries = slices.DeleteFunc(entries, func(u model.Update) bool { return !slices.Contains(args, u.Name) && !slices.Contains(args, u.UnitID) })
 	}

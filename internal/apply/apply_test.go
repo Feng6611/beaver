@@ -339,6 +339,13 @@ func TestUndoBrokenLinkTrash(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := f.Create(path, []byte("occupied"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.UndoEvidence(record, model.Report{}, Managers{}); err == nil {
+		t.Fatal("occupied link destination accepted")
+	}
+	delete(f.entries, path)
 	evidence, err := e.UndoEvidence(record, model.Report{}, Managers{})
 	if err != nil {
 		t.Fatal(err)
