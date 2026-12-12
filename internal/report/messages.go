@@ -372,16 +372,67 @@ const TODO_UnitID = "unit: %s"
 
 const TODO_CompletionBash = `# beaver bash completion
 _beaver_complete() {
-  local words="list why fix remove upgrade undo completion --help --version --json --all --source --trace-shell --only --plan --yes --verbose --unit --force --refresh --list"
-  COMPREPLY=( $(compgen -W "$words" -- "${COMP_WORDS[COMP_CWORD]}") )
+  local current="${COMP_WORDS[COMP_CWORD]}" previous="${COMP_WORDS[COMP_CWORD-1]}" command="${COMP_WORDS[1]}" words=""
+  if (( COMP_CWORD == 1 )); then
+    words="list why fix remove upgrade undo completion --help --version --json --verbose"
+  else
+    case "$previous" in
+      --source) words="brew brew-formula cask brew-cask npm npm-global nvm nvm-node pkg mas app-bundled system manual unknown pip-script" ;;
+      --only) words="links path units links,path links,units path,units links,path,units" ;;
+      --unit) words="" ;;
+      *) case "$command" in
+        list) words="--help --all --source --json" ;;
+        why) words="--help --all --trace-shell --json" ;;
+        fix) words="--help --only --plan --yes --verbose --json" ;;
+        remove) words="--help --unit --all --force --plan --yes --json" ;;
+        upgrade) words="--help --plan --all --refresh --yes --json" ;;
+        undo) words="--help --list --yes --json" ;;
+        completion) words="zsh bash fish" ;;
+      esac ;;
+    esac
+  fi
+  COMPREPLY=( $(compgen -W "$words" -- "$current") )
 }
 complete -F _beaver_complete beaver
 `
 const TODO_CompletionZsh = `#compdef beaver
-_arguments '*: :((list why fix remove upgrade undo completion --help --version --json --all --source --trace-shell --only --plan --yes --verbose --unit --force --refresh --list))'
+_beaver() {
+  local -a candidates
+  if (( CURRENT == 2 )); then
+    candidates=(list why fix remove upgrade undo completion --help --version --json --verbose)
+  else
+    case "${words[CURRENT-1]}" in
+      --source) candidates=(brew brew-formula cask brew-cask npm npm-global nvm nvm-node pkg mas app-bundled system manual unknown pip-script) ;;
+      --only) candidates=(links path units links,path links,units path,units links,path,units) ;;
+      --unit) candidates=() ;;
+      *) case "${words[2]}" in
+        list) candidates=(--help --all --source --json) ;;
+        why) candidates=(--help --all --trace-shell --json) ;;
+        fix) candidates=(--help --only --plan --yes --verbose --json) ;;
+        remove) candidates=(--help --unit --all --force --plan --yes --json) ;;
+        upgrade) candidates=(--help --plan --all --refresh --yes --json) ;;
+        undo) candidates=(--help --list --yes --json) ;;
+        completion) candidates=(zsh bash fish) ;;
+      esac ;;
+    esac
+  fi
+  compadd -- "${candidates[@]}"
+}
+compdef _beaver beaver
 `
-const TODO_CompletionFish = `complete -c beaver -f -a 'list why fix remove upgrade undo completion'
-complete -c beaver -l help -l version -l json -l all -l source -l trace-shell -l only -l plan -l yes -l verbose -l unit -l force -l refresh -l list
+const TODO_CompletionFish = `# beaver fish completion
+complete -c beaver -f -n 'not __fish_seen_subcommand_from list why fix remove upgrade undo completion' -a 'list why fix remove upgrade undo completion'
+complete -c beaver -n 'not __fish_seen_subcommand_from list why fix remove upgrade undo completion' -l help -l version -l json -l verbose
+complete -c beaver -n '__fish_seen_subcommand_from list' -l help -l all -l json
+complete -c beaver -n '__fish_seen_subcommand_from list' -l source -r -a 'brew brew-formula cask brew-cask npm npm-global nvm nvm-node pkg mas app-bundled system manual unknown pip-script'
+complete -c beaver -n '__fish_seen_subcommand_from why' -l help -l all -l trace-shell -l json
+complete -c beaver -n '__fish_seen_subcommand_from fix' -l help -l plan -l yes -l verbose -l json
+complete -c beaver -n '__fish_seen_subcommand_from fix' -l only -r -a 'links path units links,path links,units path,units links,path,units'
+complete -c beaver -n '__fish_seen_subcommand_from remove' -l help -l all -l force -l plan -l yes -l json
+complete -c beaver -n '__fish_seen_subcommand_from remove' -l unit -r
+complete -c beaver -n '__fish_seen_subcommand_from upgrade' -l help -l plan -l all -l refresh -l yes -l json
+complete -c beaver -n '__fish_seen_subcommand_from undo' -l help -l list -l yes -l json
+complete -c beaver -n '__fish_seen_subcommand_from completion' -a 'zsh bash fish'
 `
 
 const TODO_FixNotFound = "No matching tool or broken link: %s"
