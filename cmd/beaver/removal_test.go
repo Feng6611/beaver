@@ -2,8 +2,10 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -170,5 +172,68 @@ func TestFixNonTTYExecutesLowAndSkipsPATH(t *testing.T) {
 	f.tree[caskMetadata+"INSTALL_RECEIPT.json"] = &fstest.MapFile{Data: []byte(`{"uninstall_flight_blocks":false,"uninstall_artifacts":[{"binary":["claude"]}]}`)}
 	if code := runCLI([]string{"fix", "--yes"}, cfg, x); code != 11 || len(runner.writes) != 1 || !strings.Contains(errout.String(), report.TODO_SkippedPath) {
 		t.Fatalf("code=%d writes=%v out=%s err=%s", code, runner.writes, out, errout)
+	}
+}
+
+type multiCaskRunner struct{ writes [][]string }
+
+func (r *multiCaskRunner) Run(name string, args ...string) run.Result {
+	if len(args) == 0 {
+		return run.Result{}
+	}
+	switch args[0] {
+	case "--prefix":
+		return run.Result{Stdout: "/opt/homebrew\n"}
+	case "list":
+		return run.Result{Stdout: "one\ntwo\n"}
+	case "info":
+		if len(args) >= 4 {
+			return run.Result{Stdout: fmt.Sprintf(`{"formulae":[],"casks":[{"token":%q,"tap":"homebrew/cask","artifacts":[{"binary":["tool"]}]}]}`, args[3])}
+		}
+	}
+	return run.Result{}
+}
+func (r *multiCaskRunner) WriteCommand(args []string) run.Result {
+	r.writes = append(r.writes, slices.Clone(args))
+	if len(r.writes) == 2 {
+		return run.Result{Err: errors.New("fixture failure")}
+	}
+	return run.Result{}
+}
+func TestRemoveAllPartialFailureRecordsOutcomes(t *testing.T) {
+	cfg, x, _, out, errout := versionCLI(t)
+	f := caskFixtureFS{cfg.FS.(versionFixtureFS)}
+	cfg.FS, x.engine.FS = f, f
+	runner := &multiCaskRunner{}
+	cfg.Runner = runner
+	x.engine.Writer = runner
+	x.argv = []string{"beaver", "remove", "tool", "--all", "--yes"}
+	cfg.Path = "/fixture/active/bin:/opt/homebrew/Caskroom/one/1/bin:/opt/homebrew/Caskroom/two/1/bin"
+	f.tree["fixture/active/bin/tool"] = &fstest.MapFile{Mode: 0755}
+	for _, name := range []string{"one", "two"} {
+		base := "opt/homebrew/Caskroom/" + name + "/"
+		f.tree[base+"1/bin/tool"] = &fstest.MapFile{Mode: 0755}
+		f.tree[base+".metadata/1/20260926/Casks/"+name+".json"] = &fstest.MapFile{Data: []byte(`{}`)}
+		f.tree[base+".metadata/INSTALL_RECEIPT.json"] = &fstest.MapFile{Data: []byte(`{"uninstall_flight_blocks":false,"uninstall_artifacts":[{"binary":["tool"]}]}`)}
+	}
+	code := runCLI([]string{"remove", "tool", "--all", "--yes"}, cfg, x)
+	if code != 11 || len(runner.writes) != 2 {
+		t.Fatalf("code=%d writes=%v out=%s err=%s", code, runner.writes, out, errout)
+	}
+	records, err := x.engine.History()
+	if err != nil {
+		t.Fatal(err)
+	}
+	done, failed := 0, 0
+	for _, r := range records {
+		if r.Status == "done" {
+			done++
+		}
+		if r.Status == "failed" {
+			failed++
+		}
+	}
+	if done != 1 || failed != 1 {
+		t.Fatalf("records=%+v", records)
 	}
 }
