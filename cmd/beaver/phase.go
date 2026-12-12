@@ -40,7 +40,7 @@ func runCLI(args []string, cfg scan.Config, x execution) int {
 				return 1
 			}
 		}
-		if args[0] == "doctor" {
+		if args[0] == "doctor" || args[0] == "clean" {
 			cfg.RepairedPaths = map[string]bool{}
 		}
 		for _, record := range records {

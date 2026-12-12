@@ -74,6 +74,12 @@ func TestDoctorFoldsMissingSystemPathsFromStaticFiles(t *testing.T) {
 		t.Errorf("sources for rvictl and system python = %q, %q", sources["/Library/Apple/usr/bin/rvictl"], sources["/usr/bin/python3"])
 	}
 	for _, entry := range systemMissing {
+		if strings.Contains(entry.origin, "10-cryptex") {
+			if missing[entry.path] != "" {
+				t.Errorf("cryptex should be excluded: %s", entry.path)
+			}
+			continue
+		}
 		if missing[entry.path] != entry.origin {
 			t.Errorf("%s source = %q, want %q", entry.path, missing[entry.path], entry.origin)
 		}
@@ -85,11 +91,17 @@ func TestDoctorFoldsMissingSystemPathsFromStaticFiles(t *testing.T) {
 	if err := report.WriteWithOptions(&verbose, r, "doctor", report.TextOptions{Home: cfg.Home, Verbose: true}, false); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(normal.String(), fmt.Sprintf(report.SystemMissingPathsCount, 8)) ||
+	if !strings.Contains(normal.String(), fmt.Sprintf(report.SystemMissingPathsCount, 5)) ||
 		!strings.Contains(normal.String(), "~/missing-user-bin") {
 		t.Errorf("default doctor:\n%s", normal.String())
 	}
 	for _, entry := range systemMissing {
+		if strings.Contains(entry.origin, "10-cryptex") {
+			if strings.Contains(verbose.String(), entry.path) {
+				t.Errorf("cryptex visible: %s", entry.path)
+			}
+			continue
+		}
 		if strings.Contains(normal.String(), entry.path) ||
 			!strings.Contains(verbose.String(), entry.path) ||
 			!strings.Contains(verbose.String(), entry.origin) {

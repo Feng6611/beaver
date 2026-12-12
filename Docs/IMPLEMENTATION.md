@@ -218,5 +218,7 @@ Read-only commands use the legacy support directory when the Beaver directory do
 Clean and doctor use the same filesystem findings. Automatic rc edits retain the
 existing conservative zsh-only rules. Broken links are moved only after the
 link identity and missing target are checked again; cross-volume and permission
-errors are reported by the existing exclusive Trash move. Manager ownership is
-based on the scanned Brew and npm prefixes, including resolved ancestors.
+errors are reported by the existing exclusive Trash move. Manager ownership uses scanned prefixes and resolved ancestors. Brew ownership
+requires an existing package directory; npm ownership requires an existing
+package directory and a matching package.json bin name. Clean shares the
+verified PATH-repair state with doctor and hides Apple cryptex paths.

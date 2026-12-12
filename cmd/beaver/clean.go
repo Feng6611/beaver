@@ -36,7 +36,7 @@ func (x execution) cleanPlan(cfg scan.Config) planner {
 	}
 }
 func (x execution) clean(cfg scan.Config, args []string) int {
-	plan, json, yes := false, false, false
+	plan, json, yes, verbose := false, false, false, false
 	for _, arg := range args {
 		switch arg {
 		case "--plan":
@@ -49,6 +49,11 @@ func (x execution) clean(cfg scan.Config, args []string) int {
 				return x.usage()
 			}
 			json = true
+		case "--verbose":
+			if verbose {
+				return x.usage()
+			}
+			verbose = true
 		case "--yes":
 			if yes {
 				return x.usage()
@@ -58,14 +63,14 @@ func (x execution) clean(cfg scan.Config, args []string) int {
 			return x.usage()
 		}
 	}
-	if json && !plan || plan && yes {
+	if (json || verbose) && !plan || plan && yes {
 		return x.usage()
 	}
 	p := x.cleanPlan(cfg)
 	if plan {
 		r := scan.Scan(cfg)
 		r.Actions = p(r, model.Managers{})
-		if err := report.Write(x.out, r, "clean", false, json); err != nil {
+		if err := report.WriteWithOptions(x.out, r, "clean", report.TextOptions{Home: cfg.Home, Verbose: verbose}, json); err != nil {
 			return x.fail(err)
 		}
 		return exitCode(r, "clean")

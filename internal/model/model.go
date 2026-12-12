@@ -41,6 +41,8 @@ type Finding struct {
 	// SourceLocations preserves static declaration evidence for text only.
 	SourceLocations []string `json:"-"`
 	Kind            string   `json:"kind"`
+	Owner           string   `json:"owner,omitempty"`
+	ManagerPrefix   string   `json:"manager_prefix,omitempty"`
 	Path            string   `json:"path"`
 	Source          string   `json:"source"`
 }

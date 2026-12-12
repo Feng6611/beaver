@@ -24,13 +24,39 @@ func TestCleanFactsFixture(t *testing.T) {
 	for _, f := range s.report.Findings {
 		found[f.Path] = f.Kind
 	}
-	for p, kind := range map[string]string{"/fixture/bin/orphan": "path-broken-link", "/fixture/bin/brew-owned": "path-broken-brew", "/fixture/bin/npm-owned": "path-broken-npm", "/fixture/missing-rc": "path-missing-dir", "/fixture/missing-system": "path-missing-dir"} {
+	for p, kind := range map[string]string{"/fixture/bin/orphan": "path-broken-link", "/fixture/bin/absent-package": "path-broken-link", "/fixture/bin/.codex-temp": "path-broken-link", "/fixture/bin/absent-brew": "path-broken-link", "/fixture/bin/brew-owned": "path-broken-brew", "/fixture/bin/npm-owned": "path-broken-npm", "/fixture/bin/codex": "path-broken-npm", "/fixture/missing-rc": "path-missing-dir", "/fixture/missing-system": "path-missing-dir"} {
 		if found[p] != kind {
 			t.Errorf("%s: got %q want %q", p, found[p], kind)
+		}
+	}
+	for _, f := range s.report.Findings {
+		if f.Path == "/fixture/bin/codex" && f.Owner != "@openai/codex" {
+			t.Fatalf("scoped npm owner: %+v", f)
+		}
+		if f.Path == "/fixture/bin/npm-owned" && f.Owner != "missing" {
+			t.Fatalf("npm owner: %+v", f)
 		}
 	}
 	actions := rules.RCActionList(s.report, f.ReadFile, "/fixture", "")
 	if len(actions) != 1 || actions[0].Edit.Reason != "path-missing-dir" {
 		t.Fatalf("rc actions: %+v", actions)
+	}
+}
+
+func TestCleanFactsSuppressesRepairedAndDuplicatePaths(t *testing.T) {
+	root, _ := filepath.Abs("../../testdata/clean")
+	s := Scanner{Config: Config{FS: mappedFS{root: root}, Home: "/fixture"}, brewPrefix: "/fixture/brew", configs: map[string]string{}, report: model.Report{
+		PathRestartPending: []string{"/fixture/fixed"},
+		Findings:           []model.Finding{{Kind: "path-missing-dir", Path: "/fixture/fixed", Source: "unknown"}, {Kind: "path-missing-dir", Path: "/fixture/duplicate", Source: "unknown"}, {Kind: "path-missing-dir", Path: "/fixture/duplicate", Source: "unknown"}, {Kind: "path-missing-dir", Path: "/var/run/com.apple.security.cryptexd/example", Source: "/etc/paths.d/10-cryptex:1"}},
+	}}
+	s.cleanFacts()
+	counts := map[string]int{}
+	for _, f := range s.report.Findings {
+		if f.Kind == "path-missing-dir" {
+			counts[f.Path]++
+		}
+	}
+	if counts["/fixture/fixed"] != 0 || counts["/fixture/duplicate"] != 1 || counts["/var/run/com.apple.security.cryptexd/example"] != 0 {
+		t.Fatal(counts)
 	}
 }

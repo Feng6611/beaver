@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -17,13 +18,33 @@ type linkReader interface{ Readlink(string) (string, error) }
 
 // cleanFacts supplies both doctor and clean. No target executable is run.
 func (s *Scanner) cleanFacts() {
-	seen := map[string]bool{}
-	for _, f := range s.report.Findings {
-		if f.Kind == "path-missing-dir" {
-			seen[f.Path+"\x00"+f.Source] = true
-		}
+	pending := map[string]bool{}
+	for _, dir := range s.report.PathRestartPending {
+		pending[dir] = true
 	}
+	seen := map[string]bool{}
+	filtered := s.report.Findings[:0]
+	for _, f := range s.report.Findings {
+		if cryptex(f.Path, f.Source) {
+			continue
+		}
+		if f.Kind == "path-missing-dir" {
+			if pending[f.Path] {
+				continue
+			}
+			key := f.Path + "\x00" + f.Source
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+		}
+		filtered = append(filtered, f)
+	}
+	s.report.Findings = filtered
 	addMissing := func(dir, source string, locations []string) {
+		if pending[dir] || cryptex(dir, source) {
+			return
+		}
 		if _, err := s.FS.Stat(dir); !errors.Is(err, fs.ErrNotExist) {
 			return
 		}
@@ -111,15 +132,29 @@ func (s *Scanner) cleanFacts() {
 				continue
 			}
 			resolvedPath := filepath.Join(resolvedDir, entry.Name())
-			kind := "path-broken-link"
-			source := target
+			kind, owner, prefix := "path-broken-link", "", ""
+			candidates := []string{path, target, resolvedPath, resolvedTarget}
 			for _, root := range roots {
-				if within(path, root.path) || within(target, root.path) || within(resolvedPath, root.path) || within(resolvedTarget, root.path) {
-					kind = "path-broken-" + root.kind
+				for _, candidate := range candidates {
+					if !within(candidate, root.path) {
+						continue
+					}
+					if root.kind == "brew" && s.brewOwns(root.path, candidate) {
+						kind = "path-broken-brew"
+						break
+					}
+					if root.kind == "npm" {
+						if pkg := s.npmOwns(root.path, candidate, entry.Name()); pkg != "" {
+							kind, owner, prefix = "path-broken-npm", pkg, filepath.Dir(filepath.Dir(root.path))
+							break
+						}
+					}
+				}
+				if kind != "path-broken-link" {
 					break
 				}
 			}
-			s.report.Findings = append(s.report.Findings, model.Finding{Kind: kind, Path: path, Source: source})
+			s.report.Findings = append(s.report.Findings, model.Finding{Kind: kind, Path: path, Source: target, Owner: owner, ManagerPrefix: prefix})
 		}
 	}
 }
@@ -145,4 +180,76 @@ func (s *Scanner) resolveMissing(path string) (string, bool) {
 		suffix = append(suffix, filepath.Base(current))
 		current = filepath.Dir(current)
 	}
+}
+
+func cryptex(path, source string) bool {
+	return strings.HasPrefix(source, "/etc/paths.d/10-cryptex") && strings.HasPrefix(path, "/var/run/com.apple.security.cryptexd/")
+}
+func (s *Scanner) brewOwns(root, candidate string) bool {
+	rel, err := filepath.Rel(root, candidate)
+	if err != nil || rel == "." || strings.HasPrefix(rel, "../") {
+		return false
+	}
+	name := strings.Split(rel, string(filepath.Separator))[0]
+	if name == "" || name == "." {
+		return false
+	}
+	if filepath.Base(root) == "opt" {
+		for _, part := range []string{"Cellar", "Caskroom"} {
+			if info, err := s.FS.Stat(filepath.Join(s.brewPrefix, part, name)); err == nil && info.IsDir() {
+				return true
+			}
+		}
+		return false
+	}
+	info, err := s.FS.Stat(filepath.Join(root, name))
+	return err == nil && info.IsDir()
+}
+func (s *Scanner) npmOwns(root, candidate, linkName string) string {
+	rel, err := filepath.Rel(root, candidate)
+	if err != nil || rel == "." || strings.HasPrefix(rel, "../") {
+		return ""
+	}
+	parts := strings.Split(rel, string(filepath.Separator))
+	if len(parts) == 0 {
+		return ""
+	}
+	name := parts[0]
+	if strings.HasPrefix(name, "@") {
+		if len(parts) < 2 {
+			return ""
+		}
+		name += "/" + parts[1]
+	}
+	if name == "" || name == "." {
+		return ""
+	}
+	dir := filepath.Join(root, name)
+	info, err := s.FS.Stat(dir)
+	if err != nil || !info.IsDir() {
+		return ""
+	}
+	body, err := s.FS.ReadFile(filepath.Join(dir, "package.json"))
+	if err != nil {
+		return ""
+	}
+	var manifest struct {
+		Name string          `json:"name"`
+		Bin  json.RawMessage `json:"bin"`
+	}
+	if json.Unmarshal(body, &manifest) != nil {
+		return ""
+	}
+	var bins map[string]string
+	if json.Unmarshal(manifest.Bin, &bins) == nil {
+		if _, ok := bins[linkName]; ok {
+			return name
+		}
+		return ""
+	}
+	var single string
+	if json.Unmarshal(manifest.Bin, &single) == nil && single != "" && filepath.Base(name) == linkName {
+		return name
+	}
+	return ""
 }

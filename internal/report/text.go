@@ -470,7 +470,7 @@ func (p *textRenderer) doctor(r model.Report) {
 		case "path-broken-brew":
 			label = TODO_CleanBrew
 		case "path-broken-npm":
-			label = TODO_CleanNPM
+			label = fmt.Sprintf(TODO_CleanNPM, p.home(ActionCommand([]string{"npm", "--prefix", f.ManagerPrefix, "uninstall", "--global", f.Owner})))
 		case "path-not-a-dir":
 			label = PathNotADir
 		case "path-inherited":
@@ -608,25 +608,91 @@ func (p *textRenderer) textImpacts(impacts []string) []string {
 }
 
 func (p *textRenderer) cleanPlan(r model.Report) {
-	fmt.Fprintln(p, TODO_CleanTitle)
+	p.title(TODO_CleanTitle, fmt.Sprintf(TODO_CleanSummary, len(r.Actions)), r)
+	groups := map[string][]model.Finding{}
+	var managed, missing []model.Finding
+	system := map[string]model.Finding{}
 	for _, f := range r.Findings {
-		label := ""
 		switch f.Kind {
 		case "path-broken-link":
-			label = TODO_CleanBroken
-		case "path-broken-brew":
-			label = TODO_CleanBrew
-		case "path-broken-npm":
-			label = TODO_CleanNPM
+			target := f.Source
+			group := filepath.Dir(target)
+			if i := strings.Index(target, ".app/"); i >= 0 {
+				group = target[:i+4]
+			}
+			groups[group] = append(groups[group], f)
+		case "path-broken-brew", "path-broken-npm":
+			managed = append(managed, f)
 		case "path-missing-dir":
-			label = TODO_CleanMissing
-		}
-		if label != "" {
-			fmt.Fprintf(p, "  %s  %s  %s\n", p.home(f.Path), label, p.home(f.Source))
+			if strings.HasPrefix(f.Source, "/etc/paths:") || strings.HasPrefix(f.Source, "/etc/paths.d/") {
+				system[f.Path] = f
+			} else {
+				missing = append(missing, f)
+			}
 		}
 	}
+	if len(groups) > 0 {
+		fmt.Fprintf(p, "\n  ✓ %s\n", TODO_CleanLinks)
+		keys := make([]string, 0, len(groups))
+		for key := range groups {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		for _, key := range keys {
+			items := groups[key]
+			fmt.Fprintf(p, "    %s\n", fmt.Sprintf(TODO_CleanLinkGroup, p.home(key), len(items)))
+			if p.Verbose {
+				for _, f := range items {
+					fmt.Fprintf(p, "      ↳ %s\n", p.home(f.Path))
+				}
+			}
+		}
+	}
+	var rc []model.Action
 	for _, a := range r.Actions {
-		fmt.Fprintf(p, "  %s\n", clean(a.Command))
+		if a.Action == "rc-disable-line" {
+			rc = append(rc, a)
+		}
+	}
+	if len(rc) > 0 {
+		fmt.Fprintf(p, "\n  ! %s\n", TODO_CleanRC)
+		for _, a := range rc {
+			fmt.Fprintf(p, "    %s:%d  %s\n", p.home(a.Path), a.Edit.Line, p.home(a.Edit.Directory))
+		}
+	}
+	if len(missing) > 0 {
+		fmt.Fprintf(p, "\n  · %s\n", TODO_CleanUnknown)
+		seen := map[string]bool{}
+		for _, f := range missing {
+			if !seen[f.Path] {
+				fmt.Fprintf(p, "    %s  %s\n", p.home(f.Path), TODO_CleanMissing)
+				seen[f.Path] = true
+			}
+		}
+	}
+	if len(managed) > 0 {
+		fmt.Fprintf(p, "\n  ◆ %s\n", TODO_CleanManaged)
+		for _, f := range managed {
+			label := TODO_CleanBrew
+			if f.Kind == "path-broken-npm" {
+				label = fmt.Sprintf(TODO_CleanNPM, p.home(ActionCommand([]string{"npm", "--prefix", f.ManagerPrefix, "uninstall", "--global", f.Owner})))
+			}
+			fmt.Fprintf(p, "    %s  %s\n", p.home(f.Path), label)
+		}
+	}
+	if len(system) > 0 {
+		fmt.Fprintf(p, "\n  ◆ %s\n", fmt.Sprintf(TODO_CleanSystem, len(system)))
+		if p.Verbose {
+			keys := make([]string, 0, len(system))
+			for key := range system {
+				keys = append(keys, key)
+			}
+			sort.Strings(keys)
+			for _, key := range keys {
+				f := system[key]
+				fmt.Fprintf(p, "    %s  %s\n", p.home(f.Path), clean(f.Source))
+			}
+		}
 	}
 	p.skipped(r)
 }

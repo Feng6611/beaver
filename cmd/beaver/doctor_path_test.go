@@ -78,6 +78,23 @@ func TestDoctorReportsVerifiedPATHRepairUntilShellRestart(t *testing.T) {
 				}
 			}
 			out.Reset()
+			if code := runCLI([]string{"clean", "--plan", "--json"}, cfg, x); code != 0 {
+				t.Fatalf("clean exit %d: %s", code, errout.String())
+			}
+			var cleanReport model.Report
+			if err := json.Unmarshal(out.Bytes(), &cleanReport); err != nil {
+				t.Fatal(err)
+			}
+			if tc.pending > 0 {
+				for _, f := range cleanReport.Findings {
+					for _, fixed := range cleanReport.PathRestartPending {
+						if f.Kind == "path-missing-dir" && f.Path == fixed {
+							t.Fatalf("fixed path in clean: %+v", f)
+						}
+					}
+				}
+			}
+			out.Reset()
 			if code := runCLI([]string{"doctor", "--json"}, cfg, x); code != tc.wantCode {
 				t.Fatalf("json exit %d; out %q; err %q", code, out.String(), errout.String())
 			}
