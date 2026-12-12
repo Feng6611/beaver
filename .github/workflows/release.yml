@@ -1,0 +1,45 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build universal binary
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          CGO_ENABLED: '0'
+          GOOS: darwin
+        run: |
+          mkdir -p dist
+          GOARCH=arm64 go build -ldflags "-X github.com/Feng6611/beaver/internal/report.Version=$RELEASE_TAG" -o dist/beaver-arm64 ./cmd/beaver
+          GOARCH=amd64 go build -ldflags "-X github.com/Feng6611/beaver/internal/report.Version=$RELEASE_TAG" -o dist/beaver-amd64 ./cmd/beaver
+          lipo -create dist/beaver-arm64 dist/beaver-amd64 -output dist/beaver
+          lipo -verify_arch arm64 x86_64 dist/beaver
+      - name: Package and hash
+        run: |
+          cp LICENSE dist/LICENSE
+          tar -C dist -czf dist/beaver_darwin_universal.tar.gz beaver LICENSE
+          cd dist
+          shasum -a 256 beaver_darwin_universal.tar.gz > beaver_darwin_universal.tar.gz.sha256
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$RELEASE_TAG" \
+            dist/beaver_darwin_universal.tar.gz \
+            dist/beaver_darwin_universal.tar.gz.sha256 \
+            --verify-tag --generate-notes
