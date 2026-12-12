@@ -3,7 +3,6 @@ package scan
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -64,11 +63,10 @@ func TestRuntimeReviewAndDoctorShareUnitDecisions(t *testing.T) {
 	if err := report.WriteWithOptions(&out, r, "fix", opts, false); err != nil {
 		t.Fatal(err)
 	}
-	for _, reason := range []string{"referenced by ~/Library/Application Support/Code/User/settings.json", "takes with it: codex, npm, corepack +1", fmt.Sprintf(report.ReasonSoleProvider, "2to3-3.10")} {
-		if !strings.Contains(out.String(), reason) {
-			t.Errorf("missing %q in plan:\n%s", reason, out.String())
-		}
+	if !strings.Contains(out.String(), report.TODO_FixReview) {
+		t.Fatalf("missing remove guidance: %s", out.String())
 	}
+
 	out.Reset()
 	if err := report.WriteWithOptions(&out, r, "doctor", opts, false); err != nil {
 		t.Fatal(err)

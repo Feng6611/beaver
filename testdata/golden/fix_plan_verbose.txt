@@ -1,13 +1,7 @@
 fix --plan                                                                 dry run — nothing changed
 
-  ✓ Removable (no refs found)
-    1  npm --prefix '/fixture/prefix with space' uninstall --global '@scope/pkg'  reversible
-       ↳ node 18.1 · ~/.nvm/versions/node/very-long-version-…oji-猫-and-more-path-components/bin/node
+  ✓ Broken links
 
-  ! Needs manual decision
-    node 20.5 (pkg) /usr/local/bin  referenced by ~/a.json
-    node unknown (manual) ~/unlinked/bin  no package manager owner found
+  ✓ PATH declarations
 
-  ◆ 2 kept untouched  (--verbose to list)
-    ~/.nvm/versions/node/v22/bin  contains an active, running or referenced copy
-    /Applications/Example.app/Contents/MacOS  protected system or app-bundled unit
+  ✓ Redundant units

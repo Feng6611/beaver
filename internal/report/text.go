@@ -521,48 +521,32 @@ func (p *textRenderer) doctor(r model.Report) {
 }
 func (p *textRenderer) plan(r model.Report) {
 	p.title(PlanTitle, PlanNoteNoExecution, r)
-	fmt.Fprintf(p, "\n  %s\n", p.style("✓ "+GroupCanDo, "32"))
-	n := 0
-	for _, a := range r.Actions {
-		if a.Command == "" {
-			continue
-		}
-		n++
-		badge := ""
-		if a.Reversible {
-			badge = "  " + ReversibleBadge
-		}
-		fmt.Fprintf(p, "    %d  %s%s\n", n, clean(a.Command), badge)
-		p.actionEvidence(r, a)
-	}
-	fmt.Fprintf(p, "\n  %s\n", p.style("! "+GroupDecide, "33"))
-	actions := map[string]bool{}
-	for _, a := range r.Actions {
-		actions[a.UnitID] = true
-		if a.Command != "" {
-			continue
-		}
-		p.decision(r, a)
-	}
-	kept := []model.InstallUnit{}
-	for _, u := range planUnits(r) {
-		if actions[u.ID] {
-			continue
-		}
-		if r.UnitAssessments[u.ID].KeptReason != "" {
-			kept = append(kept, u)
-		} else {
-			p.decision(r, model.Action{UnitID: u.ID, Path: u.Root, Reasons: u.Notes, Copies: u.Copies})
+	for _, group := range []struct{ kind, title string }{{"trash-path", TODO_FixLinks}, {"rc-disable-line", TODO_FixPath}, {"uninstall-unit", TODO_FixUnits}} {
+		fmt.Fprintf(p, "\n  ✓ %s\n", group.title)
+		n := 0
+		for _, a := range r.Actions {
+			if a.Action != group.kind {
+				continue
+			}
+			n++
+			label := p.home(a.Command)
+			if a.Action == "trash-path" {
+				label = fmt.Sprintf(TODO_FixTrash, p.home(a.Path))
+			} else if a.Action == "rc-disable-line" {
+				label = fmt.Sprintf(TODO_FixRCAction, p.home(a.Path), a.Edit.Line)
+			}
+			fmt.Fprintf(p, "    %d  %s\n", n, label)
 		}
 	}
-	fmt.Fprintf(p, "\n  %s  (%s)\n", p.style("◆ "+fmt.Sprintf(GroupKeptCount, len(kept)), "2"), HintVerbose)
-	if p.Verbose {
-		for _, u := range kept {
-			fmt.Fprintf(p, "    %s  %s\n", p.path(u.Root, p.width/2), p.home(r.UnitAssessments[u.ID].KeptReason))
+	for _, a := range r.UnitAssessments {
+		if a.NeedsDecision || a.Active {
+			fmt.Fprintf(p, "\n  · %s\n", TODO_FixReview)
+			break
 		}
 	}
 	p.skipped(r)
 }
+
 func (p *textRenderer) actionEvidence(r model.Report, a model.Action) {
 	if len(a.Copies) > 0 {
 		c := a.Copies[0]

@@ -1,11 +1,7 @@
 fix --plan                                                                 dry run — nothing changed
 
-  ✓ Removable (no refs found)
+  ✓ Broken links
 
-  ! Needs manual decision
-    python3.10 unknown (unknown) /Library/Framewo…0/bin/python3.10  referenced by ~/Library/Application Support/Code/User/settings.json
+  ✓ PATH declarations
 
-  ◆ 3 kept untouched  (--verbose to list)
-    /opt/homebrew/Cellar/llvm/1/bin/clang  installed as dependency
-    /opt/homebrew/Cellar/sqlite/1/bin/sqlite3  installed as dependency
-    ~/Library/Python/3.10/bin/pymupdf  Python shebang script; automatic uninstall unsupported
+  ✓ Redundant units

@@ -361,3 +361,7 @@ const TODO_ListCopies = "%d copies"
 const TODO_RemoveChoose = "Choose a unit number (q to cancel): "
 const TODO_RemoveSkipped = "Some units were not eligible for this operation."
 const TODO_RemoveNotFound = "No matching tool found."
+
+const TODO_FixTrash = "Move link to Trash: %s"
+const TODO_FixRCAction = "Disable PATH declaration: %s:%d"
+const TODO_FixReview = "Review other units with beaver remove <cmd>."

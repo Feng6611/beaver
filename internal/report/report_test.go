@@ -81,7 +81,7 @@ func TestBroadViewsMatchAcrossEncodings(t *testing.T) {
 }
 
 func TestPlanDoesNotEmitToolInventory(t *testing.T) {
-	r := model.Report{Schema: 1, ScanStatus: "complete", Actions: []model.Action{{UnitID: "nvm:old", Copies: []model.UnitCopy{{ID: "node#2", Path: "/old/bin/node"}}, CopyID: "node#2", Path: "/old/bin/node", Action: "review", Risk: "medium"}}}
+	r := model.Report{Schema: 1, ScanStatus: "complete", Actions: []model.Action{{UnitID: "nvm:old", Copies: []model.UnitCopy{{ID: "node#2", Path: "/old/bin/node"}}, CopyID: "node#2", Path: "/old/bin/node", Action: "uninstall-unit", Command: "remove /old/bin/node", Risk: "low"}}}
 	for i := 0; i < 1957; i++ {
 		r.Tools = append(r.Tools, model.Tool{Name: fmt.Sprintf("unrelated%d", i), Copies: []model.Copy{{Path: "/inventory/" + strings.Repeat("x", 1024)}}})
 	}
