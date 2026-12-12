@@ -265,3 +265,34 @@ func TestUpgradePlanMatchesFormerOutdatedOutput(t *testing.T) {
 		t.Fatalf("old=%d %s %s new=%d %s %s", codeA, outA, errA, codeB, outB, errB)
 	}
 }
+
+type upgradePolicyRunner struct{ fixtureUpdates }
+
+func (r *upgradePolicyRunner) Run(name string, args ...string) run.Result {
+	if filepath.Base(name) == "mas" && len(args) > 0 && args[0] == "outdated" {
+		return run.Result{Stdout: "12345 App (1.0 -> 2.0)\n"}
+	}
+	if len(args) > 0 && args[0] == "outdated" {
+		r.queries++
+		return run.Result{Stdout: `{"formulae":[{"name":"patch","installed_versions":["1.0.0"],"current_version":"1.0.1"},{"name":"minor","installed_versions":["1.0.0"],"current_version":"1.1.0"},{"name":"major","installed_versions":["1.0.0"],"current_version":"2.0.0"}],"casks":[]}`}
+	}
+	if len(args) > 0 && args[0] == "info" {
+		return run.Result{Stdout: `{"formulae":[{"name":"patch","tap":"homebrew/core","installed":[{"installed_on_request":true}]},{"name":"minor","tap":"homebrew/core","installed":[{"installed_on_request":true}]},{"name":"major","tap":"homebrew/core","installed":[{"installed_on_request":true}]}],"casks":[]}`}
+	}
+	return r.fixtureUpdates.Run(name, args...)
+}
+func TestUpgradeNonTTYOnlyPatchMinorAndNeverMASOrMajor(t *testing.T) {
+	cfg, x, _, out, errout := versionCLI(t)
+	runner := &upgradePolicyRunner{}
+	cfg.Runner = runner
+	x.engine.Writer = runner
+	cfg.FS.(versionFixtureFS).tree["opt/homebrew/bin/mas"] = &fstest.MapFile{Mode: 0755}
+	if code := runCLI([]string{"upgrade", "--yes"}, cfg, x); code != 11 || len(runner.writes) != 2 {
+		t.Fatalf("code=%d writes=%v out=%s err=%s", code, runner.writes, out, errout)
+	}
+	for _, argv := range runner.writes {
+		if filepath.Base(argv[0]) != "brew" || argv[3] == "major" {
+			t.Fatal(argv)
+		}
+	}
+}
