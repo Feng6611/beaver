@@ -106,7 +106,7 @@ func (x execution) runActions(actions []model.Action, refresh apply.Refresh) ([]
 		return nil, 1
 	}
 	completed := []model.Action{}
-	failed, skipped := 0, 0
+	failed, skipped, rolledBack := 0, 0, 0
 	undo := ""
 	if !approved {
 		skipped = len(actions)
@@ -131,6 +131,9 @@ func (x execution) runActions(actions []model.Action, refresh apply.Refresh) ([]
 				status = "skipped"
 			default:
 				failed++
+				if strings.Contains(record.OutputTail, report.RCRolledBack) {
+					rolledBack++
+				}
 				status = "failed"
 			}
 			fmt.Fprintln(x.out, status)
@@ -139,7 +142,7 @@ func (x execution) runActions(actions []model.Action, refresh apply.Refresh) ([]
 			}
 		}
 	}
-	fmt.Fprintf(x.out, report.ExecutionSummary, len(completed), failed, skipped)
+	fmt.Fprintf(x.out, report.TODO_ExecutionSummary, len(completed), failed, skipped, rolledBack)
 	if undo != "" {
 		fmt.Fprintf(x.out, report.UndoNext, undo)
 	}

@@ -392,3 +392,4 @@ const TODO_PendingHistory = "Previous execution interrupted: %s (%s). Next: beav
 const TODO_UndoUnavailable = "No matching reversible record. Next: beaver undo --list"
 const TODO_UpdateUnknownName = "No matching update entry for %s. Next: beaver upgrade --plan"
 const TODO_UpdateAmbiguous = "Multiple updates match %s. Next: beaver upgrade --plan"
+const TODO_ExecutionSummary = "%d done · %d failed · %d skipped · %d rolled back\n"
