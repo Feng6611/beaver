@@ -209,3 +209,29 @@ func TestFixPathPlanIncludesDuplicateAndNonDirectoryDeclarations(t *testing.T) {
 		t.Fatalf("actions=%+v", view.Actions)
 	}
 }
+
+type failingFixProbe struct{ calls int }
+
+func (p *failingFixProbe) Run(name string, args ...string) run.Result {
+	p.calls++
+	if p.calls > 1 {
+		return run.Result{Err: errors.New("fixture shell failure")}
+	}
+	return run.Result{Stdout: run.TracePathMarker + "/usr/bin:/bin:/fixture/missing\n__MUSTER_RESOLUTION_END__\n", Stderr: "+/fixture/.zshrc:1> export 'PATH=/usr/bin:/bin:/fixture/missing'\n"}
+}
+func TestFixRCShellVerificationFailureRollsBackAndReturnsOne(t *testing.T) {
+	cfg, x, runner, _, errout := versionCLI(t)
+	cfg.Path = "/fixture/missing"
+	original := []byte("export PATH=\"$HOME/missing:$PATH\"\n")
+	cfg.FS.(versionFixtureFS).tree["fixture/.zshrc"] = &fstest.MapFile{Data: bytes.Clone(original), Mode: 0644}
+	x.tty = true
+	x.in = bufio.NewReader(strings.NewReader("y\n"))
+	x.engine.Reader = &failingFixProbe{}
+	if code := runCLI([]string{"fix", "--only", "path"}, cfg, x); code != 1 || len(runner.writes) != 0 {
+		t.Fatalf("code=%d writes=%v err=%s", code, runner.writes, errout)
+	}
+	after, err := cfg.FS.ReadFile("/fixture/.zshrc")
+	if err != nil || !bytes.Equal(original, after) {
+		t.Fatalf("rollback=%q err=%v", after, err)
+	}
+}
