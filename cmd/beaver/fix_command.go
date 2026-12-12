@@ -65,24 +65,7 @@ func (x execution) fixCommand(cfg scan.Config, args []string) int {
 		return x.usage()
 	}
 	x.yes = yes
-	planner := func(r model.Report, m model.Managers) []model.Action {
-		if r.ScanStatus == "partial" {
-			return nil
-		}
-		actions := []model.Action{}
-		for _, a := range x.cleanPlan(cfg)(r, m) {
-			if a.Action == "trash-path" && only["links"] && (target == "" || filepath.Base(a.Path) == target) {
-				actions = append(actions, a)
-			}
-			if a.Action == "rc-disable-line" && only["path"] && target == "" {
-				actions = append(actions, a)
-			}
-		}
-		if only["units"] {
-			actions = append(actions, assessRemoval(cfg, r, m, rules.Removal{Target: target}).actions...)
-		}
-		return actions
-	}
+	planner := x.fixPlanner(cfg, only, target)
 	if plan {
 		r := scan.Scan(cfg)
 		r.Actions = planner(r, scan.Managers(cfg, r))
@@ -138,4 +121,25 @@ func (x execution) fixCommand(cfg scan.Config, args []string) int {
 		return 11
 	}
 	return 0
+}
+
+func (x execution) fixPlanner(cfg scan.Config, only map[string]bool, target string) planner {
+	return func(r model.Report, m model.Managers) []model.Action {
+		if r.ScanStatus == "partial" {
+			return nil
+		}
+		actions := []model.Action{}
+		for _, a := range x.cleanPlan(cfg)(r, m) {
+			if a.Action == "trash-path" && only["links"] && (target == "" || filepath.Base(a.Path) == target) {
+				actions = append(actions, a)
+			}
+			if a.Action == "rc-disable-line" && only["path"] && target == "" {
+				actions = append(actions, a)
+			}
+		}
+		if only["units"] {
+			actions = append(actions, assessRemoval(cfg, r, m, rules.Removal{Target: target}).actions...)
+		}
+		return actions
+	}
 }

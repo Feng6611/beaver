@@ -40,3 +40,33 @@ func TestCleanPlanUsesSharedFindings(t *testing.T) {
 		t.Fatalf("actions=%+v", actions)
 	}
 }
+
+func TestFixOnlyCombinationsAndTargetIsolation(t *testing.T) {
+	home, err := filepath.Abs("../../testdata/clean/fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rc := filepath.Join(home, ".zshrc")
+	orphan := filepath.Join(home, "bin/orphan")
+	r := model.Report{ScanStatus: "complete", Findings: []model.Finding{
+		{Kind: "path-missing-dir", Path: filepath.Join(home, "missing-rc"), SourceLocations: []string{fmt.Sprintf(report.StaticPathSource, rc, 1)}},
+		{Kind: "path-broken-link", Path: orphan},
+	}}
+	cfg := scan.Config{FS: scan.OSFS{}, Home: home}
+	x := execution{engine: apply.New(home)}
+	for _, tc := range []struct {
+		only   map[string]bool
+		target string
+		want   int
+		kind   string
+	}{
+		{map[string]bool{"links": true}, "", 1, "trash-path"}, {map[string]bool{"path": true}, "", 1, "rc-disable-line"},
+		{map[string]bool{"links": true, "path": true}, "", 2, ""}, {map[string]bool{"links": true, "path": true}, "orphan", 1, "trash-path"},
+		{map[string]bool{"links": true, "path": true}, "other", 0, ""}, {map[string]bool{"units": true}, "", 0, ""},
+	} {
+		actions := x.fixPlanner(cfg, tc.only, tc.target)(r, model.Managers{})
+		if len(actions) != tc.want || tc.kind != "" && actions[0].Action != tc.kind {
+			t.Fatalf("%+v: %+v", tc, actions)
+		}
+	}
+}
