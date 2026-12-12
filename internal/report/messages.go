@@ -367,3 +367,5 @@ const TODO_FixRCAction = "Disable PATH declaration: %s:%d"
 const TODO_FixReview = "Review other units with beaver remove <cmd>."
 
 const TODO_RemoveUnavailable = "unavailable"
+
+const TODO_UnitID = "unit: %s"

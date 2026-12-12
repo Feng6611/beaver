@@ -175,7 +175,11 @@ func (p *textRenderer) copy(c model.Copy, evidence bool) {
 	if c.Running {
 		tail += "  " + RunningBadge
 	}
-	pathWidth := max(3, p.width-4-(2+12+2+chWidth+2+11+2+utf8.RuneCountInString(RunningBadge)))
+	unitText := ""
+	if evidence && c.UnitID != "" {
+		unitText = "  " + fmt.Sprintf(TODO_UnitID, clean(c.UnitID))
+	}
+	pathWidth := max(3, p.width-4-(2+12+2+chWidth+2+11+2+utf8.RuneCountInString(RunningBadge))-utf8.RuneCountInString(unitText))
 	path := p.path(c.Path, pathWidth)
 	line := fmt.Sprintf("  %s %s%s", mark, pad(path, pathWidth), tail)
 	if c.Level == "review" && style == "" {
@@ -184,6 +188,7 @@ func (p *textRenderer) copy(c model.Copy, evidence bool) {
 	if c.Level == "removable" && style == "" {
 		style = "32"
 	}
+	line += unitText
 	fmt.Fprintln(p, p.style(strings.TrimRight(line, " "), style))
 	if !evidence {
 		return

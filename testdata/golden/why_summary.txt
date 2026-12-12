@@ -1,10 +1,10 @@
 why python3                                                                       5 copies · 5 units
 
-  ● ~/.nvm/versions/node/v22/bin/node                 22.1          nvm         active       running
+  ● ~/.nvm/versions/node/v22/bin/node   22.1          nvm         active       running  unit: active
     ↳ used by launchd ~/Library/LaunchAgents/gateway.plist
     ↳ version file ~/project/.nvmrc
-  ○ ~/.nvm/versions/node/ve…path-components/bin/node  18.1          nvm         removable
-  ○ /usr/local/bin/node                               20.5          pkg         review
+  ○ ~/.nvm/versions/no…omponents/bin/node  18.1          nvm         removable    unit: old
+  ○ /usr/local/bin/node                    20.5          pkg         review       unit: pkg
     ↳ takes with it: 211 site-packages entries (~/Library/Python/3.10)
     ↳ required by fontforge, ghostscript, imagemagick +1
   · 2 off-PATH  (--all to expand)
