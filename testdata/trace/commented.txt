@@ -1,0 +1,2 @@
++/home/.zshrc:3> # export PATH=/ignored/bin:/usr/bin:/bin
++/home/.zshrc:4> export PATH=/valid/bin:/usr/bin:/bin

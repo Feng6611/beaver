@@ -170,3 +170,14 @@ func TestDuplicateTraceRequiresAnEarlierExecutedLine(t *testing.T) {
 		t.Fatal("accepted the first effective line as a duplicate")
 	}
 }
+
+func TestWhyTraceIgnoresCommentedAssignmentsAndKeepsLine(t *testing.T) {
+	b, err := os.ReadFile("../../testdata/trace/commented.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	origins, _ := parseShellTrace(string(b), "/usr/bin:/bin", nil)
+	if origins["/ignored/bin"] != "" || origins["/valid/bin"] != "/home/.zshrc:4" {
+		t.Fatal(origins)
+	}
+}

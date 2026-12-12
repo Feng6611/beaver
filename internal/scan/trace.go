@@ -29,6 +29,9 @@ func parseShellTrace(trace, initial string, helperPaths map[string]string) (map[
 		if len(m) == 0 {
 			continue
 		}
+		if strings.HasPrefix(strings.TrimSpace(m[3]), "#") {
+			continue
+		}
 		origin := m[1] + ":" + m[2]
 		if filepath.IsAbs(m[1]) {
 			context = origin
