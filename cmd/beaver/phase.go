@@ -43,6 +43,17 @@ func runCLI(args []string, cfg scan.Config, x execution) int {
 			return 0
 		}
 	}
+	if args[0] == "completion" {
+		if len(args) != 2 {
+			return x.usage()
+		}
+		scripts := map[string]string{"bash": report.TODO_CompletionBash, "zsh": report.TODO_CompletionZsh, "fish": report.TODO_CompletionFish}
+		if script := scripts[args[1]]; script != "" {
+			fmt.Fprint(x.out, script)
+			return 0
+		}
+		return x.usage()
+	}
 	if args[0] != "--help" && args[0] != "-h" && args[0] != "--version" {
 		records, err := x.engine.History()
 		if err != nil {

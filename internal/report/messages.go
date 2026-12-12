@@ -369,3 +369,17 @@ const TODO_FixReview = "Review other units with beaver remove <cmd>."
 const TODO_RemoveUnavailable = "unavailable"
 
 const TODO_UnitID = "unit: %s"
+
+const TODO_CompletionBash = `# beaver bash completion
+_beaver_complete() {
+  local words="list why fix remove upgrade undo completion --help --version --json --all --source --trace-shell --only --plan --yes --verbose --unit --force --refresh --list"
+  COMPREPLY=( $(compgen -W "$words" -- "${COMP_WORDS[COMP_CWORD]}") )
+}
+complete -F _beaver_complete beaver
+`
+const TODO_CompletionZsh = `#compdef beaver
+_arguments '*: :((list why fix remove upgrade undo completion --help --version --json --all --source --trace-shell --only --plan --yes --verbose --unit --force --refresh --list))'
+`
+const TODO_CompletionFish = `complete -c beaver -f -a 'list why fix remove upgrade undo completion'
+complete -c beaver -l help -l version -l json -l all -l source -l trace-shell -l only -l plan -l yes -l verbose -l unit -l force -l refresh -l list
+`

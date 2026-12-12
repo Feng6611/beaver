@@ -130,3 +130,18 @@ func TestOverviewExitCodeMatrixAndListIgnoresFindings(t *testing.T) {
 		})
 	}
 }
+
+func TestCompletionScriptsAndUnsupportedShell(t *testing.T) {
+	for _, shell := range []string{"bash", "zsh", "fish"} {
+		var out bytes.Buffer
+		x := execution{out: &out, err: io.Discard}
+		if code := runCLI([]string{"completion", shell}, scan.Config{}, x); code != 0 || !strings.Contains(out.String(), "beaver") || !strings.Contains(out.String(), "upgrade") {
+			t.Fatalf("%s code=%d %s", shell, code, &out)
+		}
+	}
+	var out bytes.Buffer
+	x := execution{out: &out, err: io.Discard}
+	if code := runCLI([]string{"completion", "other"}, scan.Config{}, x); code != 2 {
+		t.Fatal(code)
+	}
+}
