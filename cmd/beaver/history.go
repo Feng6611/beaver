@@ -80,6 +80,9 @@ func (x execution) undo(cfg scan.Config, args []string) int {
 	if !x.tty && (id == "" || !x.yes) {
 		return x.usage()
 	}
+	if err := x.engine.MigrateState(); err != nil {
+		return x.fail(err)
+	}
 	records, err := x.engine.History()
 	if err != nil {
 		return x.fail(err)

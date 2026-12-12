@@ -154,12 +154,7 @@ func main() {
 		os.Exit(1)
 	}
 	engine := apply.New(home)
-	if needsMigration(os.Args[1:]) {
-		if err := engine.MigrateState(); err != nil {
-			fmt.Fprintf(os.Stderr, report.RuntimeError, err)
-			os.Exit(1)
-		}
-	}
+
 	cfg := scan.Config{FS: scan.OSFS{}, Runner: run.OS{}, Home: home, Path: os.Getenv("PATH")}
 	x := execution{
 		in: bufio.NewReader(os.Stdin), out: os.Stdout, err: os.Stderr, engine: engine,

@@ -111,6 +111,9 @@ func (x execution) runActions(actions []model.Action, refresh apply.Refresh) ([]
 	if !approved {
 		skipped = len(actions)
 	} else {
+		if err := x.engine.MigrateState(); err != nil {
+			return completed, x.fail(err)
+		}
 		for i, action := range actions {
 			if _, err := fmt.Fprintf(x.out, report.ExecutionProgress, i+1, len(actions), actionLabel(action)); err != nil {
 				return completed, x.fail(err)
