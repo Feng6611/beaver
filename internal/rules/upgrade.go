@@ -101,7 +101,7 @@ func UpgradeAction(u model.Update, r model.Report, managers model.Managers, expl
 		}
 	}
 	if u.Change == "major" {
-		a.Risk, a.RequiresTTY = "medium", true
+		a.Risk, a.RequiresTTY = "high", true
 	}
 	return a, true
 }

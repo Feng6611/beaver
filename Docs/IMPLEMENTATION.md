@@ -224,3 +224,5 @@ package directory and a matching package.json bin name. Clean shares the
 verified PATH-repair state with doctor and hides Apple cryptex paths.
 
 Bulk removal history lists successful actions; failed actions remain in the append-only journal for recovery and diagnostics.
+
+Major upgrades are marked high risk. The upgrade card does not define a --force flag, so an interactive major upgrade requires explicit selection and terminal confirmation; non-terminal major upgrades are never executed.
