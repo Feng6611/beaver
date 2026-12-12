@@ -408,3 +408,33 @@ func TestUndoRCFreshShellRegressionRollsBack(t *testing.T) {
 		t.Fatalf("restoration rollback changed file: %q", got)
 	}
 }
+
+func TestUndoInstallerUnavailableOriginalVersionFails(t *testing.T) {
+	e, _ := fixtureEngine(t)
+	prefix := "/fixture/.nvm/versions/node/v22"
+	npm := prefix + "/bin/npm"
+	m := Managers{NPM: map[string]string{prefix: npm}}
+	var calls [][]string
+	e.Writer = fixtureWriter(func(argv []string) run.Result {
+		calls = append(calls, argv)
+		if len(calls) == 2 {
+			return run.Result{Err: errors.New("fixture version unavailable")}
+		}
+		return run.Result{}
+	})
+	path := prefix + "/lib/node_modules/example"
+	a := model.Action{Action: "uninstall-unit", UnitID: "example", Path: path, Before: model.Before{Path: path, Version: "1.2.3"}, Argv: []string{npm, "--prefix", prefix, "uninstall", "--global", "example"}, Undo: model.Undo{Action: "restore-unit", Argv: []string{npm, "--prefix", prefix, "install", "--global", "example@1.2.3"}}}
+	record, err := e.Apply(a, nil, stable(a, m))
+	if err != nil {
+		t.Fatal(err)
+	}
+	evidence, err := e.UndoEvidence(record, model.Report{}, m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	undo := rules.UndoAction(record, evidence)
+	result, err := e.Apply(undo, nil, stable(undo, m))
+	if err == nil || result.Status != "failed" || len(calls) != 2 || calls[1][5] != "example@1.2.3" {
+		t.Fatalf("%+v %v calls=%v", result, err, calls)
+	}
+}
