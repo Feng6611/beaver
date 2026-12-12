@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"path/filepath"
@@ -221,5 +222,34 @@ func TestUpdateTextFoldsOnlyNvmBundledPackages(t *testing.T) {
 	if len(rows) != 2 || rows[0].Scope != "/usr/local" || rows[1].Name != "gemini-cli" ||
 		!slices.Equal(opts.NvmVersions, []string{"v20.9.0"}) || !slices.Equal(opts.NvmHelpers, []string{"corepack", "npm"}) {
 		t.Fatalf("rows=%+v opts=%+v", rows, opts)
+	}
+}
+
+type partialUpgradeRunner struct{ fixtureUpdates }
+
+func (r *partialUpgradeRunner) Run(name string, args ...string) run.Result {
+	if len(args) > 0 && args[0] == "outdated" {
+		r.queries++
+		return run.Result{Stdout: `{"formulae":[{"name":"one","installed_versions":["1.0.0"],"current_version":"1.0.1"},{"name":"two","installed_versions":["1.0.0"],"current_version":"1.0.1"}],"casks":[]}`}
+	}
+	if len(args) > 0 && args[0] == "info" {
+		return run.Result{Stdout: `{"formulae":[{"name":"one","tap":"homebrew/core","installed":[{"installed_on_request":true}]},{"name":"two","tap":"homebrew/core","installed":[{"installed_on_request":true}]}],"casks":[]}`}
+	}
+	return r.fixtureUpdates.Run(name, args...)
+}
+func (r *partialUpgradeRunner) WriteCommand(args []string) run.Result {
+	r.writes = append(r.writes, slices.Clone(args))
+	if len(r.writes) == 2 {
+		return run.Result{Err: errors.New("fixture write failed")}
+	}
+	return run.Result{}
+}
+func TestUpgradePartialFailureReturnsEleven(t *testing.T) {
+	cfg, x, _, out, errout := versionCLI(t)
+	runner := &partialUpgradeRunner{}
+	cfg.Runner = runner
+	x.engine.Writer = runner
+	if code := runCLI([]string{"upgrade", "--yes"}, cfg, x); code != 11 || len(runner.writes) != 2 {
+		t.Fatalf("code=%d writes=%v out=%s err=%s", code, runner.writes, out, errout)
 	}
 }
