@@ -134,3 +134,20 @@ func TestUndoShortPrefixAmbiguityAndUndone(t *testing.T) {
 		t.Fatalf("missing %d %s", code, &errout)
 	}
 }
+
+func TestUndoLastRestoresRecordedUnit(t *testing.T) {
+	cfg, x, runner, _, errout := versionCLI(t)
+	cfg.Runner = undoFixtureRunner{runner}
+	const brew = "/opt/homebrew/bin/brew"
+	const root = "/opt/homebrew/Cellar/patch"
+	action := model.Action{Action: "uninstall-unit", UnitID: "brew-formula:" + root, Path: root, Before: model.Before{Path: root, Version: "1.2.0"}, Risk: "low", Argv: []string{brew, "uninstall", "--formula", "patch"}, Undo: model.Undo{Action: "restore-unit", Origin: "homebrew/core", Argv: []string{brew, "install", "--formula", "patch"}}}
+	if _, err := x.engine.Apply(action, nil, func(model.Action) (model.Action, apply.Managers, error) {
+		return action, apply.Managers{Brew: brew}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	runner.writes = nil
+	if code := runCLI([]string{"undo", "last", "--yes"}, cfg, x); code != 0 || len(runner.writes) != 1 || !slices.Equal(runner.writes[0], action.Undo.Argv) {
+		t.Fatalf("code=%d writes=%v err=%s", code, runner.writes, errout)
+	}
+}
