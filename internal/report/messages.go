@@ -385,3 +385,5 @@ complete -c beaver -l help -l version -l json -l all -l source -l trace-shell -l
 `
 
 const TODO_FixNotFound = "No matching tool or broken link: %s"
+
+const TODO_WhyNotFound = "Tool not found: %s\n"

@@ -177,3 +177,10 @@ func TestListSourceFilterAndInvalidSource(t *testing.T) {
 		t.Fatalf("code=%d out=%s err=%s", code, out, errout)
 	}
 }
+
+func TestWhyMissingReturnsOneAndJSONKeepsDiagnosticsOnStderr(t *testing.T) {
+	cfg, x, _, out, errout := versionCLI(t)
+	if code := runCLI([]string{"why", "not-found", "--json"}, cfg, x); code != 1 || !json.Valid(out.Bytes()) || !strings.Contains(errout.String(), "not-found") || strings.Contains(out.String(), "Tool not found") {
+		t.Fatalf("code=%d out=%s err=%s", code, out, errout)
+	}
+}

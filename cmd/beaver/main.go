@@ -99,6 +99,9 @@ func execute(args []string, out, errout io.Writer, cfg scan.Config) int {
 		cfg.Profile = func(stage string, d time.Duration) { report.WriteProfile(errout, stage, d) }
 	}
 	r := scan.Scan(cfg)
+	if cmd == "why" && len(r.Tools) == 0 {
+		fmt.Fprintf(errout, report.TODO_WhyNotFound, report.SafeText(target))
+	}
 	if cmd == "list" {
 		r.Findings = nil
 		r.PathRestartPending = nil
