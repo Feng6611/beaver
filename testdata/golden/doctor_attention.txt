@@ -1,4 +1,4 @@
-doctor                                                                                27 findings · 27 scanned
+Overview                                                                              27 findings · 27 scanned
 
   Multiple units
     node +3        3 units   ● system unknown           ! 1 review  ✓ 1 removable  ◆ 1

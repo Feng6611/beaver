@@ -1,4 +1,4 @@
-doctor                                                                        5 findings · 2 scanned
+Overview                                                                      5 findings · 2 scanned
 
   Multiple units
     node  5 units   ● nvm 22.1                 ! 2 review  ✓ 1 removable  ◆ 1

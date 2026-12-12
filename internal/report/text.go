@@ -468,7 +468,7 @@ func (p *textRenderer) doctor(r model.Report) {
 		fmt.Fprintln(p, TODO_OverviewEmpty)
 		return
 	}
-	p.title(DoctorTitle, count(issues, SummaryIssuesSingular, SummaryIssuesPlural)+" · "+fmt.Sprintf(SummaryScanned, len(r.Tools)), r)
+	p.title(TODO_OverviewTitle, count(issues, SummaryIssuesSingular, SummaryIssuesPlural)+" · "+fmt.Sprintf(SummaryScanned, len(r.Tools)), r)
 	p.multi(r, SectionDuplicates, true)
 	if len(findings) > 0 || hidden > 0 || len(r.PathRestartPending) > 0 {
 		fmt.Fprintf(p, "\n  %s\n", SectionPath)
