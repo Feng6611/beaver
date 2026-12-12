@@ -80,9 +80,6 @@ func (x execution) undo(cfg scan.Config, args []string) int {
 	if !x.tty && (id == "" || !x.yes) {
 		return x.usage()
 	}
-	if err := x.engine.MigrateState(); err != nil {
-		return x.fail(err)
-	}
 	records, err := x.engine.History()
 	if err != nil {
 		return x.fail(err)
@@ -130,6 +127,19 @@ func (x execution) undo(cfg scan.Config, args []string) int {
 		return x.fail(errors.New(report.UndoUnavailable))
 	}
 	record := records[i]
+	if err := x.engine.MigrateState(); err != nil {
+		return x.fail(err)
+	}
+	// Reload after migration so recorded backup paths use the active directory.
+	records, err = x.engine.History()
+	if err != nil {
+		return x.fail(err)
+	}
+	i = slices.IndexFunc(records, func(r model.HistoryEntry) bool { return r.ID == record.ID })
+	if i < 0 || records[i].Status != "done" {
+		return x.fail(errors.New(report.UndoUnavailable))
+	}
+	record = records[i]
 	regenerate := func(_ model.Action) (model.Action, model.Managers, error) {
 		r := model.Report{}
 		m := model.Managers{}
