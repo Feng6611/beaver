@@ -1,7 +1,10 @@
 package scan
 
 import (
+	"errors"
+	"io/fs"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Feng6611/beaver/internal/model"
@@ -58,5 +61,32 @@ func TestCleanFactsSuppressesRepairedAndDuplicatePaths(t *testing.T) {
 	}
 	if counts["/fixture/fixed"] != 0 || counts["/fixture/duplicate"] != 1 || counts["/var/run/com.apple.security.cryptexd/example"] != 0 {
 		t.Fatal(counts)
+	}
+}
+
+func TestScannedBinaryWithSideEffectIsNeverExecuted(t *testing.T) {
+	root, err := filepath.Abs("../../testdata/clean")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := mappedFS{root: root}
+	runner := &fakeRunner{}
+	report := Scan(Config{FS: f, Runner: runner, Home: "/fixture", Path: "/fixture/bin"})
+	found := false
+	for _, tool := range report.Tools {
+		if tool.Name == "side-effect-canary" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("canary not scanned")
+	}
+	for _, call := range runner.calls {
+		if strings.Contains(call, "side-effect-canary") {
+			t.Fatalf("scanned binary executed: %s", call)
+		}
+	}
+	if _, err := f.Stat("/fixture/executed-canary"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("side effect exists: %v", err)
 	}
 }
