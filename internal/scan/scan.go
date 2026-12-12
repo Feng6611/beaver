@@ -206,6 +206,7 @@ func Scan(c Config) model.Report {
 	}
 	s.finalizeCoverage()
 	buildInstallUnits(&s.report, s.pkgOwns)
+	s.cleanFacts()
 	sort.Strings(s.report.SkippedSources)
 	stage("synchronization")
 	return s.report

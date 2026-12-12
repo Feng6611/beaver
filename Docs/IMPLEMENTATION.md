@@ -212,3 +212,11 @@ Substitute IDs observed in the preview.
 History backup and trash paths under the legacy support directory are mapped to the new directory when read; the journal is not rewritten.
 
 Read-only commands use the legacy support directory when the Beaver directory does not exist. Migration is performed only before a command that can write.
+
+## Clean
+
+Clean and doctor use the same filesystem findings. Automatic rc edits retain the
+existing conservative zsh-only rules. Broken links are moved only after the
+link identity and missing target are checked again; cross-volume and permission
+errors are reported by the existing exclusive Trash move. Manager ownership is
+based on the scanned Brew and npm prefixes, including resolved ancestors.

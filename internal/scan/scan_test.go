@@ -22,6 +22,7 @@ type mappedFS struct {
 }
 
 func (f mappedFS) p(p string) string                       { return filepath.Join(f.root, strings.TrimPrefix(p, "/")) }
+func (f mappedFS) Readlink(p string) (string, error)       { return os.Readlink(f.p(p)) }
 func (f mappedFS) ReadFile(p string) ([]byte, error)       { return os.ReadFile(f.p(p)) }
 func (f mappedFS) ReadDir(p string) ([]os.DirEntry, error) { return os.ReadDir(f.p(p)) }
 func (f mappedFS) Stat(p string) (os.FileInfo, error)      { return os.Stat(f.p(p)) }

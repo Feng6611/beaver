@@ -324,3 +324,52 @@ func TestUndoLegacyMarker(t *testing.T) {
 		t.Fatalf("got %q want %q", got, original)
 	}
 }
+
+func TestUndoBrokenLinkTrash(t *testing.T) {
+	e, f := fixtureEngine(t)
+	path := "/fixture/bin/broken"
+	_ = f.Mkdir("/fixture/bin", 0700)
+	_ = f.Create(path, nil, fs.ModeSymlink|0777)
+	// The fixture's Stat normally acts as Lstat; use an FS that models a broken target.
+	e.FS = brokenLinkFS{fixtureFS: f, broken: path}
+	a := model.Action{UnitID: path, Action: "trash-path", Path: path, Before: model.Before{Path: path}, Evidence: e.LinkIdentity(path)}
+	record, err := e.Apply(a, nil, stable(a, Managers{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	evidence, err := e.UndoEvidence(record, model.Report{}, Managers{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	undo := rules.UndoAction(record, evidence)
+	if _, err := e.Apply(undo, nil, stable(undo, Managers{})); err != nil {
+		t.Fatal(err)
+	}
+	if e.LinkIdentity(path) != a.Evidence {
+		t.Fatal("link not restored")
+	}
+}
+
+type brokenLinkFS struct {
+	fixtureFS
+	broken string
+}
+
+func (f brokenLinkFS) Stat(p string) (fs.FileInfo, error) {
+	if p == f.broken {
+		return nil, fs.ErrNotExist
+	}
+	return f.fixtureFS.Stat(p)
+}
+
+func TestTrashLinkRejectsTargetThatAppeared(t *testing.T) {
+	e, f := fixtureEngine(t)
+	path := "/fixture/bin/link"
+	_ = f.Mkdir("/fixture/bin", 0700)
+	_ = f.Create(path, nil, fs.ModeSymlink|0777)
+	a := model.Action{UnitID: path, Action: "trash-path", Path: path, Before: model.Before{Path: path}, Evidence: e.LinkIdentity(path)}
+	// Stat succeeds, representing a target that appeared after planning.
+	if _, err := e.Apply(a, nil, stable(a, Managers{})); err == nil {
+		t.Fatal("link with existing target must be rejected")
+	}
+}

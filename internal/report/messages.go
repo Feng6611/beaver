@@ -321,3 +321,9 @@ const (
 )
 
 const FixedNeedsNewShell = "fixed (new shell)"
+
+const TODO_CleanTitle = "Clean preview"
+const TODO_CleanBroken = "Broken link"
+const TODO_CleanBrew = "Broken link managed by Homebrew. Next: brew cleanup"
+const TODO_CleanNPM = "Broken link managed by npm. Next: npm uninstall --global <package>"
+const TODO_CleanMissing = "Missing PATH directory"

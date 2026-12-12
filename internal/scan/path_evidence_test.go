@@ -85,7 +85,7 @@ func TestDoctorFoldsMissingSystemPathsFromStaticFiles(t *testing.T) {
 	if err := report.WriteWithOptions(&verbose, r, "doctor", report.TextOptions{Home: cfg.Home, Verbose: true}, false); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(normal.String(), fmt.Sprintf(report.SystemMissingPathsCount, 4)) ||
+	if !strings.Contains(normal.String(), fmt.Sprintf(report.SystemMissingPathsCount, 8)) ||
 		!strings.Contains(normal.String(), "~/missing-user-bin") {
 		t.Errorf("default doctor:\n%s", normal.String())
 	}

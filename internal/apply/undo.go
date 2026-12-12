@@ -90,14 +90,14 @@ func (e Engine) UndoEvidence(record model.HistoryEntry, r model.Report, m Manage
 		return rules.Digest(current), nil
 	case "restore-trash":
 		src := record.Undo.TrashPath
-		if path != filepath.Join(e.Home, ".claude") || filepath.Dir(src) != filepath.Join(e.Home, ".Trash") ||
-			!strings.HasPrefix(filepath.Base(src), ".claude ") {
+		if !e.validTrashOriginal(path) || filepath.Dir(src) != filepath.Join(e.Home, ".Trash") ||
+			!strings.HasPrefix(filepath.Base(src), filepath.Base(path)+" ") || (path != filepath.Join(e.Home, ".claude") && e.LinkIdentity(src) == "") {
 			return conflict()
 		}
 		if _, err := e.FS.Lstat(path); !errors.Is(err, fs.ErrNotExist) {
 			return conflict()
 		}
-		identity := e.PathIdentity(src)
+		identity := e.trashIdentity(src)
 		if identity == "" || identity != record.Undo.Identity {
 			return conflict()
 		}

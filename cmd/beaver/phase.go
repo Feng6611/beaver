@@ -35,7 +35,7 @@ func runCLI(args []string, cfg scan.Config, x execution) int {
 		if err != nil {
 			fmt.Fprintf(x.err, report.RuntimeError, report.SafeText(err.Error()))
 			if args[0] == "history" || args[0] == "undo" || args[0] == "remove" ||
-				args[0] == "fix" && !slices.Contains(args[1:], "--plan") ||
+				(args[0] == "fix" || args[0] == "clean") && !slices.Contains(args[1:], "--plan") ||
 				args[0] == "update" || args[0] == "upgrade" && slices.Contains(args[1:], "--apply") {
 				return 1
 			}
@@ -55,6 +55,8 @@ func runCLI(args []string, cfg scan.Config, x execution) int {
 		}
 	}
 	switch args[0] {
+	case "clean":
+		return x.clean(cfg, args[1:])
 	case "outdated":
 		return x.outdated(cfg, args[1:])
 	case "upgrade":

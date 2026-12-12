@@ -28,6 +28,14 @@ func WriteWithOptions(w io.Writer, r model.Report, command string, opts TextOpti
 	if !jsonOutput {
 		return writeText(w, r, command, opts)
 	}
+	if command == "clean" {
+		if !jsonOutput {
+			return writeText(w, r, command, opts)
+		}
+		e := json.NewEncoder(w)
+		e.SetIndent("", "  ")
+		return e.Encode(r)
+	}
 	if command == "fix" {
 		return writePlan(w, r, true)
 	}

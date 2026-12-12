@@ -16,6 +16,7 @@ type FS interface {
 }
 type OSFS struct{}
 
+func (OSFS) Readlink(p string) (string, error)       { return os.Readlink(p) }
 func (OSFS) ReadFile(p string) ([]byte, error)       { return os.ReadFile(p) }
 func (OSFS) ReadDir(p string) ([]os.DirEntry, error) { return os.ReadDir(p) }
 func (OSFS) Stat(p string) (os.FileInfo, error)      { return os.Stat(p) }

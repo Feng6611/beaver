@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -27,11 +28,41 @@ func (e Engine) PathIdentity(path string) string {
 	return fmt.Sprintf("%d:%d", stat.Dev, stat.Ino)
 }
 
+// LinkIdentity identifies the link itself, not its (possibly missing) target.
+func (e Engine) LinkIdentity(path string) string {
+	if !filepath.IsAbs(path) || filepath.Clean(path) != path || path == "/" {
+		return ""
+	}
+	info, err := e.FS.Lstat(path)
+	if err != nil || info.Mode()&fs.ModeSymlink == 0 {
+		return ""
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return ""
+	}
+	return fmt.Sprintf("%d:%d", stat.Dev, stat.Ino)
+}
+func (e Engine) trashIdentity(path string) string {
+	if id := e.LinkIdentity(path); id != "" {
+		return id
+	}
+	return e.PathIdentity(path)
+}
+func (e Engine) validTrashOriginal(path string) bool {
+	return path == filepath.Join(e.Home, ".claude") || filepath.IsAbs(path) && filepath.Clean(path) == path && path != "/" && !strings.HasPrefix(path, filepath.Join(e.Home, ".Trash")+"/")
+}
+
 func (e Engine) trash(a model.Action, entry *model.HistoryEntry) (func() error, error) {
-	if a.Path != filepath.Join(e.Home, ".claude") {
+	if !e.validTrashOriginal(a.Path) || (a.Path != filepath.Join(e.Home, ".claude") && e.LinkIdentity(a.Path) == "") {
 		return nil, fmt.Errorf(messages.StateUnsafe, a.Path)
 	}
-	if a.Evidence == "" || e.PathIdentity(a.Path) != a.Evidence {
+	if a.Path != filepath.Join(e.Home, ".claude") {
+		if _, err := e.FS.Stat(a.Path); !errors.Is(err, fs.ErrNotExist) {
+			return nil, ErrChanged
+		}
+	}
+	if a.Evidence == "" || e.trashIdentity(a.Path) != a.Evidence {
 		return nil, ErrChanged
 	}
 	root := filepath.Join(e.Home, ".Trash")
@@ -42,8 +73,13 @@ func (e Engine) trash(a model.Action, entry *model.HistoryEntry) (func() error, 
 		if err := e.checkPath(root, true, true); err != nil {
 			return err
 		}
-		if e.PathIdentity(a.Path) != a.Evidence {
+		if e.trashIdentity(a.Path) != a.Evidence {
 			return ErrChanged
+		}
+		if a.Path != filepath.Join(e.Home, ".claude") {
+			if _, err := e.FS.Stat(a.Path); !errors.Is(err, fs.ErrNotExist) {
+				return ErrChanged
+			}
 		}
 		return e.FS.Move(a.Path, trashPath)
 	}, nil
@@ -51,10 +87,10 @@ func (e Engine) trash(a model.Action, entry *model.HistoryEntry) (func() error, 
 
 func (e Engine) trashRestore(a model.Action) (func() error, error) {
 	src := a.Undo.TrashPath
-	if a.Path != filepath.Join(e.Home, ".claude") || filepath.Dir(src) != filepath.Join(e.Home, ".Trash") {
+	if !e.validTrashOriginal(a.Path) || filepath.Dir(src) != filepath.Join(e.Home, ".Trash") || !strings.HasPrefix(filepath.Base(src), filepath.Base(a.Path)+" ") || (a.Path != filepath.Join(e.Home, ".claude") && e.LinkIdentity(src) == "") {
 		return nil, fmt.Errorf(messages.StateUnsafe, src)
 	}
-	if a.Undo.Identity == "" || e.PathIdentity(src) != a.Undo.Identity {
+	if a.Undo.Identity == "" || e.trashIdentity(src) != a.Undo.Identity {
 		return nil, ErrChanged
 	}
 	if _, err := e.FS.Lstat(a.Path); !errors.Is(err, fs.ErrNotExist) {
@@ -64,7 +100,7 @@ func (e Engine) trashRestore(a model.Action) (func() error, error) {
 		return nil, err
 	}
 	return func() error {
-		if e.PathIdentity(src) != a.Undo.Identity {
+		if e.trashIdentity(src) != a.Undo.Identity {
 			return ErrChanged
 		}
 		return e.FS.Move(src, a.Path)

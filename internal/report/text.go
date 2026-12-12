@@ -49,6 +49,8 @@ func writeText(w io.Writer, r model.Report, command string, opts TextOptions) er
 		p.list(r)
 	case "fix":
 		p.plan(r)
+	case "clean":
+		p.cleanPlan(r)
 	}
 	_, err = io.WriteString(w, p.String())
 	return err
@@ -463,6 +465,12 @@ func (p *textRenderer) doctor(r model.Report) {
 			label = PathDuplicate
 		case "path-missing-dir":
 			label = MissingPath
+		case "path-broken-link":
+			label = TODO_CleanBroken
+		case "path-broken-brew":
+			label = TODO_CleanBrew
+		case "path-broken-npm":
+			label = TODO_CleanNPM
 		case "path-not-a-dir":
 			label = PathNotADir
 		case "path-inherited":
@@ -597,4 +605,28 @@ func (p *textRenderer) textImpacts(impacts []string) []string {
 		out = append(out, impact)
 	}
 	return out
+}
+
+func (p *textRenderer) cleanPlan(r model.Report) {
+	fmt.Fprintln(p, TODO_CleanTitle)
+	for _, f := range r.Findings {
+		label := ""
+		switch f.Kind {
+		case "path-broken-link":
+			label = TODO_CleanBroken
+		case "path-broken-brew":
+			label = TODO_CleanBrew
+		case "path-broken-npm":
+			label = TODO_CleanNPM
+		case "path-missing-dir":
+			label = TODO_CleanMissing
+		}
+		if label != "" {
+			fmt.Fprintf(p, "  %s  %s  %s\n", p.home(f.Path), label, p.home(f.Source))
+		}
+	}
+	for _, a := range r.Actions {
+		fmt.Fprintf(p, "  %s\n", clean(a.Command))
+	}
+	p.skipped(r)
 }
