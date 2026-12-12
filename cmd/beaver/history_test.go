@@ -110,6 +110,10 @@ func TestUndoListJSONEmptyAndInvalidID(t *testing.T) {
 	if code := runCLI([]string{"undo", "--list", "--json"}, scan.Config{}, x); code != 0 || !strings.Contains(out.String(), `"records":[]`) {
 		t.Fatalf("%d %s %s", code, &out, &errout)
 	}
+	errout.Reset()
+	if code := runCLI([]string{"undo", "ffffffff", "--yes"}, scan.Config{}, x); code != 1 || !strings.Contains(errout.String(), report.UndoUnavailable) {
+		t.Fatalf("invalid ID %d %s", code, &errout)
+	}
 }
 func TestUndoShortPrefixAmbiguityAndUndone(t *testing.T) {
 	const one = "abcdefab111111111111111111111111"

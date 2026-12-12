@@ -85,6 +85,9 @@ func (x execution) undo(cfg scan.Config, args []string) int {
 		return x.fail(err)
 	}
 	if len(records) == 0 {
+		if id != "" {
+			return x.fail(errors.New(report.UndoUnavailable))
+		}
 		fmt.Fprintln(x.out, report.HistoryEmpty)
 		return 0
 	}
