@@ -184,3 +184,28 @@ func TestWhyMissingReturnsOneAndJSONKeepsDiagnosticsOnStderr(t *testing.T) {
 		t.Fatalf("code=%d out=%s err=%s", code, out, errout)
 	}
 }
+
+func TestFixPathPlanIncludesDuplicateAndNonDirectoryDeclarations(t *testing.T) {
+	cfg, x, _, out, errout := versionCLI(t)
+	cfg.Path = "/fixture/bin:/fixture/bin:/fixture/file"
+	tree := cfg.FS.(versionFixtureFS).tree
+	tree["fixture/bin"] = &fstest.MapFile{Mode: fs.ModeDir | 0755}
+	tree["fixture/file"] = &fstest.MapFile{Data: []byte("file"), Mode: 0644}
+	tree["fixture/.zshrc"] = &fstest.MapFile{Data: []byte("export PATH=\"$HOME/bin:$PATH\"\nexport PATH=\"$HOME/bin:$PATH\"\nexport PATH=\"$HOME/file:$PATH\"\n")}
+	if code := runCLI([]string{"fix", "--plan", "--only", "path", "--json"}, cfg, x); code != 0 {
+		t.Fatalf("code=%d err=%s", code, errout)
+	}
+	var view struct {
+		Actions []model.Action `json:"actions"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &view); err != nil {
+		t.Fatal(err)
+	}
+	reasons := map[string]bool{}
+	for _, a := range view.Actions {
+		reasons[a.Edit.Reason] = true
+	}
+	if !reasons["path-duplicate"] || !reasons["path-not-a-dir"] {
+		t.Fatalf("actions=%+v", view.Actions)
+	}
+}
