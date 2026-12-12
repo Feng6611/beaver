@@ -63,6 +63,10 @@ func execute(args []string, out, errout io.Writer, cfg scan.Config) int {
 			}
 			i++
 			source = args[i]
+			aliases := map[string]string{"brew": "brew-formula", "cask": "brew-cask", "npm": "npm-global", "nvm": "nvm-node"}
+			if mapped := aliases[source]; mapped != "" {
+				source = mapped
+			}
 			if !slices.Contains([]string{"brew-formula", "brew-cask", "npm-global", "nvm-node", "pkg", "mas", "app-bundled", "system", "manual", "unknown", "pip-script"}, source) {
 				return usage()
 			}
@@ -99,10 +103,25 @@ func execute(args []string, out, errout io.Writer, cfg scan.Config) int {
 		r.Findings = nil
 		r.PathRestartPending = nil
 		if source != "" {
+			selected := map[string]bool{}
+			r.SourceCounts = map[string]int{}
 			for i := range r.Tools {
-				r.Tools[i].Copies = slices.DeleteFunc(r.Tools[i].Copies, func(c model.Copy) bool { return c.Channel != source })
+				t := &r.Tools[i]
+				t.Copies = slices.DeleteFunc(t.Copies, func(c model.Copy) bool { return c.Channel != source })
+				active := false
+				for _, c := range t.Copies {
+					selected[c.UnitID] = true
+					r.SourceCounts[c.Channel]++
+					if c.ID == t.ActiveCopyID {
+						active = true
+					}
+				}
+				if !active {
+					t.ActiveCopyID = ""
+				}
 			}
 			r.Tools = slices.DeleteFunc(r.Tools, func(t model.Tool) bool { return len(t.Copies) == 0 })
+			r.Units = slices.DeleteFunc(r.Units, func(u model.InstallUnit) bool { return !selected[u.ID] })
 		}
 	}
 	renderStart := time.Now()
