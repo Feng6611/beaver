@@ -27,6 +27,9 @@ func TestCleanFactsFixture(t *testing.T) {
 	for _, f := range s.report.Findings {
 		found[f.Path] = f.Kind
 	}
+	if found["/fixture/bin/valid-link"] != "" {
+		t.Fatal("valid symlink was marked for cleanup")
+	}
 	for p, kind := range map[string]string{"/fixture/bin/orphan": "path-broken-link", "/fixture/bin/absent-package": "path-broken-link", "/fixture/bin/.codex-temp": "path-broken-link", "/fixture/bin/absent-brew": "path-broken-link", "/fixture/bin/brew-owned": "path-broken-brew", "/fixture/bin/npm-owned": "path-broken-npm", "/fixture/bin/codex": "path-broken-npm", "/fixture/missing-rc": "path-missing-dir", "/fixture/missing-system": "path-missing-dir"} {
 		if found[p] != kind {
 			t.Errorf("%s: got %q want %q", p, found[p], kind)
