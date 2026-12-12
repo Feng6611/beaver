@@ -138,6 +138,11 @@ func TestPrimaryUseAndProtectedUnitsStayKept(t *testing.T) {
 }
 
 func TestFixNeverPlansActiveOrReviewUnits(t *testing.T) {
+	baseline := planFixture()
+	managers := model.Managers{NPM: map[string]string{"/old": "/old/bin/npm", "/new": "/new/bin/npm"}}
+	if got := RemovalActions(baseline, managers, Removal{}); len(got) != 1 || got[0].UnitID != "old" {
+		t.Fatalf("fixture has no removable baseline: %+v", got)
+	}
 	for _, tc := range []struct {
 		name   string
 		change func(*model.Report)
