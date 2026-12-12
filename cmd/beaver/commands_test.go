@@ -8,6 +8,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/Feng6611/beaver/internal/apply"
 	"github.com/Feng6611/beaver/internal/report"
@@ -63,5 +64,14 @@ func TestSubcommandHelp(t *testing.T) {
 		if code := runCLI([]string{name, "--help"}, scan.Config{}, x); code != 0 || !strings.Contains(out.String(), "Usage:") || !strings.Contains(out.String(), "Example:") {
 			t.Fatalf("%s: %d %q", name, code, out.String())
 		}
+	}
+}
+
+func TestFixNonTTYYesSkipsPATHAndReturnsPartial(t *testing.T) {
+	cfg, x, runner, _, errout := versionCLI(t)
+	cfg.Path = "/fixture/missing"
+	cfg.FS.(versionFixtureFS).tree["fixture/.zshrc"] = &fstest.MapFile{Data: []byte("export PATH=\"$HOME/missing:$PATH\"\n")}
+	if code := runCLI([]string{"fix", "--yes", "--only", "path"}, cfg, x); code != 11 || len(runner.writes) != 0 || !strings.Contains(errout.String(), report.TODO_SkippedPath) {
+		t.Fatalf("code=%d writes=%v err=%s", code, runner.writes, errout)
 	}
 }
