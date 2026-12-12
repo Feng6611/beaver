@@ -448,4 +448,3 @@ const TODO_UpdateUnknownName = "No matching update entry for %s. Next: beaver up
 const TODO_UpdateAmbiguous = "Multiple updates match %s. Next: beaver upgrade --plan"
 const TODO_ExecutionSummary = "%d done · %d failed · %d skipped · %d rolled back\n"
 const TODO_OverviewTitle = "Overview"
-const TODO_FormulaDescription = "Inspect and manage command-line tool installations"

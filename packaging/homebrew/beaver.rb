@@ -1,5 +1,5 @@
 class Beaver < Formula
-  desc "Inspect and manage command-line tool installations"
+  desc "Find CLI tools across sources, and manage Homebrew, nvm, npm, and PATH"
   homepage "https://github.com/Feng6611/beaver"
   # Replace the URL, version, and SHA-256 with the source release values.
   url "https://example.invalid/beaver-v0.0.0.tar.gz"
