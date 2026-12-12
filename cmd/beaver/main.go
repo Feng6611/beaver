@@ -20,7 +20,7 @@ var commandName = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_.+-]*$`)
 
 func execute(args []string, out, errout io.Writer, cfg scan.Config) int {
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
-		fmt.Fprint(out, report.UsagePhaseTwo)
+		fmt.Fprint(out, report.TODO_GlobalHelp)
 		return 0
 	}
 	if len(args) == 1 && args[0] == "--version" {
@@ -36,8 +36,9 @@ func execute(args []string, out, errout io.Writer, cfg scan.Config) int {
 		return usage()
 	}
 	all, j, plan, verbose := false, false, false, false
-	target := ""
-	for _, a := range args[1:] {
+	target, source := "", ""
+	for i := 1; i < len(args); i++ {
+		a := args[i]
 		switch a {
 		case "--json":
 			j = true
@@ -56,6 +57,15 @@ func execute(args []string, out, errout io.Writer, cfg scan.Config) int {
 				return usage()
 			}
 			plan = true
+		case "--source":
+			if cmd != "list" || source != "" || i+1 >= len(args) {
+				return usage()
+			}
+			i++
+			source = args[i]
+			if !slices.Contains([]string{"brew-formula", "brew-cask", "npm-global", "nvm-node", "pkg", "mas", "app-bundled", "system", "manual", "unknown", "pip-script"}, source) {
+				return usage()
+			}
 		case "--trace-shell":
 			if cmd != "why" {
 				return usage()
@@ -79,12 +89,22 @@ func execute(args []string, out, errout io.Writer, cfg scan.Config) int {
 		fmt.Fprintln(errout, report.TraceShellWarning)
 	}
 	// The CLI owns diagnostic routing; injected scan observers cannot redirect
-	// MUSTER_PROFILE output into the report stream.
+	// BEAVER_PROFILE output into the report stream.
 	cfg.Profile = nil
-	if os.Getenv("MUSTER_PROFILE") == "1" {
+	if os.Getenv("BEAVER_PROFILE") == "1" {
 		cfg.Profile = func(stage string, d time.Duration) { report.WriteProfile(errout, stage, d) }
 	}
 	r := scan.Scan(cfg)
+	if cmd == "list" {
+		r.Findings = nil
+		r.PathRestartPending = nil
+		if source != "" {
+			for i := range r.Tools {
+				r.Tools[i].Copies = slices.DeleteFunc(r.Tools[i].Copies, func(c model.Copy) bool { return c.Channel != source })
+			}
+			r.Tools = slices.DeleteFunc(r.Tools, func(t model.Tool) bool { return len(t.Copies) == 0 })
+		}
+	}
 	renderStart := time.Now()
 	if cmd == "fix" {
 		r.Actions = previewFix(cfg, r, target)
@@ -119,14 +139,10 @@ func exitCode(r model.Report, cmd string) int {
 	if r.ScanStatus == "partial" {
 		return 11
 	}
-	if cmd == "why" {
-		for _, tool := range r.Tools {
-			if model.ProviderCount(tool) > 1 {
-				return 10
-			}
-		}
+	if cmd == "why" && len(r.Tools) == 0 {
+		return 1
 	}
-	if (cmd == "why" || cmd == "doctor") && rules.HasIssues(r) {
+	if cmd == "doctor" && rules.HasIssues(r) {
 		return 10
 	}
 	return 0
@@ -157,10 +173,12 @@ func needsMigration(args []string) bool {
 		return false
 	}
 	switch args[0] {
-	case "fix", "remove", "update", "clean", "undo":
+	case "fix", "remove":
 		return true
+	case "undo":
+		return !slices.Contains(args, "--list")
 	case "upgrade":
-		return slices.Contains(args, "--apply")
+		return true
 	}
 	return false
 }

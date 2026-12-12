@@ -52,7 +52,7 @@ func visibleReport(r model.Report, command string, all bool) model.Report {
 	for i := range r.Tools {
 		r.Tools[i].UnitCount = model.ProviderCount(r.Tools[i])
 	}
-	if command != "doctor" && (command != "list" || all) {
+	if command != "doctor" {
 		return r
 	}
 	tools := []model.Tool{}

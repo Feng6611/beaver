@@ -127,7 +127,7 @@ const TraceShellWarning = "Warning: --trace-shell runs login shell startup files
 const TraceDisabled = "Shell tracing off; using process PATH and static config. Run why <cmd> --trace-shell to trace startup files."
 const TraceTimeout = "shell PATH trace: timed out"
 
-// Optional diagnostic timings, sent to stderr when MUSTER_PROFILE=1.
+// Optional diagnostic timings, sent to stderr when BEAVER_PROFILE=1.
 const ProfileLine = "profile stage=%s elapsed=%s\n"
 
 // Reference coverage when filesystem access is denied or deliberately excluded.
@@ -335,3 +335,25 @@ const TODO_CleanRC = "Missing PATH declarations"
 const TODO_CleanManaged = "Managed links"
 const TODO_CleanSystem = "%d missing system PATH directories (--verbose to list)"
 const TODO_CleanUnknown = "Other missing PATH directories"
+
+const TODO_RemovedClean = "Use beaver fix --only links,path."
+const TODO_RemovedOutdated = "Use beaver upgrade --plan."
+const TODO_RemovedUpdate = "Use beaver upgrade."
+const TODO_RemovedHistory = "Use beaver undo --list."
+const TODO_OverviewEmpty = "Use beaver list to browse tools."
+const TODO_GlobalHelp = "Beaver inspects and manages command-line tools.\nUsage: beaver [--verbose|--json] or beaver <command> [options]\n\nInspect:\n  list    List tools\n  why     Explain a tool\nOrganize:\n  fix     Fix findings\n  remove  Remove a unit\nUpgrade and undo:\n  upgrade Upgrade tools\n  undo    Undo an action\n\nOptions: --json, --help, --version\nExit codes:\n  0 success\n  1 error\n  2 usage\n  10 findings\n  11 partial\n\nOther: completion zsh|bash|fish\nExamples: beaver; beaver why node; beaver fix --plan\n"
+const TODO_HelpList = "Usage: beaver list [--source NAME] [--all] [--json]\nList installed tools.\nExample: beaver list --all\n"
+const TODO_HelpWhy = "Usage: beaver why <cmd> [--all] [--trace-shell] [--json]\nExplain a tool.\nExample: beaver why node\n"
+const TODO_HelpFix = "Usage: beaver fix [<cmd>] [--only links|path|units] [--plan] [--yes] [--verbose] [--json]\nOrganize tool installations.\nExample: beaver fix --plan\n"
+const TODO_HelpRemove = "Usage: beaver remove <cmd> [--unit ID|--all] [--force] [--plan] [--yes] [--json]\nRemove an installation unit.\nExample: beaver remove node --plan\n"
+const TODO_HelpUpgrade = "Usage: beaver upgrade [<name>...] [--plan] [--all] [--refresh] [--yes] [--json]\nInspect or upgrade tools.\nExample: beaver upgrade --plan\n"
+const TODO_HelpUndo = "Usage: beaver undo [<id>|last] [--list] [--yes] [--json]\nInspect or undo actions.\nExample: beaver undo --list\n"
+const TODO_FixLinks = "Broken links"
+const TODO_FixPath = "PATH declarations"
+const TODO_FixUnits = "Redundant units"
+const TODO_SkippedPath = "PATH changes require a terminal."
+
+const TODO_UndoChoose = "Choose an operation (q to cancel): "
+const TODO_UndoAmbiguous = "History ID prefix is ambiguous."
+
+const TODO_ListCopies = "%d copies"

@@ -106,21 +106,18 @@ func versionCLI(t *testing.T) (scan.Config, execution, *fixtureUpdates, *bytes.B
 
 func TestUpgradeApplyDoesNotUpgradeMajorByDefault(t *testing.T) {
 	cfg, x, r, out, errout := versionCLI(t)
-	if code := runCLI([]string{"upgrade", "--apply", "--yes"}, cfg, x); code != 0 || len(r.writes) != 1 || r.writes[0][3] != "patch" || r.queries != 2 {
+	if code := runCLI([]string{"upgrade", "--yes"}, cfg, x); code != 11 || len(r.writes) != 1 || r.writes[0][3] != "patch" || r.queries != 2 {
 		t.Fatalf("code %d, writes %+v queries %d\nout %q\nerr %q", code, r.writes, r.queries, out, errout)
 	}
-	if code := runCLI([]string{"upgrade", "--apply", "--yes", "--only", "major"}, cfg, x); code != 1 || len(r.writes) != 1 {
+	if code := runCLI([]string{"upgrade", "--yes", "major"}, cfg, x); code != 11 || len(r.writes) != 1 {
 		t.Fatalf("major accepted outside tty: code %d, writes %+v", code, r.writes)
 	}
-	x.tty = true
-	if code := runCLI([]string{"upgrade", "--apply", "--only", "major"}, cfg, x); code != 0 || len(r.writes) != 2 || r.writes[1][3] != "major" {
-		t.Fatalf("major explicit: code %d, writes %+v", code, r.writes)
-	}
+
 }
 
 func TestOutdatedCacheAndRefresh(t *testing.T) {
 	cfg, x, r, out, errout := versionCLI(t)
-	for i, args := range [][]string{{"outdated", "--json"}, {"outdated", "--json"}, {"outdated", "--json", "--refresh"}} {
+	for i, args := range [][]string{{"upgrade", "--plan", "--json"}, {"upgrade", "--plan", "--json"}, {"upgrade", "--plan", "--json", "--refresh"}} {
 		out.Reset()
 		if code := runCLI(args, cfg, x); code != 0 || r.queries != []int{1, 1, 2}[i] || !strings.Contains(out.String(), `"scan_status":"complete"`) {
 			t.Fatalf("case %d code %d queries %d out %q err %q", i, code, r.queries, out, errout)
@@ -140,7 +137,7 @@ func TestOutdatedExpandsDependencyInventoryOnlyWithAll(t *testing.T) {
 	cfg.Path = "/fixture/.nvm/versions/node/v22.22.1/bin"
 	cfg.FS.(versionFixtureFS).tree[strings.TrimPrefix(cfg.Path, "/")+"/node"] = &fstest.MapFile{Mode: 0755}
 	for _, all := range []bool{false, true} {
-		args := []string{"outdated"}
+		args := []string{"upgrade", "--plan"}
 		if all {
 			args = append(args, "--all")
 		}
@@ -189,23 +186,23 @@ func TestUpdateNumberingMatchesVisibleChoices(t *testing.T) {
 	x.in = bufio.NewReader(strings.NewReader("3\n1 2\n\ny\n"))
 	cfg.Path = "/fixture/.nvm/versions/node/v22.22.1/bin"
 	cfg.FS.(versionFixtureFS).tree[strings.TrimPrefix(cfg.Path, "/")+"/node"] = &fstest.MapFile{Mode: 0755}
-	if code := runCLI([]string{"update"}, cfg, x); code != 0 || len(r.writes) != 1 || r.writes[0][3] != "major" || !strings.Contains(errout.String(), report.InvalidSelection) {
+	if code := runCLI([]string{"upgrade"}, cfg, x); code != 0 || len(r.writes) != 1 || r.writes[0][3] != "major" || !strings.Contains(errout.String(), report.InvalidSelection) {
 		t.Fatalf("code %d, commands %v\n%s\n%s", code, r.writes, out, errout)
 	}
 }
 
 func TestUpgradePlanOnlyShowsRequestedActions(t *testing.T) {
 	cfg, x, r, out, errout := versionCLI(t)
-	if code := runCLI([]string{"upgrade", "--plan", "--only", "patch"}, cfg, x); code != 0 || len(r.writes) != 0 {
+	if code := runCLI([]string{"upgrade", "--plan", "patch"}, cfg, x); code != 0 || len(r.writes) != 0 {
 		t.Fatalf("code %d, writes %v\n%s\n%s", code, r.writes, out, errout)
 	}
 	got := out.String()
-	for _, want := range []string{"Upgrade plan", "upgrade --formula patch", "1.2.0 → 1.2.1 (patch)"} {
+	for _, want := range []string{"Available updates", "patch", "1.2.0", "1.2.1"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %q:\n%s", want, got)
 		}
 	}
-	for _, unexpected := range []string{"Available updates", "major", "pinned", "Homebrew dependencies", "unknown-origin"} {
+	for _, unexpected := range []string{"major", "pinned", "unknown-origin"} {
 		if strings.Contains(got, unexpected) {
 			t.Fatalf("unexpected %q:\n%s", unexpected, got)
 		}

@@ -127,6 +127,100 @@ func chooseUpgrade(result update.Result, only []string) ([]model.Update, error) 
 }
 
 func (x execution) upgrade(cfg scan.Config, args []string) int {
+	plan, yes, all, refresh, jsonOut := false, false, false, false, false
+	names := []string{}
+	for _, arg := range args {
+		switch arg {
+		case "--plan":
+			plan = true
+		case "--yes":
+			yes = true
+		case "--all":
+			all = true
+		case "--refresh":
+			refresh = true
+		case "--json":
+			jsonOut = true
+		default:
+			if !commandName.MatchString(arg) {
+				return x.usage()
+			}
+			names = append(names, arg)
+		}
+	}
+	if !plan && (all || refresh || jsonOut) || plan && yes {
+		return x.usage()
+	}
+	if plan {
+		if len(names) == 0 {
+			out := []string{}
+			if all {
+				out = append(out, "--all")
+			}
+			if refresh {
+				out = append(out, "--refresh")
+			}
+			if jsonOut {
+				out = append(out, "--json")
+			}
+			return x.outdated(cfg, out)
+		}
+		_, _, result := x.checkUpdates(cfg, refresh, true)
+		result = result.Visible(all)
+		result.Updates = slices.DeleteFunc(result.Updates, func(u model.Update) bool { return !slices.Contains(names, u.Name) && !slices.Contains(names, u.UnitID) })
+		if jsonOut {
+			if err := json.NewEncoder(x.out).Encode(result); err != nil {
+				return x.fail(err)
+			}
+		} else {
+			rows, opts := updateText(result)
+			opts.TTY = x.tty
+			if err := report.WriteUpdates(x.out, rows, opts); err != nil {
+				return x.fail(err)
+			}
+		}
+		return updateExit(result)
+	}
+	if !x.tty && !yes {
+		return x.usage()
+	}
+	if x.tty && !yes {
+		return x.interactiveUpdate(cfg, names)
+	}
+	x.yes = yes
+	r, m, result := x.checkUpdates(cfg, true, false)
+	if r.ScanStatus == "partial" {
+		return 11
+	}
+	rows := []model.Update{}
+	skipped := false
+	for _, item := range result.Updates {
+		if len(names) > 0 && !slices.Contains(names, item.Name) && !slices.Contains(names, item.UnitID) {
+			continue
+		}
+		if item.Change == "major" || item.Blocked != "" || item.Kind == "mas" {
+			skipped = true
+			continue
+		}
+		if item.Selected && item.DirectInstall() && (item.Change == "patch" || item.Change == "minor") {
+			rows = append(rows, item)
+		}
+	}
+	actions := upgradeActions(rows, r, m)
+	if len(actions) < len(rows) {
+		skipped = true
+	}
+	code := x.applyUpgrades(cfg, m, result, rows, actions)
+	if code != 0 {
+		return code
+	}
+	if skipped {
+		return 11
+	}
+	return 0
+}
+
+func (x execution) upgradeLegacy(cfg scan.Config, args []string) int {
 	plan, applyNow := false, false
 	only := []string{}
 	for i := 0; i < len(args); i++ {
@@ -232,14 +326,14 @@ func (x execution) applyUpgrades(cfg scan.Config, m model.Managers, result updat
 }
 
 func (x execution) interactiveUpdate(cfg scan.Config, args []string) int {
-	if len(args) != 0 {
-		return x.usage()
-	}
 	if !x.tty {
 		return x.fail(errors.New(report.UpdateNeedsTTY))
 	}
 	r, m, result := x.checkUpdates(cfg, true, false)
 	entries, opts := updateText(result.Visible(false))
+	if len(args) > 0 {
+		entries = slices.DeleteFunc(entries, func(u model.Update) bool { return !slices.Contains(args, u.Name) && !slices.Contains(args, u.UnitID) })
+	}
 	opts.TTY = x.tty
 	opts.Choosing = r.ScanStatus != "partial"
 	defaults := make([]bool, len(entries))

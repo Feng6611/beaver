@@ -23,11 +23,11 @@ func TestTimeouts(t *testing.T) {
 			t.Fatal(n)
 		}
 	}
-	t.Setenv("MUSTER_TIMEOUT_BREW", "2")
+	t.Setenv("BEAVER_TIMEOUT_BREW", "2")
 	if Timeout("brew") != 2*time.Second {
 		t.Fatal("override")
 	}
-	t.Setenv("MUSTER_TIMEOUT_BREW", "-1")
+	t.Setenv("BEAVER_TIMEOUT_BREW", "-1")
 	if Timeout("brew") != 20*time.Second {
 		t.Fatal("negative timeout")
 	}

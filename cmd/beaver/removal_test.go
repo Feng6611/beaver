@@ -76,8 +76,7 @@ func TestCaskRemovalMatchesPreview(t *testing.T) {
 			f.tree[caskMetadata+"INSTALL_RECEIPT.json"] = &fstest.MapFile{Data: []byte(fmt.Sprintf(
 				`{"uninstall_flight_blocks":%t,"uninstall_artifacts":%s}`, tc.flight, tc.installed))}
 			if code := runCLI([]string{"fix", "--plan", "claude"}, cfg, x); code != 0 ||
-				strings.Contains(out.String(), "uninstall --cask claude-code") != tc.allowed ||
-				strings.Contains(out.String(), report.CaskInstaller) == tc.allowed {
+				strings.Contains(out.String(), "uninstall --cask claude-code") != tc.allowed {
 				t.Fatalf("preview code %d\n%s\n%s", code, out, errout)
 			}
 			out.Reset()

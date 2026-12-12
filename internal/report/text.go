@@ -354,16 +354,6 @@ func (p *textRenderer) multi(r model.Report, title string, severity bool) int {
 }
 func (p *textRenderer) list(r model.Report) {
 	p.title(ListTitle, count(len(r.Tools), SummaryToolsSingular, SummaryToolsPlural)+" · "+SummarySources, r)
-	if p.All {
-		for _, t := range sortedTools(r) {
-			fmt.Fprintf(p, "\n  %s\n", clean(t.Name))
-			for _, c := range sortedCopies(t) {
-				p.copy(c, false)
-			}
-		}
-	} else {
-		p.multi(r, SectionMulti, true)
-	}
 	fmt.Fprintf(p, "\n  %s\n    ", SectionSources)
 	keys := []string{}
 	for k := range r.SourceCounts {
@@ -377,8 +367,23 @@ func (p *textRenderer) list(r model.Report) {
 		fmt.Fprintf(p, "%s %d", channel(k), r.SourceCounts[k])
 	}
 	fmt.Fprintln(p)
-	if !p.All {
-		fmt.Fprintf(p, "  %s\n", HintAll)
+	for _, t := range sortedTools(r) {
+		copies := sortedCopies(t)
+		if len(copies) == 0 {
+			continue
+		}
+		fmt.Fprintf(p, "\n  %s", clean(t.Name))
+		if len(copies) > 1 {
+			fmt.Fprintf(p, "  "+TODO_ListCopies, len(copies))
+		}
+		fmt.Fprintln(p)
+		if p.All {
+			for _, c := range copies {
+				p.copy(c, false)
+			}
+		} else {
+			p.copy(copies[0], false)
+		}
 	}
 	p.skipped(r)
 }
@@ -449,6 +454,7 @@ func (p *textRenderer) doctor(r model.Report) {
 	}
 	if issues == 0 && hidden == 0 && len(r.PathRestartPending) == 0 && r.ScanStatus != "partial" {
 		fmt.Fprintln(p, DoctorAllClear)
+		fmt.Fprintln(p, TODO_OverviewEmpty)
 		return
 	}
 	p.title(DoctorTitle, count(issues, SummaryIssuesSingular, SummaryIssuesPlural)+" · "+fmt.Sprintf(SummaryScanned, len(r.Tools)), r)

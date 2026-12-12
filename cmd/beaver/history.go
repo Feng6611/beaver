@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/Feng6611/beaver/internal/apply"
 	"github.com/Feng6611/beaver/internal/model"
@@ -42,7 +44,7 @@ func (x execution) history(args []string) int {
 		if len(record.Argv) > 0 {
 			command = report.ActionCommand(record.Argv)
 		}
-		fmt.Fprintf(x.out, "  %s  %s  %s  %s\n", record.ID, report.SafeText(record.Time), record.Status, report.SafeText(command))
+		fmt.Fprintf(x.out, "  %s  %s  %s  %s\n", record.ID[:8], report.SafeText(record.Time), record.Status, report.SafeText(command))
 		fmt.Fprintf(x.out, "    ↳ %s", report.SafeText(record.UnitID))
 		if record.Before.Version != "" {
 			fmt.Fprintf(x.out, " · %s", report.SafeText(record.Before.Version))
@@ -57,24 +59,71 @@ func (x execution) history(args []string) int {
 
 func (x execution) undo(cfg scan.Config, args []string) int {
 	id := ""
+	if slices.Contains(args, "--list") {
+		if len(args) == 1 {
+			return x.history(nil)
+		}
+		if len(args) == 2 && slices.Contains(args, "--json") {
+			return x.history([]string{"--json"})
+		}
+		return x.usage()
+	}
 	for _, arg := range args {
-		switch {
-		case arg == "--yes" && !x.yes:
+		if arg == "--yes" && !x.yes {
 			x.yes = true
-		case id == "" && commandName.MatchString(arg):
+		} else if id == "" && commandName.MatchString(arg) {
 			id = arg
-		default:
+		} else {
 			return x.usage()
 		}
+	}
+	if !x.tty && (id == "" || !x.yes) {
+		return x.usage()
 	}
 	records, err := x.engine.History()
 	if err != nil {
 		return x.fail(err)
 	}
-	i := slices.IndexFunc(records, func(r model.HistoryEntry) bool {
-		return r.Status == "done" && r.Undo.Action != "" && (id == "" || id == r.ID)
-	})
-	if i < 0 {
+	if len(records) == 0 {
+		fmt.Fprintln(x.out, report.HistoryEmpty)
+		return 0
+	}
+	if id == "" {
+		for i, r := range records {
+			fmt.Fprintf(x.out, "  %d  %s  %s\n", i+1, r.ID[:8], report.SafeText(r.Action))
+		}
+		fmt.Fprint(x.out, report.TODO_UndoChoose)
+		line, err := x.in.ReadString('\n')
+		if err != nil {
+			return x.fail(err)
+		}
+		line = strings.TrimSpace(line)
+		if line == "" || line == "q" {
+			return 0
+		}
+		n, err := strconv.Atoi(line)
+		if err != nil || n < 1 || n > len(records) {
+			return x.usage()
+		}
+		id = records[n-1].ID
+	}
+	i := -1
+	if id == "last" {
+		i = slices.IndexFunc(records, func(r model.HistoryEntry) bool { return r.Status == "done" && r.Undo.Action != "" })
+	} else {
+		if len(id) < 8 {
+			return x.usage()
+		}
+		for n, r := range records {
+			if strings.HasPrefix(r.ID, id) {
+				if i >= 0 {
+					return x.fail(errors.New(report.TODO_UndoAmbiguous))
+				}
+				i = n
+			}
+		}
+	}
+	if i < 0 || records[i].Status != "done" || records[i].Undo.Action == "" {
 		return x.fail(errors.New(report.UndoUnavailable))
 	}
 	record := records[i]

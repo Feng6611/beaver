@@ -1,6 +1,9 @@
 list                                                                             2 tools · by source
 
-  node
+  Sources
+    app-bundle 1 · manual 1 · nvm 2 · pkg 1 · system 1
+
+  node  5 copies
   ● ~/.nvm/versions/node/v22/bin/node                 22.1          nvm         active       running
   ◆ /Applications/Example.app/Contents/MacOS/node     20            app-bundle  app-bundled
   ○ ~/.nvm/versions/node/very-long-version-directory-with-emoji-猫-and-more-path-components/bin/node  18.1          nvm         removable
@@ -9,6 +12,3 @@ list                                                                            
 
   solo
   ◆ /usr/bin/solo                                     unknown       system      protected
-
-  Sources
-    app-bundle 1 · manual 1 · nvm 2 · pkg 1 · system 1

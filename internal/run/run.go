@@ -63,7 +63,7 @@ func Timeout(name string) time.Duration {
 	if !ok {
 		key = "OTHER"
 	}
-	if v := os.Getenv("MUSTER_TIMEOUT_" + key); v != "" {
+	if v := os.Getenv("BEAVER_TIMEOUT_" + key); v != "" {
 		if n, e := time.ParseDuration(v); e == nil && n > 0 {
 			return n
 		}

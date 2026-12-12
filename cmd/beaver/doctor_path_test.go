@@ -78,7 +78,7 @@ func TestDoctorReportsVerifiedPATHRepairUntilShellRestart(t *testing.T) {
 				}
 			}
 			out.Reset()
-			if code := runCLI([]string{"clean", "--plan", "--json"}, cfg, x); code != 0 {
+			if code := runCLI([]string{"fix", "--only", "links,path", "--plan", "--json"}, cfg, x); code != 0 {
 				t.Fatalf("clean exit %d: %s", code, errout.String())
 			}
 			var cleanReport model.Report

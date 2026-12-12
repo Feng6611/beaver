@@ -1,0 +1,133 @@
+package main
+
+import (
+	"fmt"
+	"path/filepath"
+	"strings"
+
+	"github.com/Feng6611/beaver/internal/model"
+	"github.com/Feng6611/beaver/internal/report"
+	"github.com/Feng6611/beaver/internal/rules"
+	"github.com/Feng6611/beaver/internal/scan"
+)
+
+func (x execution) fixCommand(cfg scan.Config, args []string) int {
+	plan, json, verbose, yes := false, false, false, false
+	only := map[string]bool{}
+	target := ""
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--plan":
+			if plan {
+				return x.usage()
+			}
+			plan = true
+		case "--json":
+			if json {
+				return x.usage()
+			}
+			json = true
+		case "--verbose":
+			if verbose {
+				return x.usage()
+			}
+			verbose = true
+		case "--yes":
+			if yes {
+				return x.usage()
+			}
+			yes = true
+		case "--only":
+			if len(only) > 0 || i+1 >= len(args) {
+				return x.usage()
+			}
+			i++
+			for _, v := range strings.Split(args[i], ",") {
+				if v != "links" && v != "path" && v != "units" || only[v] {
+					return x.usage()
+				}
+				only[v] = true
+			}
+		default:
+			if target != "" || !commandName.MatchString(args[i]) {
+				return x.usage()
+			}
+			target = args[i]
+		}
+	}
+	if len(only) == 0 {
+		only = map[string]bool{"links": true, "path": true, "units": true}
+	}
+	if json && !plan || plan && yes {
+		return x.usage()
+	}
+	if !plan && !x.tty && !yes {
+		return x.usage()
+	}
+	x.yes = yes
+	planner := func(r model.Report, m model.Managers) []model.Action {
+		if r.ScanStatus == "partial" {
+			return nil
+		}
+		actions := []model.Action{}
+		for _, a := range x.cleanPlan(cfg)(r, m) {
+			if a.Action == "trash-path" && only["links"] && (target == "" || filepath.Base(a.Path) == target) {
+				actions = append(actions, a)
+			}
+			if a.Action == "rc-disable-line" && only["path"] && target == "" {
+				actions = append(actions, a)
+			}
+		}
+		if only["units"] {
+			actions = append(actions, assessRemoval(cfg, r, m, rules.Removal{Target: target}).actions...)
+		}
+		return actions
+	}
+	if plan {
+		r := scan.Scan(cfg)
+		r.Actions = planner(r, scan.Managers(cfg, r))
+		if err := report.WriteWithOptions(x.out, r, "fix", report.TextOptions{Verbose: verbose, Home: cfg.Home}, json); err != nil {
+			return x.fail(err)
+		}
+		return exitCode(r, "fix")
+	}
+	r, ok := x.scan(cfg)
+	if !ok {
+		return 11
+	}
+	actions := planner(r, scan.Managers(cfg, r))
+	skipped := false
+	for _, kind := range []string{"trash-path", "rc-disable-line", "uninstall-unit"} {
+		group := []model.Action{}
+		seen := map[string]bool{}
+		for _, a := range actions {
+			if a.Action != kind {
+				continue
+			}
+			if kind == "rc-disable-line" {
+				if !x.tty {
+					skipped = true
+					continue
+				}
+				if seen[a.Path] {
+					skipped = true
+					continue
+				}
+				seen[a.Path] = true
+			}
+			group = append(group, a)
+		}
+		if len(group) == 0 {
+			continue
+		}
+		_, code := x.runActions(group, refresh(cfg, planner))
+		if code != 0 {
+			return code
+		}
+	}
+	if skipped {
+		fmt.Fprintln(x.err, report.TODO_SkippedPath)
+		return 11
+	}
+	return 0
+}

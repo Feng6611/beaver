@@ -17,7 +17,7 @@ import (
 )
 
 func (x execution) usage() int {
-	fmt.Fprint(x.err, report.UsagePhaseTwo)
+	fmt.Fprint(x.err, report.TODO_GlobalHelp)
 	return 2
 }
 
@@ -27,8 +27,20 @@ func (x execution) fail(err error) int {
 }
 
 func runCLI(args []string, cfg scan.Config, x execution) int {
-	if len(args) == 0 {
-		return x.usage()
+	if len(args) == 0 || args[0] == "--json" || args[0] == "--verbose" {
+		args = append([]string{"doctor"}, args...)
+	}
+	removed := map[string]string{"clean": report.TODO_RemovedClean, "outdated": report.TODO_RemovedOutdated, "update": report.TODO_RemovedUpdate, "history": report.TODO_RemovedHistory}
+	if hint := removed[args[0]]; hint != "" {
+		fmt.Fprintln(x.err, hint)
+		return 2
+	}
+	if len(args) == 2 && (args[1] == "--help" || args[1] == "-h") {
+		helps := map[string]string{"list": report.TODO_HelpList, "why": report.TODO_HelpWhy, "fix": report.TODO_HelpFix, "remove": report.TODO_HelpRemove, "upgrade": report.TODO_HelpUpgrade, "undo": report.TODO_HelpUndo}
+		if help := helps[args[0]]; help != "" {
+			fmt.Fprint(x.out, help)
+			return 0
+		}
 	}
 	if args[0] != "--help" && args[0] != "-h" && args[0] != "--version" {
 		records, err := x.engine.History()
@@ -40,7 +52,7 @@ func runCLI(args []string, cfg scan.Config, x execution) int {
 				return 1
 			}
 		}
-		if args[0] == "doctor" || args[0] == "clean" {
+		if args[0] == "doctor" || args[0] == "fix" {
 			cfg.RepairedPaths = map[string]bool{}
 		}
 		for _, record := range records {
@@ -55,8 +67,6 @@ func runCLI(args []string, cfg scan.Config, x execution) int {
 		}
 	}
 	switch args[0] {
-	case "clean":
-		return x.clean(cfg, args[1:])
 	case "outdated":
 		return x.outdated(cfg, args[1:])
 	case "upgrade":
@@ -68,13 +78,7 @@ func runCLI(args []string, cfg scan.Config, x execution) int {
 	case "undo":
 		return x.undo(cfg, args[1:])
 	case "fix":
-		if !slices.Contains(args[1:], "--plan") {
-			if len(args) > 2 || len(args) == 2 && args[1] != "--yes" {
-				return x.usage()
-			}
-			x.yes = len(args) == 2
-			return x.fix(cfg)
-		}
+		return x.fixCommand(cfg, args[1:])
 	case "remove":
 		return x.remove(cfg, args[1:])
 	}

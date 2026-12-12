@@ -43,8 +43,8 @@ func TestCLI(t *testing.T) {
 	}{
 		{nil, 2}, {[]string{"fix"}, 2}, {[]string{"why"}, 2}, {[]string{"why", "x;exit"}, 2}, {[]string{"doctor", "--all"}, 2},
 		{[]string{"list", "--unknown"}, 2}, {[]string{"--version"}, 0}, {[]string{"--help"}, 0},
-		{[]string{"why", "node", "--all"}, 0}, {[]string{"doctor", "--verbose"}, 0}, {[]string{"fix", "--plan", "--verbose"}, 0}, {[]string{"list", "--verbose"}, 2},
-		{[]string{"list", "--json"}, 0}, {[]string{"why", "node", "--trace-shell", "--json"}, 0}, {[]string{"fix", "--plan", "node"}, 0},
+		{[]string{"why", "node", "--all"}, 1}, {[]string{"doctor", "--verbose"}, 0}, {[]string{"fix", "--plan", "--verbose"}, 0}, {[]string{"list", "--verbose"}, 2},
+		{[]string{"list", "--json"}, 0}, {[]string{"why", "node", "--trace-shell", "--json"}, 1}, {[]string{"fix", "--plan", "node"}, 0},
 	} {
 		var out, errout bytes.Buffer
 		cfg := scan.Config{FS: emptyFS{}, Runner: emptyRunner{}, Home: "/fixture"}
@@ -61,7 +61,7 @@ func TestOutputFailure(t *testing.T) {
 }
 func TestWhyMultipleCopiesExits10(t *testing.T) {
 	r := model.Report{ScanStatus: "complete", Tools: []model.Tool{{Copies: []model.Copy{{UnitID: "one", Level: "active"}, {UnitID: "two", Level: "in-use"}}}}}
-	if got := exitCode(r, "why"); got != 10 {
+	if got := exitCode(r, "why"); got != 0 {
 		t.Fatal(got)
 	}
 	r.ScanStatus = "partial"
@@ -77,7 +77,7 @@ func TestExitPrecedence(t *testing.T) {
 	}{
 		{model.Report{ScanStatus: "partial", Findings: []model.Finding{{Kind: "path-duplicate"}}}, "doctor", 11},
 		{model.Report{ScanStatus: "complete", Findings: []model.Finding{{Kind: "path-duplicate"}}}, "doctor", 10},
-		{model.Report{ScanStatus: "complete", Tools: []model.Tool{{Copies: []model.Copy{{Level: "review"}}}}}, "why", 10},
+		{model.Report{ScanStatus: "complete", Tools: []model.Tool{{Copies: []model.Copy{{Level: "review"}}}}}, "why", 0},
 		{model.Report{ScanStatus: "complete", Tools: []model.Tool{{Copies: []model.Copy{{Level: "protected"}}}}}, "why", 0},
 		{model.Report{ScanStatus: "complete", Findings: []model.Finding{{Kind: "path-duplicate"}}}, "list", 0},
 	} {
@@ -88,7 +88,7 @@ func TestExitPrecedence(t *testing.T) {
 }
 
 func TestProfileUsesStderrAndPreservesJSON(t *testing.T) {
-	t.Setenv("MUSTER_PROFILE", "1")
+	t.Setenv("BEAVER_PROFILE", "1")
 	var out, errout bytes.Buffer
 	cfg := scan.Config{FS: emptyFS{}, Runner: emptyRunner{}, Home: "/fixture"}
 	if code := execute([]string{"list", "--json"}, &out, &errout, cfg); code != 0 {
@@ -109,11 +109,11 @@ func TestWhyAliasesDoNotCountAsDuplicates(t *testing.T) {
 func TestProfileStaysOnStderrForEveryCommand(t *testing.T) {
 	for _, args := range [][]string{{"why", "node"}, {"list"}, {"doctor"}, {"fix", "--plan"}, {"why", "node", "--json"}, {"list", "--json"}, {"doctor", "--json"}, {"fix", "--plan", "--json"}} {
 		t.Run(strings.Join(args, "_"), func(t *testing.T) {
-			t.Setenv("MUSTER_PROFILE", "1")
+			t.Setenv("BEAVER_PROFILE", "1")
 			var stdout, stderr bytes.Buffer
 			injectedCalled := false
 			cfg := scan.Config{FS: emptyFS{}, Runner: emptyRunner{}, Home: "/fixture", Profile: func(string, time.Duration) { injectedCalled = true; stdout.WriteString("profile leak") }}
-			if code := execute(args, &stdout, &stderr, cfg); code != 0 {
+			if code := execute(args, &stdout, &stderr, cfg); code != 0 && !(args[0] == "why" && code == 1) {
 				t.Fatal(code)
 			}
 			if injectedCalled || strings.Contains(stdout.String(), "profile ") || !strings.Contains(stderr.String(), "profile stage=") {
@@ -126,7 +126,7 @@ func TestProfileStaysOnStderrForEveryCommand(t *testing.T) {
 	}
 }
 func TestProfileDisabledByDefault(t *testing.T) {
-	t.Setenv("MUSTER_PROFILE", "")
+	t.Setenv("BEAVER_PROFILE", "")
 	var out, errout bytes.Buffer
 	cfg := scan.Config{FS: emptyFS{}, Runner: emptyRunner{}, Home: "/fixture"}
 	execute([]string{"list"}, &out, &errout, cfg)
@@ -142,7 +142,7 @@ func TestNeedsMigration(t *testing.T) {
 	}{
 		{[]string{"list"}, false}, {[]string{"history"}, false}, {[]string{"clean", "--plan"}, false},
 		{[]string{"fix", "--plan"}, false}, {[]string{"upgrade", "--plan"}, false},
-		{[]string{"fix"}, true}, {[]string{"clean"}, true}, {[]string{"undo"}, true},
+		{[]string{"fix"}, true}, {[]string{"clean"}, false}, {[]string{"undo"}, true},
 		{[]string{"upgrade", "--apply"}, true}, {[]string{"remove", "--help"}, false},
 	} {
 		if got := needsMigration(tc.args); got != tc.want {

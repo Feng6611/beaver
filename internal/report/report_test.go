@@ -68,7 +68,7 @@ func TestBroadViewsMatchAcrossEncodings(t *testing.T) {
 		if e := json.Unmarshal(b.Bytes(), &got); e != nil {
 			t.Fatal(e)
 		}
-		if len(got.Tools) != 1 || got.Tools[0].Name != "multiple" {
+		if command == "doctor" && (len(got.Tools) != 1 || got.Tools[0].Name != "multiple") || command == "list" && len(got.Tools) != 3 {
 			t.Fatal(got.Tools)
 		}
 	}

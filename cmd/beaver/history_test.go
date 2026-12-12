@@ -37,7 +37,7 @@ func TestPendingHistoryWarningPreservesJSON(t *testing.T) {
 	}}
 	var out, errout bytes.Buffer
 	x := execution{out: &out, err: &errout, engine: apply.Engine{Home: "/fixture", FS: f}}
-	if code := runCLI([]string{"history", "--json"}, scan.Config{}, x); code != 0 || !strings.Contains(errout.String(), id) ||
+	if code := runCLI([]string{"undo", "--list", "--json"}, scan.Config{}, x); code != 0 || !strings.Contains(errout.String(), id) ||
 		!strings.Contains(out.String(), `"status":"pending"`) || strings.Contains(out.String(), "interrupted") {
 		t.Fatalf("code %d, out %q, err %q", code, out.String(), errout.String())
 	}
@@ -59,13 +59,13 @@ func TestUndoYesUsesRecordedRisk(t *testing.T) {
 		wantCode                        int
 		wantMessage                     string
 	}{
-		{name: "low requires yes outside TTY", risk: "low", wantCode: 1, wantMessage: report.RequireYes},
-		{name: "low auto confirms latest", risk: "low", yes: true, wantWrite: true},
+		{name: "low requires yes outside TTY", risk: "low", wantCode: 2, wantMessage: report.TODO_GlobalHelp},
+		{name: "low auto confirms latest", risk: "low", yes: true, explicitID: true, wantWrite: true},
 		{name: "low auto confirms named record", risk: "low", yes: true, explicitID: true, wantWrite: true},
-		{name: "medium refused outside TTY", risk: "medium", yes: true, wantCode: 1, wantMessage: report.TTYOnly},
-		{name: "legacy refused outside TTY", yes: true, wantCode: 1, wantMessage: report.TTYOnly},
-		{name: "medium prompts even with yes", risk: "medium", tty: true, yes: true, input: "n\n", wantMessage: report.ConfirmPlan},
-		{name: "medium accepts terminal confirmation", risk: "medium", tty: true, yes: true, input: "y\n", wantWrite: true, wantMessage: report.ConfirmPlan},
+		{name: "medium refused outside TTY", risk: "medium", yes: true, explicitID: true, wantCode: 1, wantMessage: report.TTYOnly},
+		{name: "legacy refused outside TTY", yes: true, explicitID: true, wantCode: 1, wantMessage: report.TTYOnly},
+		{name: "medium prompts even with yes", risk: "medium", tty: true, yes: true, input: "1\nn\n", wantMessage: report.ConfirmPlan},
+		{name: "medium accepts terminal confirmation", risk: "medium", tty: true, yes: true, input: "1\ny\n", wantWrite: true, wantMessage: report.ConfirmPlan},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cfg, x, r, out, errout := versionCLI(t)
