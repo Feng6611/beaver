@@ -226,3 +226,8 @@ verified PATH-repair state with doctor and hides Apple cryptex paths.
 Bulk removal history lists successful actions; failed actions remain in the append-only journal for recovery and diagnostics.
 
 Major upgrades are marked high risk. The upgrade card does not define a --force flag, so an interactive major upgrade requires explicit selection and terminal confirmation; non-terminal major upgrades are never executed.
+
+The Homebrew formula is a standalone Ruby template, so its required `desc`
+metadata repeats the `TODO_FormulaDescription` draft from messages.go. A tap
+loads the formula before it downloads the Go source and cannot read that
+constant at formula-evaluation time.
