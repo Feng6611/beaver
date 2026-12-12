@@ -158,7 +158,10 @@ func (x execution) fixPlanner(cfg scan.Config, only map[string]bool, target stri
 			if a.Action == "trash-path" && only["links"] && (target == "" || filepath.Base(a.Path) == target) {
 				actions = append(actions, a)
 			}
-			if a.Action == "rc-disable-line" && only["path"] && target == "" {
+		}
+		if only["path"] && target == "" {
+			for _, a := range rcPlanner(cfg, "")(r, m) {
+				a.Command = fmt.Sprintf("%s %s:%d", a.Action, report.ActionCommand([]string{a.Path}), a.Edit.Line)
 				actions = append(actions, a)
 			}
 		}
