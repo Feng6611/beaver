@@ -105,6 +105,25 @@ func execute(args []string, out, errout io.Writer, cfg scan.Config) int {
 	if cmd == "list" {
 		r.Findings = nil
 		r.PathRestartPending = nil
+		if source == "" && !all {
+			selected := map[string]bool{}
+			for i := range r.Tools {
+				t := &r.Tools[i]
+				t.Copies = slices.DeleteFunc(t.Copies, func(c model.Copy) bool { return c.Channel == "system" || c.Level == "protected" })
+				active := false
+				for _, c := range t.Copies {
+					selected[c.UnitID] = true
+					if c.ID == t.ActiveCopyID {
+						active = true
+					}
+				}
+				if !active {
+					t.ActiveCopyID = ""
+				}
+			}
+			r.Tools = slices.DeleteFunc(r.Tools, func(t model.Tool) bool { return len(t.Copies) == 0 })
+			r.Units = slices.DeleteFunc(r.Units, func(u model.InstallUnit) bool { return !selected[u.ID] })
+		}
 		if source != "" {
 			selected := map[string]bool{}
 			r.SourceCounts = map[string]int{}

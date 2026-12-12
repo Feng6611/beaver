@@ -244,3 +244,32 @@ func TestBeaverProfileForConsolidatedFixPlanGoesToStderr(t *testing.T) {
 		t.Fatalf("code=%d out=%s err=%s", code, out, errout)
 	}
 }
+
+func TestListHidesSystemByDefaultButRetainsSourceCounts(t *testing.T) {
+	for _, tc := range []struct {
+		args   []string
+		system bool
+	}{{[]string{"list", "--json"}, false}, {[]string{"list", "--all", "--json"}, true}, {[]string{"list", "--source", "system", "--json"}, true}} {
+		cfg, x, _, out, errout := versionCLI(t)
+		cfg.Path = "/fixture/bin:/usr/bin"
+		tree := cfg.FS.(versionFixtureFS).tree
+		tree["fixture/bin/user-tool"] = &fstest.MapFile{Mode: 0755}
+		tree["usr/bin/system-tool"] = &fstest.MapFile{Mode: 0755}
+		if code := runCLI(tc.args, cfg, x); code != 0 {
+			t.Fatalf("%v code=%d err=%s", tc.args, code, errout)
+		}
+		var r model.Report
+		if err := json.Unmarshal(out.Bytes(), &r); err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, tool := range r.Tools {
+			if tool.Name == "system-tool" {
+				found = true
+			}
+		}
+		if found != tc.system || r.SourceCounts["system"] == 0 {
+			t.Fatalf("%v found=%v counts=%v", tc.args, found, r.SourceCounts)
+		}
+	}
+}
