@@ -238,6 +238,12 @@ func sortedCopies(t model.Tool) []model.Copy {
 	out := append([]model.Copy(nil), t.Copies...)
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]
+		if a.OnPath != b.OnPath {
+			return a.OnPath
+		}
+		if a.OnPath && a.PathIndex != b.PathIndex {
+			return a.PathIndex < b.PathIndex
+		}
 		if (a.Resolution == "active") != (b.Resolution == "active") {
 			return a.Resolution == "active"
 		}

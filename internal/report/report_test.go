@@ -106,3 +106,18 @@ func TestBroadReportOnlyIncludesRelevantUnits(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestWhyOutputFollowsPATHOrder(t *testing.T) {
+	r := model.Report{Tools: []model.Tool{{Name: "tool", Copies: []model.Copy{
+		{Path: "/z/tool", OnPath: true, PathIndex: 0, Resolution: "active"},
+		{Path: "/y/tool", OnPath: true, PathIndex: 1, Resolution: "shadowed"},
+		{Path: "/a/tool", OnPath: true, PathIndex: 2, Resolution: "shadowed"},
+	}}}}
+	var out bytes.Buffer
+	if err := Write(&out, r, "why", true, false); err != nil {
+		t.Fatal(err)
+	}
+	if !(strings.Index(out.String(), "/z/tool") < strings.Index(out.String(), "/y/tool") && strings.Index(out.String(), "/y/tool") < strings.Index(out.String(), "/a/tool")) {
+		t.Fatal(out.String())
+	}
+}

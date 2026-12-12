@@ -5,10 +5,10 @@ list                                                                            
 
   node  5 copies
   ● ~/.nvm/versions/node/v22/bin/node                 22.1          nvm         active       running
-  ◆ /Applications/Example.app/Contents/MacOS/node     20            app-bundle  app-bundled
   ○ ~/.nvm/versions/node/very-long-version-directory-with-emoji-猫-and-more-path-components/bin/node  18.1          nvm         removable
-  · ~/unlinked/bin/node                               unknown       manual      untouched
   ○ /usr/local/bin/node                               20.5          pkg         review
+  ◆ /Applications/Example.app/Contents/MacOS/node     20            app-bundle  app-bundled
+  · ~/unlinked/bin/node                               unknown       manual      untouched
 
   solo
   ◆ /usr/bin/solo                                     unknown       system      protected
