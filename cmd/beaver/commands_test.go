@@ -236,3 +236,11 @@ func TestFixRCShellVerificationFailureRollsBackAndReturnsOne(t *testing.T) {
 		t.Fatalf("rollback=%q err=%v probes=%d output=%s", after, err, probe.calls, errout)
 	}
 }
+
+func TestBeaverProfileForConsolidatedFixPlanGoesToStderr(t *testing.T) {
+	t.Setenv("BEAVER_PROFILE", "1")
+	cfg, x, _, out, errout := versionCLI(t)
+	if code := runCLI([]string{"fix", "--plan", "--json"}, cfg, x); code != 0 || !json.Valid(out.Bytes()) || !strings.Contains(errout.String(), "profile stage=") {
+		t.Fatalf("code=%d out=%s err=%s", code, out, errout)
+	}
+}

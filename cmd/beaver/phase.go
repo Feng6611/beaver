@@ -4,10 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Feng6611/beaver/internal/apply"
 	"github.com/Feng6611/beaver/internal/model"
@@ -53,6 +55,10 @@ func runCLI(args []string, cfg scan.Config, x execution) int {
 			return 0
 		}
 		return x.usage()
+	}
+	cfg.Profile = nil
+	if os.Getenv("BEAVER_PROFILE") == "1" {
+		cfg.Profile = func(stage string, d time.Duration) { report.WriteProfile(x.err, stage, d) }
 	}
 	if args[0] != "--help" && args[0] != "-h" && args[0] != "--version" {
 		records, err := x.engine.History()
