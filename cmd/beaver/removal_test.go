@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
 	"io/fs"
 	"strings"
@@ -83,6 +84,39 @@ func TestCaskRemovalMatchesPreview(t *testing.T) {
 			if code := runCLI([]string{"remove", "claude", "--unit", "brew-cask:claude-code", "--yes"}, cfg, x); (code != 0) != !tc.allowed ||
 				(len(runner.writes) == 1) != tc.allowed || strings.Contains(out.String()+errout.String(), report.CaskInstaller) == tc.allowed {
 				t.Fatalf("remove code %d, writes %v\n%s\n%s", code, runner.writes, out, errout)
+			}
+		})
+	}
+}
+
+func TestRemoveHighRiskRequiresForceAndExactUnitConfirmation(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		tty, force bool
+		input      string
+		want       int
+	}{
+		{"nonTTY", false, false, "", 2}, {"TTYMissingForce", true, false, "", 2}, {"TTYWrongUnit", true, true, "y\nwrong\n", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg, x, runner, out, errout := versionCLI(t)
+			f := caskFixtureFS{cfg.FS.(versionFixtureFS)}
+			cfg.FS, x.engine.FS = f, f
+			cfg.Runner = removalFixtureRunner{artifacts: `[{"binary":["claude"]}]`}
+			cfg.Path = "/opt/homebrew/bin"
+			f.tree["opt/homebrew/bin/claude"] = &fstest.MapFile{Mode: 0755}
+			f.tree[strings.TrimPrefix(caskBinary, "/")] = &fstest.MapFile{Mode: 0755}
+			f.tree[caskMetadata+"2.1.274/20260926/Casks/claude-code.json"] = &fstest.MapFile{Data: []byte(`{}`)}
+			f.tree[caskMetadata+"INSTALL_RECEIPT.json"] = &fstest.MapFile{Data: []byte(`{"uninstall_flight_blocks":false,"uninstall_artifacts":[{"binary":["claude"]}]}`)}
+			x.tty = tc.tty
+			x.in = bufio.NewReader(strings.NewReader(tc.input))
+			args := []string{"remove", "claude", "--unit", "brew-cask:claude-code", "--yes"}
+			if tc.force {
+				args = append(args, "--force")
+			}
+			code := runCLI(args, cfg, x)
+			if code != tc.want || len(runner.writes) != 0 {
+				t.Fatalf("code=%d writes=%v out=%s err=%s", code, runner.writes, out, errout)
 			}
 		})
 	}
