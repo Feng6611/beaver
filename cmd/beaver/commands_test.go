@@ -75,3 +75,19 @@ func TestFixNonTTYYesSkipsPATHAndReturnsPartial(t *testing.T) {
 		t.Fatalf("code=%d writes=%v err=%s", code, runner.writes, errout)
 	}
 }
+
+func TestFixOnlyFlagCombinationsAndInvalidValues(t *testing.T) {
+	for _, only := range []string{"links", "path", "units", "links,path", "links,units", "path,units", "links,path,units"} {
+		cfg, x, _, out, errout := versionCLI(t)
+		code := runCLI([]string{"fix", "--plan", "--only", only, "--json"}, cfg, x)
+		if code != 0 || !json.Valid(out.Bytes()) {
+			t.Fatalf("%s code=%d out=%s err=%s", only, code, out, errout)
+		}
+	}
+	for _, only := range []string{"", "links,bad", "links,links"} {
+		cfg, x, _, _, _ := versionCLI(t)
+		if code := runCLI([]string{"fix", "--plan", "--only", only}, cfg, x); code != 2 {
+			t.Fatalf("%q code=%d", only, code)
+		}
+	}
+}
