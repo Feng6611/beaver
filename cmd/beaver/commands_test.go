@@ -226,12 +226,13 @@ func TestFixRCShellVerificationFailureRollsBackAndReturnsOne(t *testing.T) {
 	cfg.FS.(versionFixtureFS).tree["fixture/.zshrc"] = &fstest.MapFile{Data: bytes.Clone(original), Mode: 0644}
 	x.tty = true
 	x.in = bufio.NewReader(strings.NewReader("y\n"))
-	x.engine.Reader = &failingFixProbe{}
+	probe := &failingFixProbe{}
+	x.engine.Reader = probe
 	if code := runCLI([]string{"fix", "--only", "path"}, cfg, x); code != 1 || len(runner.writes) != 0 {
 		t.Fatalf("code=%d writes=%v err=%s", code, runner.writes, errout)
 	}
 	after, err := cfg.FS.ReadFile("/fixture/.zshrc")
-	if err != nil || !bytes.Equal(original, after) {
-		t.Fatalf("rollback=%q err=%v", after, err)
+	if err != nil || !bytes.Equal(original, after) || probe.calls != 2 || !strings.Contains(errout.String(), report.RCRolledBack) {
+		t.Fatalf("rollback=%q err=%v probes=%d output=%s", after, err, probe.calls, errout)
 	}
 }
