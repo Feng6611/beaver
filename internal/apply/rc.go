@@ -150,7 +150,30 @@ func (e Engine) rcRestore(a model.Action) (func() error, error) {
 	if err != nil || info.Mode()&(fs.ModeSetuid|fs.ModeSetgid|fs.ModeSticky) != 0 {
 		return nil, ErrChanged
 	}
-	return func() error { return e.FS.Replace(a.Path, current, restored, info.Mode()) }, nil
+	return func() error {
+		before, err := e.probe(a.ActiveNames)
+		if err != nil {
+			return err
+		}
+		if err := e.FS.Replace(a.Path, current, restored, info.Mode()); err != nil {
+			return err
+		}
+		after, err := e.probe(a.ActiveNames)
+		valid := err == nil && before.resolution == after.resolution
+		for dir := range before.dirs {
+			valid = valid && after.dirs[dir]
+		}
+		if valid {
+			return nil
+		}
+		if err := e.rcPath(a.Path); err != nil {
+			return fmt.Errorf(messages.RCRollbackFailed, a.Undo.BackupPath, err)
+		}
+		if err := e.FS.Replace(a.Path, restored, current, info.Mode()); err != nil {
+			return fmt.Errorf(messages.RCRollbackFailed, a.Undo.BackupPath, err)
+		}
+		return errors.New(messages.RCRolledBack)
+	}, nil
 }
 
 func restoreLine(current []byte, undo model.Undo) ([]byte, error) {

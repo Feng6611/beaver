@@ -143,11 +143,11 @@ func (x execution) undo(cfg scan.Config, args []string) int {
 	regenerate := func(_ model.Action) (model.Action, model.Managers, error) {
 		r := model.Report{}
 		m := model.Managers{}
-		if record.Undo.Action == "restore-unit" {
+		if record.Undo.Action == "restore-unit" || record.Undo.Action == "restore-rc" {
 			r = scan.Scan(cfg)
 			m = scan.Managers(cfg, r)
 			argv := record.Undo.Argv
-			if apply.Allowed(record.Undo.Action, argv, m) && filepath.Base(argv[0]) == "brew" {
+			if record.Undo.Action == "restore-unit" && apply.Allowed(record.Undo.Action, argv, m) && filepath.Base(argv[0]) == "brew" {
 				origin, blocked := update.BrewOrigin(cfg, argv)
 				if blocked != "" {
 					return model.Action{}, m, errors.New(blocked)
@@ -161,7 +161,16 @@ func (x execution) undo(cfg scan.Config, args []string) int {
 		if err != nil {
 			return model.Action{}, m, err
 		}
-		return rules.UndoAction(record, evidence), m, nil
+		action := rules.UndoAction(record, evidence)
+		if record.Undo.Action == "restore-rc" {
+			for _, t := range r.Tools {
+				if t.ActiveCopyID != "" {
+					action.ActiveNames = append(action.ActiveNames, t.Name)
+				}
+			}
+			slices.Sort(action.ActiveNames)
+		}
+		return action, m, nil
 	}
 	action, _, err := regenerate(model.Action{})
 	if err != nil {

@@ -204,6 +204,7 @@ func TestUndoRestoresRCWithLaterEdits(t *testing.T) {
 			t.Fatal(err)
 		}
 		undo := rules.UndoAction(record, evidence)
+		undo.ActiveNames = a.ActiveNames
 		if (len(undo.Reasons) > 0) != later {
 			t.Fatal(undo.Reasons)
 		}
@@ -316,6 +317,7 @@ func TestUndoLegacyMarker(t *testing.T) {
 		t.Fatal(err)
 	}
 	undo := rules.UndoAction(records[0], evidence)
+	undo.ActiveNames = a.ActiveNames
 	if _, err := e.Apply(undo, nil, stable(undo, Managers{})); err != nil {
 		t.Fatal(err)
 	}
