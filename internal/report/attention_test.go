@@ -2,7 +2,7 @@ package report
 
 import (
 	"fmt"
-	"github.com/Feng6611/muster/internal/model"
+	"github.com/Feng6611/beaver/internal/model"
 	"testing"
 )
 

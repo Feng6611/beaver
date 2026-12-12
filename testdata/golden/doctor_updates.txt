@@ -13,4 +13,4 @@ doctor                                                                        5 
   Updates blocked
     ! example-tool  untrusted tap
 
-  Next:  muster fix --plan  ·  muster why <cmd>
+  Next:  beaver fix --plan  ·  beaver why <cmd>

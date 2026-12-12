@@ -12,11 +12,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Feng6611/muster/internal/apply"
-	"github.com/Feng6611/muster/internal/model"
-	messages "github.com/Feng6611/muster/internal/report"
-	"github.com/Feng6611/muster/internal/rules"
-	"github.com/Feng6611/muster/internal/scan"
+	"github.com/Feng6611/beaver/internal/apply"
+	"github.com/Feng6611/beaver/internal/model"
+	messages "github.com/Feng6611/beaver/internal/report"
+	"github.com/Feng6611/beaver/internal/rules"
+	"github.com/Feng6611/beaver/internal/scan"
 )
 
 type Result struct {
@@ -210,7 +210,7 @@ func Check(cfg scan.Config, engine apply.Engine, r model.Report, managers model.
 	if persist && dirty && cacheErr == nil {
 		encoded, err := json.Marshal(current)
 		if err == nil {
-			_, err = engine.Apply(model.Action{Action: "cache-outdated", Path: filepath.Join(cfg.Home, "Library", "Caches", "muster", "outdated.json"),
+			_, err = engine.Apply(model.Action{Action: "cache-outdated", Path: filepath.Join(cfg.Home, "Library", "Caches", "beaver", "outdated.json"),
 				Evidence: string(data), Data: encoded}, nil, nil)
 		}
 		if !errors.Is(err, apply.ErrChanged) { // A concurrent successful refresh won.

@@ -3,12 +3,12 @@ package main
 import (
 	"bufio"
 	"fmt"
-	"github.com/Feng6611/muster/internal/apply"
-	"github.com/Feng6611/muster/internal/model"
-	"github.com/Feng6611/muster/internal/report"
-	"github.com/Feng6611/muster/internal/rules"
-	"github.com/Feng6611/muster/internal/run"
-	"github.com/Feng6611/muster/internal/scan"
+	"github.com/Feng6611/beaver/internal/apply"
+	"github.com/Feng6611/beaver/internal/model"
+	"github.com/Feng6611/beaver/internal/report"
+	"github.com/Feng6611/beaver/internal/rules"
+	"github.com/Feng6611/beaver/internal/run"
+	"github.com/Feng6611/beaver/internal/scan"
 	"io"
 	"os"
 	"regexp"
@@ -136,9 +136,14 @@ func main() {
 		fmt.Fprintf(os.Stderr, report.RuntimeError, e)
 		os.Exit(1)
 	}
+	engine := apply.New(home)
+	if err := engine.MigrateState(); err != nil {
+		fmt.Fprintf(os.Stderr, report.RuntimeError, err)
+		os.Exit(1)
+	}
 	cfg := scan.Config{FS: scan.OSFS{}, Runner: run.OS{}, Home: home, Path: os.Getenv("PATH")}
 	x := execution{
-		in: bufio.NewReader(os.Stdin), out: os.Stdout, err: os.Stderr, engine: apply.New(home),
+		in: bufio.NewReader(os.Stdin), out: os.Stdout, err: os.Stderr, engine: engine,
 		tty: terminal(os.Stdin) && terminal(os.Stdout), argv: os.Args,
 	}
 	os.Exit(runCLI(os.Args[1:], cfg, x))

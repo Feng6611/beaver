@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	messages "github.com/Feng6611/muster/internal/report"
-	"github.com/Feng6611/muster/internal/run"
+	messages "github.com/Feng6611/beaver/internal/report"
+	"github.com/Feng6611/beaver/internal/run"
 )
 
 type Writer interface {

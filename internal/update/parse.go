@@ -7,10 +7,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Feng6611/muster/internal/model"
-	messages "github.com/Feng6611/muster/internal/report"
-	"github.com/Feng6611/muster/internal/rules"
-	"github.com/Feng6611/muster/internal/run"
+	"github.com/Feng6611/beaver/internal/model"
+	messages "github.com/Feng6611/beaver/internal/report"
+	"github.com/Feng6611/beaver/internal/rules"
+	"github.com/Feng6611/beaver/internal/run"
 )
 
 type brewOutdated struct {

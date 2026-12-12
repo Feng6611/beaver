@@ -4,7 +4,7 @@ export GOPATH := /private/tmp/muster-gopath
 
 .PHONY: build test vet
 build:
-	go build -o bin/muster ./cmd/muster
+	go build -o bin/beaver ./cmd/beaver
 test:
 	go test ./...
 vet:

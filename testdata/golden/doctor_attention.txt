@@ -7,4 +7,4 @@ doctor                                                                          
     python3.10 +4  2 units   ● system unknown           ! 1 review  ◆ 1
     · 12 more tools  (--all to expand)
 
-  Next:  muster fix --plan  ·  muster why <cmd>
+  Next:  beaver fix --plan  ·  beaver why <cmd>

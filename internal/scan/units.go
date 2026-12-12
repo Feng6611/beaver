@@ -1,8 +1,8 @@
 package scan
 
 import (
-	"github.com/Feng6611/muster/internal/model"
-	"github.com/Feng6611/muster/internal/rules"
+	"github.com/Feng6611/beaver/internal/model"
+	"github.com/Feng6611/beaver/internal/rules"
 	"path/filepath"
 	"regexp"
 	"sort"

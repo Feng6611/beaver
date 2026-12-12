@@ -2,7 +2,7 @@ package scan
 
 import (
 	"fmt"
-	messages "github.com/Feng6611/muster/internal/report"
+	messages "github.com/Feng6611/beaver/internal/report"
 	"os"
 	"strings"
 )

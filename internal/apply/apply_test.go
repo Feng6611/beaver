@@ -3,7 +3,7 @@ package apply
 import (
 	"bytes"
 	"errors"
-	messages "github.com/Feng6611/muster/internal/report"
+	messages "github.com/Feng6611/beaver/internal/report"
 	"io/fs"
 	"path/filepath"
 	"slices"
@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Feng6611/muster/internal/model"
-	"github.com/Feng6611/muster/internal/rules"
-	"github.com/Feng6611/muster/internal/run"
-	"github.com/Feng6611/muster/internal/scan"
+	"github.com/Feng6611/beaver/internal/model"
+	"github.com/Feng6611/beaver/internal/rules"
+	"github.com/Feng6611/beaver/internal/run"
+	"github.com/Feng6611/beaver/internal/scan"
 )
 
 type fakeFile struct {
@@ -287,5 +287,40 @@ func TestUndoInstallerUsesRecordedReinstall(t *testing.T) {
 		if len(calls) != 2 || !slices.Equal(calls[1], tc.restore) {
 			t.Fatal(calls)
 		}
+	}
+}
+
+func TestUndoLegacyMarker(t *testing.T) {
+	e, f, a, original := rcFixture(t, false)
+	record, err := e.Apply(a, nil, stable(a, Managers{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := e.historyPath()
+	journal, _ := f.ReadFile(path)
+	legacyJournal := bytes.ReplaceAll(journal, []byte("# beaver: disabled"), []byte("# muster: disabled"))
+	if err := f.Replace(path, journal, legacyJournal, 0600); err != nil {
+		t.Fatal(err)
+	}
+	current, _ := f.ReadFile(a.Path)
+	legacy := bytes.ReplaceAll(current, []byte("# beaver: disabled"), []byte("# muster: disabled"))
+	if err := f.Replace(a.Path, current, legacy, 0640); err != nil {
+		t.Fatal(err)
+	}
+	records, err := e.History()
+	if err != nil || len(records) != 1 || records[0].ID != record.ID {
+		t.Fatalf("%+v %v", records, err)
+	}
+	evidence, err := e.UndoEvidence(records[0], model.Report{}, Managers{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	undo := rules.UndoAction(records[0], evidence)
+	if _, err := e.Apply(undo, nil, stable(undo, Managers{})); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := f.ReadFile(a.Path)
+	if !bytes.Equal(got, original) {
+		t.Fatalf("got %q want %q", got, original)
 	}
 }

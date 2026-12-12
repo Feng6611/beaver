@@ -7,8 +7,8 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/Feng6611/muster/internal/report"
-	"github.com/Feng6611/muster/internal/run"
+	"github.com/Feng6611/beaver/internal/report"
+	"github.com/Feng6611/beaver/internal/run"
 )
 
 const caskBinary = "/opt/homebrew/Caskroom/claude-code/2.1.274/claude"

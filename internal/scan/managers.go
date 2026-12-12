@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Feng6611/muster/internal/model"
+	"github.com/Feng6611/beaver/internal/model"
 )
 
 // Managers identifies the exact executables used by phase two. The node

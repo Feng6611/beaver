@@ -154,7 +154,7 @@ mutation was used for validation.
   never grants trust. The manager uses fixed no-auto-update, no-cleanup,
   no-env-hints, no-sudo and no-dependent-repair settings. Package dependencies
   required by Homebrew remain under its normal resolver. A bare Brew upgrade
-  cannot pin a target version, so muster checks the source immediately before
+  cannot pin a target version, so beaver checks the source immediately before
   execution. [Homebrew tap trust](https://docs.brew.sh/Tap-Trust) · [Homebrew upgrade behavior](https://docs.brew.sh/Manpage)
 - **npm uses a scanned Node prefix and its npm CLI.** npm runtime components
   are managed with Node. Package writes pin an exact version, use the scoped
@@ -187,7 +187,7 @@ mutation was used for validation.
   original record as `undone`; a second independent status write is unnecessary.
   Pending records block a subsequent operation on the same unit or path and
   print an interruption notice. Cache maintenance goes through the apply
-  boundary and is outside user history. Locks serialize muster processes.
+  boundary and is outside user history. Locks serialize beaver processes.
   Other tools can still change state between the last observation and a package
   manager's own write. Trash uses macOS exclusive rename and refuses an
   occupied destination or a cross-volume move.
@@ -201,8 +201,12 @@ Substitute IDs observed in the preview.
 
 | Check | Commands and expected results |
 |---|---|
-| Read-only preview | `make build`, `bin/muster doctor`, `bin/muster fix --plan --json`. Doctor shows one Node family row when npm and npx share a runtime. The preview identifies the actual paths and argv. |
-| PATH and undo | In a disposable zsh startup file with a duplicate literal PATH export, open a new shell and run `bin/muster fix`. Approve the PATH group only. Confirm the first declaration stays, the later one is marked, active resolutions stay equal, and a `done` row appears in `bin/muster history`. Run `bin/muster undo <rc-id>` and check that the original line returns. Repeat after appending an unrelated line and confirm it remains. |
-| Managed removal | Run `bin/muster remove <cmd> --unit <shadowed-unit-id>` for a redundant Brew unit and one npm unit with a known version. The named redundant unit disappears and the active copy remains. Run `bin/muster undo <id>` after each removal. Verify Brew uses the original tap and npm restores the exact version. |
-| Terminal refusal and Trash | Pipe an input into `bin/muster remove claude --all --force --yes`. Expect refusal before uninstall. In a terminal, retry in the disposable account. Type the listed IDs and approve shared data separately. Check `~/.Trash/.claude <timestamp>`, then run `bin/muster undo <trash-id>` and verify the original directory returns. |
-| Updates and cache | Run `bin/muster outdated --json --refresh`, `bin/muster outdated --json`, `bin/muster upgrade --plan`, then `bin/muster upgrade --apply --only <patch-unit-id> --yes`. Check the cache and the exact selected version. Major entries remain unselected, untrusted taps are blocked, and the upgrade history has no undo. Run `bin/muster update` from a terminal and verify number toggles, `a`, and the confirmation screen. |
+| Read-only preview | `make build`, `bin/beaver doctor`, `bin/beaver fix --plan --json`. Doctor shows one Node family row when npm and npx share a runtime. The preview identifies the actual paths and argv. |
+| PATH and undo | In a disposable zsh startup file with a duplicate literal PATH export, open a new shell and run `bin/beaver fix`. Approve the PATH group only. Confirm the first declaration stays, the later one is marked, active resolutions stay equal, and a `done` row appears in `bin/beaver history`. Run `bin/beaver undo <rc-id>` and check that the original line returns. Repeat after appending an unrelated line and confirm it remains. |
+| Managed removal | Run `bin/beaver remove <cmd> --unit <shadowed-unit-id>` for a redundant Brew unit and one npm unit with a known version. The named redundant unit disappears and the active copy remains. Run `bin/beaver undo <id>` after each removal. Verify Brew uses the original tap and npm restores the exact version. |
+| Terminal refusal and Trash | Pipe an input into `bin/beaver remove claude --all --force --yes`. Expect refusal before uninstall. In a terminal, retry in the disposable account. Type the listed IDs and approve shared data separately. Check `~/.Trash/.claude <timestamp>`, then run `bin/beaver undo <trash-id>` and verify the original directory returns. |
+| Updates and cache | Run `bin/beaver outdated --json --refresh`, `bin/beaver outdated --json`, `bin/beaver upgrade --plan`, then `bin/beaver upgrade --apply --only <patch-unit-id> --yes`. Check the cache and the exact selected version. Major entries remain unselected, untrusted taps are blocked, and the upgrade history has no undo. Run `bin/beaver update` from a terminal and verify number toggles, `a`, and the confirmation screen. |
+
+## Beaver state migration
+
+History backup and trash paths under the legacy support directory are mapped to the new directory when read; the journal is not rewritten.

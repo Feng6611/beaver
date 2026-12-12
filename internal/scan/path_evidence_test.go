@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Feng6611/muster/internal/model"
-	"github.com/Feng6611/muster/internal/report"
+	"github.com/Feng6611/beaver/internal/model"
+	"github.com/Feng6611/beaver/internal/report"
 )
 
 func TestPathStaticLocationsAndJSONCompatibility(t *testing.T) {

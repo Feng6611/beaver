@@ -9,10 +9,10 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/Feng6611/muster/internal/apply"
-	"github.com/Feng6611/muster/internal/model"
-	"github.com/Feng6611/muster/internal/report"
-	"github.com/Feng6611/muster/internal/scan"
+	"github.com/Feng6611/beaver/internal/apply"
+	"github.com/Feng6611/beaver/internal/model"
+	"github.com/Feng6611/beaver/internal/report"
+	"github.com/Feng6611/beaver/internal/scan"
 )
 
 func TestDoctorReportsVerifiedPATHRepairUntilShellRestart(t *testing.T) {
@@ -56,7 +56,7 @@ func TestDoctorReportsVerifiedPATHRepairUntilShellRestart(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				f.tree["fixture/Library/Application Support/muster/history.jsonl"] = &fstest.MapFile{Data: journal.Bytes()}
+				f.tree["fixture/Library/Application Support/beaver/history.jsonl"] = &fstest.MapFile{Data: journal.Bytes()}
 			}
 			cfg := scan.Config{Home: "/fixture", Path: tc.path, FS: f, Runner: emptyRunner{}}
 			var out, errout bytes.Buffer

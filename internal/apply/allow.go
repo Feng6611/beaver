@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Feng6611/muster/internal/model"
+	"github.com/Feng6611/beaver/internal/model"
 )
 
 var brewName = regexp.MustCompile(`^[a-z0-9][a-z0-9_.+@-]*$`)

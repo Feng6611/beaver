@@ -9,9 +9,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Feng6611/muster/internal/model"
-	messages "github.com/Feng6611/muster/internal/report"
-	"github.com/Feng6611/muster/internal/rules"
+	"github.com/Feng6611/beaver/internal/model"
+	messages "github.com/Feng6611/beaver/internal/report"
+	"github.com/Feng6611/beaver/internal/rules"
 )
 
 func (e Engine) checkUndo(a model.Action) error {
@@ -75,7 +75,8 @@ func (e Engine) UndoEvidence(record model.HistoryEntry, r model.Report, m Manage
 		if record.Undo.BackupPath != backup || e.rcPath(path) != nil ||
 			e.checkPath(backup, false, false) != nil || rules.RCPath(record.Undo.Original, e.Home) == "" ||
 			!strings.HasSuffix(record.Undo.Marker, " :: "+record.Undo.Original) ||
-			!strings.HasPrefix(record.Undo.Marker, "# muster: disabled "+record.Time+" ") ||
+			!(strings.HasPrefix(record.Undo.Marker, "# muster: disabled "+record.Time+" ") ||
+				strings.HasPrefix(record.Undo.Marker, "# beaver: disabled "+record.Time+" ")) ||
 			strings.ContainsAny(record.Undo.Marker, "\r\n") {
 			return conflict()
 		}

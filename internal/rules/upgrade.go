@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Feng6611/muster/internal/model"
-	messages "github.com/Feng6611/muster/internal/report"
+	"github.com/Feng6611/beaver/internal/model"
+	messages "github.com/Feng6611/beaver/internal/report"
 )
 
 var stableVersion = regexp.MustCompile(`^v?([0-9]+)(?:\.([0-9]+))?(?:\.([0-9]+))?(?:_([0-9]+))?$`)

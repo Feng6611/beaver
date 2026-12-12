@@ -16,4 +16,4 @@ why node                                                                        
     /usr/local/bin  /etc/paths
 
   Not checked: app internals, virtualenvs, crontab, project scripts.
-  Next:  muster fix --plan node
+  Next:  beaver fix --plan node

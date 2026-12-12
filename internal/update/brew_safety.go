@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"slices"
 
-	messages "github.com/Feng6611/muster/internal/report"
-	"github.com/Feng6611/muster/internal/run"
-	"github.com/Feng6611/muster/internal/scan"
+	messages "github.com/Feng6611/beaver/internal/report"
+	"github.com/Feng6611/beaver/internal/run"
+	"github.com/Feng6611/beaver/internal/scan"
 )
 
 func caskArtifactsSafe(details brewInstalled) bool {

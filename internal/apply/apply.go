@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Feng6611/muster/internal/model"
-	messages "github.com/Feng6611/muster/internal/report"
-	"github.com/Feng6611/muster/internal/run"
+	"github.com/Feng6611/beaver/internal/model"
+	messages "github.com/Feng6611/beaver/internal/report"
+	"github.com/Feng6611/beaver/internal/run"
 )
 
 var ErrChanged = errors.New(messages.Revalidate)

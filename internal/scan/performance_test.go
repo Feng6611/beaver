@@ -3,7 +3,7 @@ package scan
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/Feng6611/muster/internal/run"
+	"github.com/Feng6611/beaver/internal/run"
 	"io/fs"
 	"os"
 	"path/filepath"

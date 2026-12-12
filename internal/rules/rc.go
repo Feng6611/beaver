@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Feng6611/muster/internal/model"
-	messages "github.com/Feng6611/muster/internal/report"
+	"github.com/Feng6611/beaver/internal/model"
+	messages "github.com/Feng6611/beaver/internal/report"
 )
 
 type ReadFile func(string) ([]byte, error)

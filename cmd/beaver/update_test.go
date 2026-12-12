@@ -13,12 +13,12 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/Feng6611/muster/internal/apply"
-	"github.com/Feng6611/muster/internal/model"
-	"github.com/Feng6611/muster/internal/report"
-	"github.com/Feng6611/muster/internal/run"
-	"github.com/Feng6611/muster/internal/scan"
-	"github.com/Feng6611/muster/internal/update"
+	"github.com/Feng6611/beaver/internal/apply"
+	"github.com/Feng6611/beaver/internal/model"
+	"github.com/Feng6611/beaver/internal/report"
+	"github.com/Feng6611/beaver/internal/run"
+	"github.com/Feng6611/beaver/internal/scan"
+	"github.com/Feng6611/beaver/internal/update"
 )
 
 type versionFixtureFS struct {
@@ -129,7 +129,7 @@ func TestOutdatedCacheAndRefresh(t *testing.T) {
 	if len(r.writes) != 0 {
 		t.Fatal(r.writes)
 	}
-	cached := filepath.Join(cfg.Home, "Library", "Caches", "muster", "outdated.json")
+	cached := filepath.Join(cfg.Home, "Library", "Caches", "beaver", "outdated.json")
 	if _, err := cfg.FS.Stat(cached); err != nil {
 		t.Fatal(err)
 	}

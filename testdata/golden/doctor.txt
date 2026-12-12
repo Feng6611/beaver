@@ -10,4 +10,4 @@ doctor                                                                        4 
     Locations read statically from startup files; runtime origin unverified.
     · 2 missing system paths  (--verbose to list)
 
-  Next:  muster fix --plan  ·  muster why <cmd>
+  Next:  beaver fix --plan  ·  beaver why <cmd>

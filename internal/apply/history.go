@@ -9,15 +9,44 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 
-	"github.com/Feng6611/muster/internal/model"
-	messages "github.com/Feng6611/muster/internal/report"
+	"github.com/Feng6611/beaver/internal/model"
+	messages "github.com/Feng6611/beaver/internal/report"
 )
 
 var recordID = regexp.MustCompile(`^[a-f0-9]{32}$`)
 
 func (e Engine) state() string {
-	return filepath.Join(e.Home, "Library", "Application Support", "muster")
+	return filepath.Join(e.Home, "Library", "Application Support", "beaver")
+}
+
+// MigrateState moves the legacy directory atomically without replacing an existing one.
+func (e Engine) MigrateState() error {
+	old := filepath.Join(e.Home, "Library", "Application Support", "muster")
+	if _, err := e.FS.Lstat(e.state()); err == nil {
+		return nil
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	info, err := e.FS.Lstat(old)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() || info.Mode()&fs.ModeSymlink != 0 {
+		return fs.ErrPermission
+	}
+	if err = e.checkPath(old, true, false); err != nil {
+		return err
+	}
+	err = e.FS.Move(old, e.state())
+	if errors.Is(err, fs.ErrExist) {
+		return nil
+	}
+	return err
 }
 
 func (e Engine) historyPath() string { return filepath.Join(e.state(), "history.jsonl") }
@@ -42,6 +71,12 @@ func (e Engine) History() ([]model.HistoryEntry, error) {
 		var record model.HistoryEntry
 		if json.Unmarshal(line, &record) != nil || record.Schema != 1 || !recordID.MatchString(record.ID) {
 			return nil, fmt.Errorf(messages.HistoryInvalid, i+1)
+		}
+		old := filepath.Join(e.Home, "Library", "Application Support", "muster") + string(filepath.Separator)
+		for _, path := range []*string{&record.Undo.BackupPath, &record.Undo.TrashPath} {
+			if strings.HasPrefix(*path, old) {
+				*path = filepath.Join(e.state(), strings.TrimPrefix(*path, old))
+			}
 		}
 		pos, exists := index[record.ID]
 		switch {

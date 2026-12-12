@@ -1,4 +1,4 @@
-# muster 交互与输出样式（v0.1）
+# beaver 交互与输出样式（v0.1）
 
 本文件只定**结构、层次、符号、颜色、对齐**。所有用户可见文字由 Gemini 撰写，这里用 `{key}` 占位，
 key 对应 `internal/report/messages.go` 中的条目。JSON 输出不受本文件约束。
@@ -28,7 +28,7 @@ key 对应 `internal/report/messages.go` 中的条目。JSON 输出不受本文�
 等级显示用短标签，固定宽度对齐：`{level_active}` `{level_in_use}` `{level_review}` `{level_removable}`
 `{level_protected}` `{level_app_bundled}` `{level_untouched}`。
 
-## 3. `muster why <cmd>`
+## 3. `beaver why <cmd>`
 
 ```
 {why_title} node                                     {summary_copies:4} · {summary_units:4}
@@ -48,7 +48,7 @@ key 对应 `internal/report/messages.go` 中的条目。JSON 输出不受本文�
     /usr/local/bin             /etc/paths
 
   {not_checked_line}
-  {next_step}  muster fix --plan node
+  {next_step}  beaver fix --plan node
 ```
 
 - 列：标记、路径、版本、渠道、等级、运行中（只在运行时显示 `{running}`）。
@@ -57,7 +57,7 @@ key 对应 `internal/report/messages.go` 中的条目。JSON 输出不受本文�
 - PATH 来源段只在用了 `--trace-shell` 或能静态判定时显示。
 - 末尾固定一行“没查到的地方”摘要（不是长清单），一行下一步。
 
-## 4. `muster doctor`
+## 4. `beaver doctor`
 
 ```
 {doctor_title}                                {summary_issues:N} · {summary_scanned:T}
@@ -76,14 +76,14 @@ key 对应 `internal/report/messages.go` 中的条目。JSON 输出不受本文�
   {section_updates_blocked}
     ! hipixel, codexbar    {tap_untrusted}
 
-  {next_step}  muster why node   ·   muster fix --plan
+  {next_step}  beaver why node   ·   beaver fix --plan
 ```
 
 - 按“问题类型”分段，段内一行一个工具，按严重度排序（有 `!` 的在前）。
 - 每行只给：工具名、单元数、生效的那份、可处理数、待决定数。细节交给 `why`。
 - 没有问题的段整段不显示；全部无问题时只输出一行 `{doctor_all_clear}`。
 
-## 5. `muster list`
+## 5. `beaver list`
 
 ```
 {list_title}                                   {summary_tools:T} · {summary_sources}
@@ -96,7 +96,7 @@ key 对应 `internal/report/messages.go` 中的条目。JSON 输出不受本文�
 
 `--all`：按工具字母序，每个工具一组，格式同 why 的副本行（不含证据行）。
 
-## 6. `muster fix --plan`
+## 6. `beaver fix --plan`
 
 ```
 {plan_title}                                      {plan_note_no_execution}

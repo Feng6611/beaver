@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"github.com/Feng6611/muster/internal/scan"
+	"github.com/Feng6611/beaver/internal/scan"
 )
 
 // FS owns mutation primitives. Apply checks the destination of every write.

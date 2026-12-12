@@ -11,4 +11,4 @@ doctor                                                                        6 
     ! ~/a-very-long-directory-name/…/yet-another-directory/missing  missing directory  ~/.zshrc:20
     Locations read statically from startup files; runtime origin unverified.
 
-  Next:  muster fix --plan  ·  muster why <cmd>
+  Next:  beaver fix --plan  ·  beaver why <cmd>

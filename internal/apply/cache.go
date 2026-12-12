@@ -5,11 +5,11 @@ import (
 	"io/fs"
 	"path/filepath"
 
-	"github.com/Feng6611/muster/internal/model"
+	"github.com/Feng6611/beaver/internal/model"
 )
 
 func (e Engine) cacheDir() string {
-	return filepath.Join(e.Home, "Library", "Caches", "muster")
+	return filepath.Join(e.Home, "Library", "Caches", "beaver")
 }
 
 func (e Engine) ReadUpdateCache() ([]byte, error) {

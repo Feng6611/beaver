@@ -7,12 +7,12 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/Feng6611/muster/internal/apply"
-	"github.com/Feng6611/muster/internal/model"
-	"github.com/Feng6611/muster/internal/report"
-	"github.com/Feng6611/muster/internal/rules"
-	"github.com/Feng6611/muster/internal/scan"
-	"github.com/Feng6611/muster/internal/update"
+	"github.com/Feng6611/beaver/internal/apply"
+	"github.com/Feng6611/beaver/internal/model"
+	"github.com/Feng6611/beaver/internal/report"
+	"github.com/Feng6611/beaver/internal/rules"
+	"github.com/Feng6611/beaver/internal/scan"
+	"github.com/Feng6611/beaver/internal/update"
 )
 
 func (x execution) history(args []string) int {

@@ -1,8 +1,8 @@
-# muster 文案规范
+# beaver 文案规范
 
 > 由 Gemini 撰写（2026-12-11）。所有用户可见文字以此为准；文字修改交给 Gemini，主 agent 只核对占位符与术语一致性。
 
-## A. `muster` CLI 文风指南
+## A. `beaver` CLI 文风指南
 
 1. **人称与语态：客观陈述，不用第一人称，少用祈使**
    - 事实与状态用第三人称/无主句（`first on PATH`、`no owner found`），不出现 `I`、`we`、`you`（除非在交互/错误提示中明确指代用户的手动操作，如 `choose manually`）。
@@ -33,7 +33,7 @@
 
 7. **命令提示格式：`Next:` 引导，命令原样可复制，不加多余标点**
    - 统一前缀 `Next:`，后接双空格，再接可直接复制执行的命令；多条命令之间用 `  ·  ` 分隔，命令本身不加引号、不加 `$` 提示符、末尾不加句号。
-   - 否定规则：出现 `Run \`muster why node\` to inspect.` 这类嵌在句子里的命令提示直接否决。
+   - 否定规则：出现 `Run \`beaver why node\` to inspect.` 这类嵌在句子里的命令提示直接否决。
 
 8. **术语一致性：全工具锁定同一套工程词汇**
    - 固定用词：`copy`（可执行副本）、`unit`（安装单元）、`active`（当前 PATH 生效）、`shadowed`（被遮蔽）、`off-PATH`（不在 PATH 上）、`takes with it`（连带移除）、`dry run`（仅生成计划不执行）。
@@ -54,7 +54,7 @@
 | `{level_protected}` | `LevelNames["protected"]` | `protected` | 固定短标签，系统保护路径 |
 | `{level_app_bundled}` | `LevelNames["app-bundled"]` | `app-bundled` | 固定短标签，应用内置 |
 | `{level_untouched}` | `LevelNames["untouched"]` | `untouched` | 固定短标签，plan 中明确跳过不动的项 |
-| `{why_title}` | `WhyTitle` | `why` | 简洁命令标题前缀，与 `muster why <cmd>` 呼应 |
+| `{why_title}` | `WhyTitle` | `why` | 简洁命令标题前缀，与 `beaver why <cmd>` 呼应 |
 | `{summary_copies:4}` | `SummaryCopiesSingular` / `SummaryCopiesPlural` | `%d copy` / `%d copies` | 副本总数 |
 | `{summary_units:4}` | `SummaryUnitsSingular` / `SummaryUnitsPlural` | `%d unit` / `%d units` | 安装单元总数 |
 | `{running}` | `RunningBadge` | `running` | 仅在进程运行中时显示，名词/状态短标签 |
@@ -68,7 +68,7 @@
 | `{path_origin_inherited}` | `PathOriginInherited` | `inherited` | PATH 来源无法静态归因时的中性状态词 |
 | `{not_checked_line}` | `NotCheckedLine` | `Not checked: app internals, virtualenvs, crontab, project scripts.` | 诚实划定未查边界，不制造焦虑 |
 | `{next_step}` | `NextStepPrefix` | `Next:` | 统一命令提示前缀 |
-| `{doctor_title}` | `DoctorTitle` | `doctor` | `muster doctor` 标题 |
+| `{doctor_title}` | `DoctorTitle` | `doctor` | `beaver doctor` 标题 |
 | `{summary_issues:N}` | `SummaryIssuesSingular` / `SummaryIssuesPlural` | `%d issue` / `%d issues` | 问题总数 |
 | `{summary_scanned:T}` | `SummaryScanned` | `%d scanned` | 已扫描工具数，单复同形更紧凑 |
 | `{section_duplicates}` | `SectionDuplicates` | `Multiple units` | 比 `Duplicates` 更准确，呼应 `unit` 术语 |
@@ -82,14 +82,14 @@
 | `{section_updates_blocked}` | `SectionUpdatesBlocked` | `Updates blocked` | Homebrew tap 等更新受阻区块标题 |
 | `{tap_untrusted}` | `TapUntrusted` | `untrusted tap` | 说明更新被拦的原因 |
 | `{doctor_all_clear}` | `DoctorAllClear` | `No issues found.` | 全部无问题时的单行结束语 |
-| `{list_title}` | `ListTitle` | `list` | `muster list` 标题 |
+| `{list_title}` | `ListTitle` | `list` | `beaver list` 标题 |
 | `{summary_tools:T}` | `SummaryToolsSingular` / `SummaryToolsPlural` | `%d tool` / `%d tools` | 工具总数 |
 | `{summary_sources}` | `SummarySources` | `by source` | 右上角摘要第二段标签，与 `{summary_tools}` 搭配 |
 | `{section_multi}` | `SectionMulti` | `Multiple units` | 与 `doctor` 保持同一术语 |
 | `{section_sources}` | `SectionSources` | `Sources` | 来源统计区块标题 |
 | `{ch_manual}` | `ChannelManual` | `manual` | 无包管理归属的手工/散装可执行文件 |
 | `{ch_system}` | `ChannelSystem` | `system` | 系统自带路径 |
-| `{plan_title}` | `PlanTitle` | `fix --plan` | `muster fix --plan` 标题 |
+| `{plan_title}` | `PlanTitle` | `fix --plan` | `beaver fix --plan` 标题 |
 | `{plan_note_no_execution}` | `PlanNoteNoExecution` | `dry run — nothing changed` | 明确告知只出计划不执行，降低心理负担 |
 | `{group_can_do}` | `GroupCanDo` | `Safe to remove` | 第一组：可直接复制执行的移除命令 |
 | `{reversible}` | `ReversibleBadge` | `reversible` | 标注可通过包管理器重装恢复，增强信任 |

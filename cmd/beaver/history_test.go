@@ -10,11 +10,11 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/Feng6611/muster/internal/apply"
-	"github.com/Feng6611/muster/internal/model"
-	"github.com/Feng6611/muster/internal/report"
-	"github.com/Feng6611/muster/internal/run"
-	"github.com/Feng6611/muster/internal/scan"
+	"github.com/Feng6611/beaver/internal/apply"
+	"github.com/Feng6611/beaver/internal/model"
+	"github.com/Feng6611/beaver/internal/report"
+	"github.com/Feng6611/beaver/internal/run"
+	"github.com/Feng6611/beaver/internal/scan"
 )
 
 type historyFixture struct {
@@ -33,7 +33,7 @@ func (f historyFixture) EvalSymlinks(path string) (string, error) { return path,
 func TestPendingHistoryWarningPreservesJSON(t *testing.T) {
 	const id = "12345678901234567890123456789012"
 	f := historyFixture{tree: fstest.MapFS{
-		"fixture/Library/Application Support/muster/history.jsonl": {Data: []byte(`{"schema":1,"id":"` + id + `","action":"uninstall-unit","status":"pending"}` + "\n")},
+		"fixture/Library/Application Support/beaver/history.jsonl": {Data: []byte(`{"schema":1,"id":"` + id + `","action":"uninstall-unit","status":"pending"}` + "\n")},
 	}}
 	var out, errout bytes.Buffer
 	x := execution{out: &out, err: &errout, engine: apply.Engine{Home: "/fixture", FS: f}}

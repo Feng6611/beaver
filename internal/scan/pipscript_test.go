@@ -3,9 +3,9 @@ package scan
 import (
 	"encoding/json"
 	"errors"
-	"github.com/Feng6611/muster/internal/model"
-	"github.com/Feng6611/muster/internal/rules"
-	"github.com/Feng6611/muster/internal/run"
+	"github.com/Feng6611/beaver/internal/model"
+	"github.com/Feng6611/beaver/internal/rules"
+	"github.com/Feng6611/beaver/internal/run"
 	"os"
 	"strings"
 	"testing"

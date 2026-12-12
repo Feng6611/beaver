@@ -2,7 +2,7 @@
 package report
 
 // Rendering templates: plain text reports.
-const ReportHeading = "muster %s (%s)\nTerminal resolution\n"
+const ReportHeading = "beaver %s (%s)\nTerminal resolution\n"
 const ToolHeading = "\n%s%s %d units\n"
 const ToolActiveSuffix = " (active: %s)"
 const CopyRow = "  %s %s  %s  %s  running=%t  %s [%s]\n"
@@ -95,8 +95,8 @@ const BrewUsesSource = "brew uses "
 const BrewDependentDetail = "installed formula dependency"
 
 // CLI help, version and runtime errors.
-const Help = "muster v0.1.0 — read-only tool provenance\nUsage:\n  muster list [--all] [--json]\n  muster why <cmd> [--json] [--trace-shell]\n  muster doctor [--json]\n  muster fix --plan [<cmd>] [--json]\n  muster --version | --help\nExit codes: 0 ok, 1 error, 2 usage, 10 findings, 11 partial.\nDefault scans never run scanned binaries or shell startup files.\n--trace-shell runs login shell startup files in a clean environment.\n"
-const Version = "muster 0.1.0"
+const Help = "beaver v0.1.0 — read-only tool provenance\nUsage:\n  beaver list [--all] [--json]\n  beaver why <cmd> [--json] [--trace-shell]\n  beaver doctor [--json]\n  beaver fix --plan [<cmd>] [--json]\n  beaver --version | --help\nExit codes: 0 ok, 1 error, 2 usage, 10 findings, 11 partial.\nDefault scans never run scanned binaries or shell startup files.\n--trace-shell runs login shell startup files in a clean environment.\n"
+const Version = "beaver 0.1.0"
 
 // LevelNames is used only for display; JSON keeps the original enum.
 var LevelNames = map[string]string{
@@ -242,8 +242,8 @@ const (
 	BrewDependents          = "required by"
 	SystemMissingPathsCount = "%d missing system paths"
 	PathNotCurrentSession   = "login shell only"
-	NextPlanCommand         = "muster fix --plan %s"
-	NextDoctorCommands      = "muster fix --plan  ·  muster why <cmd>"
+	NextPlanCommand         = "beaver fix --plan %s"
+	NextDoctorCommands      = "beaver fix --plan  ·  beaver why <cmd>"
 	ReasonSoleProvider      = "sole provider of %s"
 )
 
@@ -252,11 +252,11 @@ const (
 	WriteRejected        = "Write action rejected; nothing changed: %s."
 	StateUnsafe          = "Path outside allowed write boundary, left untouched: %s."
 	HistoryInvalid       = "Malformed history record at line %d; no changes made."
-	PendingHistory       = "Previous execution interrupted: %s (%s).  Next:  muster history"
+	PendingHistory       = "Previous execution interrupted: %s (%s).  Next:  beaver history"
 	Revalidate           = "System state changed since plan; nothing applied."
 	ManagerFailed        = "%s failed: %w"
 	ExecutionPlan        = "Execution plan"
-	ConfirmPlan          = "Apply listed changes (reversible items can use muster undo)? [y/N] "
+	ConfirmPlan          = "Apply listed changes (reversible items can use beaver undo)? [y/N] "
 	ConfirmUnit          = "Type %s to confirm this action (see reversibility above): "
 	TTYOnly              = "Interactive terminal required to confirm this action; nothing changed."
 	RequireYes           = "Non-interactive run needs --yes to confirm; nothing changed."
@@ -266,21 +266,21 @@ const (
 	ExecutionSummary     = "%d done · %d failed · %d skipped\n"
 	Irreversible         = "irreversible"
 	NoActions            = "No actions to apply; nothing changed."
-	UndoNext             = "Next:  muster undo %s\n"
+	UndoNext             = "Next:  beaver undo %s\n"
 	BrewReinstall        = "Homebrew may reinstall a different version. Original: %s."
-	UsagePhaseTwo        = "Usage:\n  muster list [--all] [--json]\n  muster why <cmd> [--json] [--trace-shell]\n  muster doctor [--json]\n  muster fix --plan [<cmd>] [--json]\n  muster fix [--yes]\n  muster remove <cmd> [--unit <id> | --all] [--force] [--yes]\n  " + OutdatedUsage + "\n  muster upgrade --plan | --apply [--only <name>...] [--yes]\n  muster update\n  muster history [--json]\n  " + UndoUsage + "\n  muster --version | --help\nExit codes: 0 ok, 1 error, 2 usage, 10 findings, 11 partial.\n"
+	UsagePhaseTwo        = "Usage:\n  beaver list [--all] [--json]\n  beaver why <cmd> [--json] [--trace-shell]\n  beaver doctor [--json]\n  beaver fix --plan [<cmd>] [--json]\n  beaver fix [--yes]\n  beaver remove <cmd> [--unit <id> | --all] [--force] [--yes]\n  " + OutdatedUsage + "\n  beaver upgrade --plan | --apply [--only <name>...] [--yes]\n  beaver update\n  beaver history [--json]\n  " + UndoUsage + "\n  beaver --version | --help\nExit codes: 0 ok, 1 error, 2 usage, 10 findings, 11 partial.\n"
 	IncompleteWriteScan  = "Scan incomplete; review skipped sources before applying changes."
 	ShellEditWarning     = "PATH verification runs zsh startup files before and after each edit."
 	RCUnverified         = "Could not verify startup line in a clean zsh session."
 	RCRolledBack         = "Shell verification failed; startup file restored to prior state."
 	RCRollbackFailed     = "Shell verification and restore failed; backup remains at %s: %w"
-	RCMarker             = "# muster: disabled %s %s :: %s"
+	RCMarker             = "# beaver: disabled %s %s :: %s"
 	SharedData           = "Move shared data to Trash (recoverable from Trash)? [y/N] "
-	ManualCleanup        = "Remaining references may exist.  Next:  muster why %s"
+	ManualCleanup        = "Remaining references may exist.  Next:  beaver why %s"
 	RemoveUnsupported    = "No supported uninstaller for %s (%s); unit left untouched."
 	HistoryTitle         = "Execution history"
 	HistoryEmpty         = "No execution records."
-	UndoUnavailable      = "No matching reversible record; nothing changed.  Next:  muster history"
+	UndoUnavailable      = "No matching reversible record; nothing changed.  Next:  beaver history"
 	UndoConflict         = "Current state conflicts with recorded undo; nothing changed: %s."
 	UndoLineOnly         = "Startup file changed since edit; undo restores only the marked line."
 	UpdateTitle          = "Available updates"
@@ -288,7 +288,7 @@ const (
 	NoUpdates            = "No eligible updates found."
 	UpdateSelection      = "Enter numbers to toggle, a for defaults, or Enter to continue: "
 	InvalidSelection     = "Invalid selection; enter a number from the listed entries."
-	UpdateNeedsTTY       = "Interactive update requires a terminal.  Next:  muster upgrade --plan"
+	UpdateNeedsTTY       = "Interactive update requires a terminal.  Next:  beaver upgrade --plan"
 	UnverifiedUpdate     = "Update version could not be classified."
 	UnverifiedTap        = "Homebrew tap could not be verified."
 	SelfUpdating         = "Uses its own updater."
@@ -296,8 +296,8 @@ const (
 	MasPrivileges        = "Blocked: mas may prompt for elevated privileges; update via App Store."
 	BrewPinned           = "Pinned by Homebrew."
 	UpdateInUse          = "Running, referenced, or has dependent units."
-	UpdateUnknownName    = "No matching update entry for %s; nothing changed.  Next:  muster outdated"
-	UpdateAmbiguous      = "Multiple updates match %s; nothing changed.  Next:  muster outdated"
+	UpdateUnknownName    = "No matching update entry for %s; nothing changed.  Next:  beaver outdated"
+	UpdateAmbiguous      = "Multiple updates match %s; nothing changed.  Next:  beaver outdated"
 	UpdateSourceFailed   = "Could not check updates from %s; source skipped."
 	CacheUnavailable     = "Update cache unavailable; continuing without cache: %s."
 	CaskInstaller        = "Cask installer artifacts require manual review."
@@ -308,7 +308,7 @@ const (
 
 // New outdated copy for editorial review.
 const (
-	OutdatedUsage         = "muster outdated [--all] [--json] [--refresh]"
+	OutdatedUsage         = "beaver outdated [--all] [--json] [--refresh]"
 	UpdatesEligible       = "Upgradable"
 	UpdatesMajor          = "Major updates"
 	HiddenDependencies    = "%d Homebrew dependencies folded (--all to expand)."
@@ -317,7 +317,7 @@ const (
 	NpmNodeChannel        = "%s (node %s)"
 	NvmBundledUpdates     = "Bundled updates: %s"
 	RCStaticPathEvidence  = "%s:%d (static source, runtime unverified)"
-	UndoUsage             = "muster undo [<id>] [--yes]"
+	UndoUsage             = "beaver undo [<id>] [--yes]"
 )
 
 const FixedNeedsNewShell = "fixed (new shell)"

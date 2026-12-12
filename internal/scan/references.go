@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Feng6611/muster/internal/model"
-	messages "github.com/Feng6611/muster/internal/report"
+	"github.com/Feng6611/beaver/internal/model"
+	messages "github.com/Feng6611/beaver/internal/report"
 )
 
 // Match whole paths in quoted config values, XML text, and shell words.

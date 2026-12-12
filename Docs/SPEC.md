@@ -1,6 +1,6 @@
-# muster 规格（扫描与阶段二执行）
+# beaver 规格（扫描与阶段二执行）
 
-> 暂名 muster。查清 Mac 上每个工具从哪来、装了几份、哪份在生效、删掉会连带什么。
+> 暂名 beaver。查清 Mac 上每个工具从哪来、装了几份、哪份在生效、删掉会连带什么。
 > 扫描与预览只读。`remove`、`fix`、`undo`、`update`、`upgrade --apply` 按阶段二规则执行。
 
 ## 1. 原则（不可违反）
@@ -14,8 +14,8 @@
 
 ## 2. 技术
 
-- Go（go.mod `module github.com/Feng6611/muster`，Go 1.27），**只用标准库**，单二进制 `muster`。
-- 目录：`cmd/muster/`（入口与参数）、`internal/scan/`（各来源适配器）、`internal/model/`（事实模型）、
+- Go（go.mod `module github.com/Feng6611/beaver`，Go 1.27），**只用标准库**，单二进制 `beaver`。
+- 目录：`cmd/beaver/`（入口与参数）、`internal/scan/`（各来源适配器）、`internal/model/`（事实模型）、
   `internal/rules/`（分级和动作规则）、`internal/report/`（文本与 JSON 输出）、`internal/run/`（只读命令）、
   `internal/apply/`（执行与历史）、`internal/update/`（更新查询与缓存）。
 - 所有文件系统与外部命令访问经接口注入，测试用假 HOME、假 PATH、假命令输出（`testdata/`），不依赖本机状态。
@@ -147,18 +147,18 @@ python.org Framework 版本或 MAS app。每个副本有且只有一个 `unit_id
 
 | 命令 | 行为 |
 |---|---|
-| `muster list [--all] [--json]` | 扫描全部副本（含被遮蔽、不在 PATH 上的 nvm 版本、app 内置副本），按工具聚合：每组第一行是终端生效项，其余副本折叠成一行摘要；但**正在运行、被引用、有连带、来源为 inherited** 的副本必须展开。默认只显示有多份副本的工具和全部 app/包的来源统计；`--all` 显示全部工具与完整路径 |
-| `muster why <cmd> [--json] [--no-shell-trace]` | 单个命令的全部副本与事实、PATH 来源、分级 |
-| `muster doctor [--json]` | 所有多副本工具 + PATH 发现，按 level 汇总 |
-| `muster fix --plan [<cmd>] [--json]` | 只读预览完整单元的当前计划。可执行计划含准确命令或启动文件目标 |
-| `muster fix [--yes]` | 分组确认可做的 PATH 修复和多余安装单元卸载 |
-| `muster remove <cmd> [--unit <id> \| --all] [--force] [--yes]` | 默认卸载可做组中的多余单元。单元用 `--unit` 选择。全量模式需 `--force` 并逐个输入 ID，包含合格的 active 单元。共享数据单独确认 |
-| `muster outdated [--json] [--refresh]` | 检查 Homebrew、各 nvm/pkg npm 前缀和已识别的 mas。缓存有效期为 Homebrew/mas 15 分钟，npm 6 小时 |
-| `muster upgrade --plan \| --apply [--only <name>...] [--yes]` | 预览或执行更新。默认选 patch/minor。major 需点名并在终端确认，也可用完整单元 ID 消除同名歧义 |
-| `muster update` | 在终端检查更新并按编号选择。输入 `a` 恢复默认勾选，回车生成执行清单 |
-| `muster history [--json]` | 列出历史和状态，发现 pending 时在 stderr 提示 |
-| `muster undo [<id>] [--yes]` | 确认后撤销指定记录，省略 ID 时选最近一条可撤销记录。低风险可用 `--yes`，中风险仍需终端确认 |
-| `muster --version` / `--help` | |
+| `beaver list [--all] [--json]` | 扫描全部副本（含被遮蔽、不在 PATH 上的 nvm 版本、app 内置副本），按工具聚合：每组第一行是终端生效项，其余副本折叠成一行摘要；但**正在运行、被引用、有连带、来源为 inherited** 的副本必须展开。默认只显示有多份副本的工具和全部 app/包的来源统计；`--all` 显示全部工具与完整路径 |
+| `beaver why <cmd> [--json] [--no-shell-trace]` | 单个命令的全部副本与事实、PATH 来源、分级 |
+| `beaver doctor [--json]` | 所有多副本工具 + PATH 发现，按 level 汇总 |
+| `beaver fix --plan [<cmd>] [--json]` | 只读预览完整单元的当前计划。可执行计划含准确命令或启动文件目标 |
+| `beaver fix [--yes]` | 分组确认可做的 PATH 修复和多余安装单元卸载 |
+| `beaver remove <cmd> [--unit <id> \| --all] [--force] [--yes]` | 默认卸载可做组中的多余单元。单元用 `--unit` 选择。全量模式需 `--force` 并逐个输入 ID，包含合格的 active 单元。共享数据单独确认 |
+| `beaver outdated [--json] [--refresh]` | 检查 Homebrew、各 nvm/pkg npm 前缀和已识别的 mas。缓存有效期为 Homebrew/mas 15 分钟，npm 6 小时 |
+| `beaver upgrade --plan \| --apply [--only <name>...] [--yes]` | 预览或执行更新。默认选 patch/minor。major 需点名并在终端确认，也可用完整单元 ID 消除同名歧义 |
+| `beaver update` | 在终端检查更新并按编号选择。输入 `a` 恢复默认勾选，回车生成执行清单 |
+| `beaver history [--json]` | 列出历史和状态，发现 pending 时在 stderr 提示 |
+| `beaver undo [<id>] [--yes]` | 确认后撤销指定记录，省略 ID 时选最近一条可撤销记录。低风险可用 `--yes`，中风险仍需终端确认 |
+| `beaver --version` / `--help` | |
 
 退出码：0 无问题；1 运行错误；2 用法错误；10 发现问题（doctor/why 有 review 以上的发现）；
 11 扫描不完整（partial）。
@@ -191,7 +191,7 @@ python.org Framework 版本或 MAS app。每个副本有且只有一个 `unit_id
   撤销时若文件已有改动，只恢复仍可唯一匹配的标记行。
 - `remove` 委托安装器处理包内文件。安装单元消失后可单独确认清理只引用其路径的启动行。
   `remove claude --all --force` 可单独确认把 `~/.claude` 移到当前用户废纸篓，前提是本次卸载成功且扫描中的 `claude` 单元已消失。
-- 历史文件为 `~/Library/Application Support/muster/history.jsonl`。记录原始参数、执行前版本和位置、状态、撤销描述及输出尾部。
+- 历史文件为 `~/Library/Application Support/beaver/history.jsonl`。记录原始参数、执行前版本和位置、状态、撤销描述及输出尾部。
   Homebrew 撤销重装同名、同来源的包，得到的版本可能不同。npm 撤销安装原版本。废纸篓撤销要求目标仍为空且源对象可验证。
-- 缓存位于 `~/Library/Caches/muster/outdated.json`。执行升级前重新获取目标来源的数据。网络或格式错误标为 partial。
+- 缓存位于 `~/Library/Caches/beaver/outdated.json`。执行升级前重新获取目标来源的数据。网络或格式错误标为 partial。
   nvm 版本、自更新应用、未经信任的 tap 以及未能可靠比较的版本只列出。详情及真机验证边界见 `Docs/IMPLEMENTATION.md` 和 `Docs/PHASE2.md`。
