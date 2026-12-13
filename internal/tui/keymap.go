@@ -24,7 +24,7 @@ func RenderHelpBar(t Theme, width int, items ...string) string {
 	for i, v := range items {
 		safe[i] = report.SafeText(v)
 	}
-	s := strings.Join(safe, " · ")
+	s := strings.Join(safe, "  |  ")
 	if width > 0 {
 		s = lipgloss.NewStyle().MaxWidth(width).Render(s)
 	}

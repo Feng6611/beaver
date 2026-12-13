@@ -15,7 +15,7 @@ func TestHandoffViewsAndResize(t *testing.T) {
 	h := HomeMenu{Theme: theme, Status: report.TUIScanning, Badges: [6]string{"! 14 ready"}}
 	h.SetSize(100, 30)
 	view := h.View()
-	for _, s := range []string{report.TUIMenuFixDesc, report.TUIMenuUndoDesc, "! 14 ready", report.TUIKeyMove} {
+	for _, s := range []string{report.TUIMenuFixDesc, report.TUIMenuUndoDesc, "! 14 ready", "↑↓", report.TUIKeyJump} {
 		if !strings.Contains(view, s) {
 			t.Fatalf("missing %q", s)
 		}

@@ -399,7 +399,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.list.Filtering = true
 		return a, cmd
 	case MenuSelectMsg:
-		routes := []Route{RouteFix, RouteIssues, RouteList, RouteRemove, RouteUpgrade, RouteUndo}
+		routes := []Route{RouteIssues, RouteList, RouteFix, RouteRemove, RouteUpgrade, RouteUndo}
 		if m.Index >= 0 && m.Index < len(routes) {
 			if routes[m.Index] == RouteRemove {
 				a.Options.Why.Name = ""
@@ -544,7 +544,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (a *App) updateInventory() {
 	r := a.snapshot.Report
 	a.home.Status = fmt.Sprintf(report.TUIHeaderFindings, len(r.Findings), len(r.Tools))
-	a.home.Badges[0] = report.TUIBadgeClean
+	// Badges order: [0]=Issues, [1]=Browse, [2]=Fix, [3]=Remove, [4]=Upgrade, [5]=Undo
+	a.home.Badges[2] = report.TUIBadgeClean
 	if a.Service.Config.FS != nil {
 		if fixPlan, err := a.Service.PrepareFix(context.Background(), a.snapshot, workflow.FixOptions{}); err == nil {
 			ready := 0
@@ -556,23 +557,13 @@ func (a *App) updateInventory() {
 				}
 			}
 			if ready > 0 {
-				a.home.Badges[0] = "! " + fmt.Sprintf(report.TUIBadgeReady, ready)
+				a.home.Badges[2] = "! " + fmt.Sprintf(report.TUIBadgeReady, ready)
 			}
 		}
 	} else if len(r.Findings) > 0 {
-		a.home.Badges[0] = "! " + fmt.Sprintf(report.TUIBadgeReady, len(r.Findings))
+		a.home.Badges[2] = "! " + fmt.Sprintf(report.TUIBadgeReady, len(r.Findings))
 	}
-	multi := 0
-	for _, t := range r.Tools {
-		if t.UnitCount > 1 {
-			multi++
-		}
-	}
-	a.home.Badges[1] = report.TUIBadgeClean
-	if multi > 0 {
-		a.home.Badges[1] = "! " + fmt.Sprintf(report.TUIBadgeMultiUnit, multi)
-	}
-	a.home.Badges[3] = a.home.Badges[1]
+	a.home.Badges[3] = ""
 	a.home.Badges[4] = report.TUIBadgeCheckOnline
 	a.home.Badges[5] = fmt.Sprintf(report.TUIBadgeRecords, len(a.snapshot.History))
 	if r.ScanStatus == "partial" {
@@ -697,12 +688,12 @@ func (a *App) updateInventory() {
 		a.issues.Items = append(a.issues.Items, FilterItem{ID: of, Title: of, Source: "path", Kind: "path"})
 	}
 
-	// Update Home badges & live preview with real counts
-	a.home.Badges[1] = report.TUIBadgeClean
+	// Update Home badges & live preview with real counts: [0]=Issues, [1]=Browse
+	a.home.Badges[0] = report.TUIBadgeClean
 	if len(a.issues.Items) > 0 {
-		a.home.Badges[1] = "! " + fmt.Sprintf(report.TUIBadgeMultiUnit, len(a.issues.Items))
+		a.home.Badges[0] = "! " + fmt.Sprintf(report.TUIBadgeMultiUnit, len(a.issues.Items))
 	}
-	a.home.Badges[2] = fmt.Sprintf(report.TUIBadgeSources, len(a.list.Items), len(r.SourceCounts))
+	a.home.Badges[1] = fmt.Sprintf(report.TUIBadgeSources, len(a.list.Items), len(r.SourceCounts))
 	maxPreview := min(5, len(a.issues.Items))
 	for i := 0; i < maxPreview; i++ {
 		a.home.FindingsPreview = append(a.home.FindingsPreview, a.issues.Items[i].Title)

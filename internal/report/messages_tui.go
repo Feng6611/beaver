@@ -5,6 +5,7 @@ package report
 // Home Hub header and menu items.
 const (
 	TUIAppName  = "Beaver"
+	TUIRepoURL  = "https://github.com/Feng6611/beaver"
 	TUITagline  = "Keep every command on one channel."
 	TUIScanning = "scanning…"
 
@@ -147,6 +148,7 @@ const (
 	TUIKeyTraceShell   = "t Trace shell"
 	TUIKeyRemoveUnit   = "r Remove"
 	TUIKeyFixCommand   = "f Fix safe"
-	TUIKeyOverviewDump = "d Overview"
+	TUIKeyOverviewDump = "D Overview"
+	TUIKeyJump         = "1-6 Jump"
 	TUIKeyHelp         = "? Help"
 )
