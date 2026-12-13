@@ -113,16 +113,19 @@ func (e Engine) rcEdit(a model.Action, entry *model.HistoryEntry) (func() error,
 			return nil
 		}
 		if err := e.rcPath(a.Path); err != nil {
+			entry.RollbackFailed = true
 			return fmt.Errorf(messages.RCRollbackFailed, backup, err)
 		}
 		if err := e.FS.Replace(a.Path, edited, body, info.Mode()); err != nil {
+			entry.RollbackFailed = true
 			return fmt.Errorf(messages.RCRollbackFailed, backup, err)
 		}
+		entry.RolledBack = true
 		return errors.New(messages.RCRolledBack)
 	}, nil
 }
 
-func (e Engine) rcRestore(a model.Action) (func() error, error) {
+func (e Engine) rcRestore(a model.Action, entry *model.HistoryEntry) (func() error, error) {
 	if err := e.rcPath(a.Path); err != nil {
 		return nil, err
 	}
@@ -167,11 +170,14 @@ func (e Engine) rcRestore(a model.Action) (func() error, error) {
 			return nil
 		}
 		if err := e.rcPath(a.Path); err != nil {
+			entry.RollbackFailed = true
 			return fmt.Errorf(messages.RCRollbackFailed, a.Undo.BackupPath, err)
 		}
 		if err := e.FS.Replace(a.Path, restored, current, info.Mode()); err != nil {
+			entry.RollbackFailed = true
 			return fmt.Errorf(messages.RCRollbackFailed, a.Undo.BackupPath, err)
 		}
+		entry.RolledBack = true
 		return errors.New(messages.RCRolledBack)
 	}, nil
 }

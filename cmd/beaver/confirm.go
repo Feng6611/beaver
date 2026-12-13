@@ -14,15 +14,16 @@ import (
 )
 
 type execution struct {
-	in       *bufio.Reader
-	out, err io.Writer
-	engine   apply.Engine
-	tty      bool
-	yes      bool
-	force    bool
-	explicit map[string]bool
-	argv     []string
-	stats    *executionStats
+	in          *bufio.Reader
+	out, err    io.Writer
+	engine      apply.Engine
+	tty         bool
+	yes         bool
+	force       bool
+	explicit    map[string]bool
+	argv        []string
+	stats       *executionStats
+	tuiLauncher tuiLauncher
 }
 
 type executionStats struct{ done, failed, skipped, rolledBack int }

@@ -108,7 +108,9 @@ func (e Engine) Apply(action model.Action, commandLine []string, refresh Refresh
 			entry.OutputTail = outputTail(err.Error())
 		}
 	}
-	return entry, errors.Join(err, e.append(entry))
+	journalErr := e.append(entry)
+	entry.JournalUncertain = journalErr != nil
+	return entry, errors.Join(err, journalErr)
 }
 
 func (e Engine) prepare(action model.Action, managers Managers, entry *model.HistoryEntry) (func() error, error) {
@@ -119,7 +121,7 @@ func (e Engine) prepare(action model.Action, managers Managers, entry *model.His
 		}
 	case "restore-rc":
 		if len(action.Argv) == 0 {
-			return e.rcRestore(action)
+			return e.rcRestore(action, entry)
 		}
 	case "restore-trash":
 		if len(action.Argv) == 0 {

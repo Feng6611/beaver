@@ -1,6 +1,6 @@
 # beaver
 
-macOS CLI：查清每个工具从哪来、装了几份、哪份在生效，并安全地修复和更新。Go 单二进制，只用标准库。
+macOS CLI：查清每个工具从哪来、装了几份、哪份在生效，并安全地修复和更新。Go 单二进制（交互层使用 Bubble Tea + Lipgloss，对齐 Mole）。
 
 - 规格以 `Docs/SPEC.md` 为准；Mole 的参考设计见 `Docs/MOLE_REFERENCE.md`。
 - 原则：只摆事实 + 固定规则分级；不运行被扫描的程序；“未发现引用”≠“无引用”；不用 sudo；不做磁盘清理。

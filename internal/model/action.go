@@ -32,19 +32,22 @@ type Undo struct {
 }
 
 type HistoryEntry struct {
-	Schema      int      `json:"schema"`
-	ID          string   `json:"id"`
-	Time        string   `json:"time"`
-	CommandLine []string `json:"command_line"`
-	Action      string   `json:"action"`
-	UnitID      string   `json:"unit_id"`
-	Argv        []string `json:"argv"`
-	Before      Before   `json:"before"`
-	Status      string   `json:"status"`
-	Risk        string   `json:"risk,omitempty"`
-	Undo        Undo     `json:"undo"`
-	OutputTail  string   `json:"output_tail"`
-	UndoID      string   `json:"undo_id,omitempty"`
+	RolledBack       bool     `json:"-"`
+	RollbackFailed   bool     `json:"-"`
+	JournalUncertain bool     `json:"-"`
+	Schema           int      `json:"schema"`
+	ID               string   `json:"id"`
+	Time             string   `json:"time"`
+	CommandLine      []string `json:"command_line"`
+	Action           string   `json:"action"`
+	UnitID           string   `json:"unit_id"`
+	Argv             []string `json:"argv"`
+	Before           Before   `json:"before"`
+	Status           string   `json:"status"`
+	Risk             string   `json:"risk,omitempty"`
+	Undo             Undo     `json:"undo"`
+	OutputTail       string   `json:"output_tail"`
+	UndoID           string   `json:"undo_id,omitempty"`
 }
 
 type Managers struct {

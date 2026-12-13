@@ -140,7 +140,16 @@ func (b *cappedBuffer) Write(p []byte) (int, error) {
 	}
 	return n, nil
 }
-func (OS) Run(name string, args ...string) Result {
+func (o OS) Run(name string, args ...string) Result {
+	return o.RunContext(context.Background(), name, args...)
+}
+
+// ContextRunner is optional; existing Runner implementations remain compatible.
+type ContextRunner interface {
+	RunContext(context.Context, string, ...string) Result
+}
+
+func (OS) RunContext(parent context.Context, name string, args ...string) Result {
 	n := filepath.Base(name)
 	if !allowed(n, args) {
 		return Result{Err: fmt.Errorf(messages.CommandRejected, n)}
@@ -163,14 +172,14 @@ func (OS) Run(name string, args ...string) Result {
 		n == "npm" && npmOutdated(args) && name != filepath.Join(args[1], "bin", "npm") {
 		return Result{Err: fmt.Errorf(messages.CommandRejected, n)}
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	ctx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
-	parent := os.Environ()
+	environment := os.Environ()
 	if n == "brew" || n == "npm" && npmOutdated(args) {
-		cmd.Env, _ = ManagerEnvironment(name, parent, false)
+		cmd.Env, _ = ManagerEnvironment(name, environment, false)
 	} else {
-		cmd.Env = commandEnv(n, parent)
+		cmd.Env = commandEnv(n, environment)
 	}
 	// A nil Stdin connects the child to /dev/null (os/exec contract).
 	cmd.Stdin = nil
@@ -182,7 +191,11 @@ func (OS) Run(name string, args ...string) Result {
 	if err == nil && (out.truncated || errout.truncated) {
 		err = fmt.Errorf("%s", messages.CommandOutputLimit)
 	}
-	return Result{Stdout: out.String(), Stderr: errout.String(), Err: err, ExitCode: cmd.ProcessState.ExitCode(), TimedOut: ctx.Err() == context.DeadlineExceeded}
+	exitCode := -1
+	if cmd.ProcessState != nil {
+		exitCode = cmd.ProcessState.ExitCode()
+	}
+	return Result{Stdout: out.String(), Stderr: errout.String(), Err: err, ExitCode: exitCode, TimedOut: ctx.Err() == context.DeadlineExceeded}
 }
 
 func commandEnv(name string, parent []string) []string {

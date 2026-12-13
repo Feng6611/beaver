@@ -30,6 +30,9 @@ func (x execution) fail(err error) int {
 }
 
 func runCLI(args []string, cfg scan.Config, x execution) int {
+	if handled, code := x.interactive(args, cfg); handled {
+		return code
+	}
 	if len(args) == 0 || args[0] == "--json" || args[0] == "--verbose" {
 		args = append([]string{"doctor"}, args...)
 	}
