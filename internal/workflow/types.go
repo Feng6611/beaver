@@ -20,11 +20,15 @@ type FixOptions struct {
 	Target string
 	Only   map[string]bool
 }
+type Target struct{ Name, Unit string }
 type RemoveOptions struct {
+	Targets    []Target
 	Unit       string
 	All, Force bool
 }
 type UpgradeOptions struct {
+	Targets   []Target
+	Unit      string
 	Live, All bool
 	Names     []string
 }
@@ -38,15 +42,16 @@ type WhyOptions struct {
 	All, TraceShell bool
 }
 type Snapshot struct {
-	Report    model.Report
-	Managers  model.Managers
-	History   []model.HistoryEntry
-	Usage     map[string]UsageStats
-	MASApps   []MASApp
+	Report   model.Report
+	Managers model.Managers
+	History  []model.HistoryEntry
+	Usage    map[string]UsageStats
+
 	Timestamp time.Time
 }
 type Plan struct {
 	Groups []PlanGroup
+	verify func(model.Action, string) error
 	engine apply.Engine
 	argv   []string
 	force  bool
@@ -56,18 +61,20 @@ type PlanGroup struct {
 	Rows  []PlanRow
 }
 type PlanRow struct {
-	ID                                           ActionID
-	Title, Subtitle                              string
-	Details                                      []string
-	Risk                                         string
-	Reversible, Eligible, DefaultSelected        bool
-	DisabledReason                               string
-	RequiresForce                                bool
-	RequiresTypedID, UnitID, ObservedVersionNote string
-	InspectTarget                                string
+	ID                                            ActionID
+	Title, Subtitle                               string
+	Details                                       []string
+	Risk                                          string
+	Reversible, Eligible, DefaultSelected         bool
+	DisabledReason                                string
+	RequiresForce                                 bool
+	RequiresTypedID, UnitID, ObservedVersionNote  string
+	CommandName                                   string
+	InspectTarget, Recovery                       string
+	ReadOnly, ShellEdit                           bool
 	Source, CurrentVersion, LatestVersion, Change string
-	action                                       model.Action
-	refresh                                      apply.Refresh
+	action                                        model.Action
+	refresh                                       apply.Refresh
 }
 type Approval struct {
 	Selected               []ActionID
@@ -81,6 +88,7 @@ const (
 	Revalidating     StepPhase = "revalidating"
 	Running          StepPhase = "running"
 	Done             StepPhase = "done"
+	Unverified       StepPhase = "unverified"
 	Skipped          StepPhase = "skipped"
 	Changed          StepPhase = "changed"
 	Failed           StepPhase = "failed"
@@ -96,7 +104,7 @@ type ActionResult struct {
 	Err   error
 }
 type Outcome struct {
-	Done, Failed, Skipped, RolledBack int
-	UndoID                            string
-	Results                           []ActionResult
+	Done, Failed, Skipped, RolledBack, Unverified int
+	UndoID                                        string
+	Results                                       []ActionResult
 }

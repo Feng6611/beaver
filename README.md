@@ -6,13 +6,27 @@
 
 You run `which node` and get a version you forgot you installed two years ago. You upgrade a CLI tool, open a new tab, and the old version is still running. Or you are about to set up a new Mac and want a single list of every tool currently on your machine.
 
-Beaver builds one table across Homebrew, nvm, npm globals, pip, `.pkg` installers, python.org frameworks, Mac App Store apps, and bundled app binaries. It shows every copy of a command, where it came from, which copy actually runs in your terminal, and a plan of what can be changed before touching anything.
+Beaver builds one table across Homebrew, nvm, npm globals, pip, `.pkg` installers, python.org frameworks, Mac App Store apps, and bundled app binaries. It shows discovered copies, their origins, the first match on PATH and a preview of supported changes. Shell functions and aliases can override PATH.
 
 Like a beaver clearing deadwood so water runs in one channel, Beaver clears extra `removable` install units, dead `PATH` entries, and broken links so each command resolves to one active copy. It is built as a complement to [Mole](https://github.com/tw93/Mole): Mole cleans disk space (caches, logs, app leftovers) and does not manage packages; Beaver manages tools and does no disk cleanup.
 
-Beaver is a single binary written in Go using only the standard library.
+Beaver ships as a single Go binary with a Bubble Tea terminal interface.
 
 <!-- GIF: terminal session running beaver, beaver why node, and beaver fix --plan -->
+
+## Using the terminal interface
+
+Open **Installed** to search with /, inspect with Enter, remove with R or update with U.
+For commands with multiple installations, choose a path first. For example, selecting
+tsc can target the typescript package in a specific Node installation. Unsupported
+operations show the reason. High-risk removals still require an explicit --force and
+a typed installation ID.
+
+- **PATH / INSTALLS** shows the first PATH match, a shadowed copy or an off-PATH copy. Multiple paths to the same installation count once. Details can discover additional app bundles outside the initial inventory.
+- **USED / IMPACT** shows the age of the last dated shell entry and the count of matching entries. An undated history shows only the count. Details include the shell and the number of subsequent records. Without a match, Beaver shows evidence about the displayed installation. **Needed by** counts distinct Homebrew dependents. **Shared** counts discovered commands in that installation. **Pkg history** means another command name from this installation appears in shell history, possibly under another version. **Requested** records installation intent. None of these establishes when the command was run. Unknown means insufficient evidence.
+- **Privacy and limits** — Beaver reads up to the last 2 MiB each of ~/.zsh_history, ~/.bash_history and ~/.local/share/fish/fish_history locally. Counts describe simple command names across installations. Failed commands can count, while scripts, aliases and IDE tasks may be missed. No command lines are saved by the history reader. These signals never authorize a removal.
+- **Review** — press Space in Installed to mark displayed installations, then R or U to review them together. Commands sharing an installation produce one action. Space toggles individual actions. Changing source, filter or library visibility clears marks. With no marks, R or U on a multi-install command opens the path picker. For high-risk batches, start with `beaver remove --force` and type each required ID. PATH can group repairs. Scroll through all review pages with Space before confirming. The final report lists recovery commands per reversible change. Reinstalling via Homebrew can yield a different version.
+- **Verification** — after an interactive package change Beaver checks installed metadata without running the tool. An unverified result needs inspection before retrying. The journal records manager completion independently of this follow-up check.
 
 ## Quick start
 
@@ -205,7 +219,7 @@ Pass `--only links|path|units` (comma-separated) to limit scope, or `beaver fix 
 ### Upgrades
 
 - **Original package managers**: Updates run through `brew upgrade` or `npm --prefix <prefix> install --global`.
-- **Interactive and non-TTY behavior**: `beaver upgrade --plan` prints available updates without making changes. In an interactive terminal, `beaver upgrade` lets you pick items by number (patch and minor updates are pre-selected; major updates are listed unchecked). In a non-TTY environment, `beaver upgrade --yes` applies patch and minor updates only; major updates are always skipped in non-TTY (even when named explicitly) and cause exit `11`.
+- **Interactive and non-TTY behavior**: `beaver upgrade --plan` prints available updates without making changes. The interactive list starts unchecked. Select packages with Space and review each version, location and manager command before upgrading. In a non-TTY environment, `beaver upgrade --yes` applies patch and minor updates only; major updates are always skipped in non-TTY (even when named explicitly) and cause exit `11`.
 - **Excluded items**: Beaver lists but never upgrades nvm Node versions themselves, self-updating apps (Sparkle or casks with `auto_updates`), items from untrusted Homebrew taps, or Mac App Store apps (use the App Store).
 - **Caching**: Update checks are cached for 15 minutes (Homebrew and `mas`) and 6 hours (npm). Pass `--refresh` to bypass the cache.
 

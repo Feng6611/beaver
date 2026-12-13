@@ -53,6 +53,9 @@ func (e Engine) Apply(action model.Action, commandLine []string, refresh Refresh
 	}, action.Action) {
 		return model.HistoryEntry{}, fmtRejected(action.Action)
 	}
+	if err := e.MigrateState(); err != nil {
+		return model.HistoryEntry{}, err
+	}
 	if err := e.checkPath(e.state(), true, true); err != nil {
 		return model.HistoryEntry{}, err
 	}

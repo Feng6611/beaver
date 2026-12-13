@@ -49,11 +49,18 @@ func (s Service) PrepareUndo(ctx context.Context, opts UndoOptions) (Plan, error
 			records = filtered
 		}
 	}
-	p := Plan{engine: s.Engine, argv: s.Argv, Groups: []PlanGroup{{Title: report.TUITitleUndo}}}
+	p := Plan{verify: s.verifyUnit, engine: s.Engine, argv: s.Argv, Groups: []PlanGroup{{Title: report.TUITitleUndo}}}
 	for _, record := range records {
 		record := record
 		v := PlanRow{ID: ActionID(record.ID), Title: record.Action, Subtitle: record.UnitID, UnitID: record.UnitID, Risk: "medium", Eligible: record.Status == "done" && record.Undo.Action != "", Reversible: false, action: model.Action{UndoID: record.ID}}
-		v.Details = []string{record.Undo.Action, record.Before.Path}
+		v.ReadOnly = !v.Eligible
+		v.Details = []string{record.Time + " · " + record.Status + " · " + record.ID, record.Undo.Action, record.Before.Path}
+		if len(record.Undo.Argv) > 0 {
+			v.Details = append(v.Details, report.ActionCommand(record.Undo.Argv))
+			if filepath.Base(record.Undo.Argv[0]) == "brew" {
+				v.Details = append(v.Details, "Homebrew may install a different version")
+			}
+		}
 		if !v.Eligible {
 			v.DisabledReason = report.UndoUnavailable
 		}

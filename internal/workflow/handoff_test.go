@@ -47,7 +47,7 @@ func TestFixOnlyFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(p.Groups[0].Rows) != 1 || len(p.Groups[1].Rows) != 1 || !p.Groups[0].Rows[0].DefaultSelected || p.Groups[1].Rows[0].DefaultSelected || p.Groups[1].Rows[0].Risk != "medium" {
+	if len(p.Groups[0].Rows) != 1 || len(p.Groups[1].Rows) != 1 || p.Groups[0].Rows[0].DefaultSelected || p.Groups[1].Rows[0].DefaultSelected || p.Groups[1].Rows[0].Risk != "medium" {
 		t.Fatalf("bad rows: %+v", p.Groups)
 	}
 	p, err = s.PrepareFix(context.Background(), snap, FixOptions{Only: map[string]bool{"path": true}})
@@ -71,7 +71,7 @@ func TestRemoveFixture(t *testing.T) {
 		t.Fatalf("rows %+v", p.Groups)
 	}
 	r := p.Groups[0].Rows[0]
-	if !r.Eligible || !r.RequiresForce || r.RequiresTypedID != id || !r.DefaultSelected {
+	if !r.Eligible || !r.RequiresForce || r.RequiresTypedID != id || r.DefaultSelected {
 		t.Fatalf("row %+v", r)
 	}
 	if _, err = Start(p, Approval{Selected: []ActionID{r.ID}}); err == nil {
@@ -253,7 +253,7 @@ func TestUpgradeFixture(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"patch", "minor"} {
-		if !found[name].Eligible || !found[name].DefaultSelected {
+		if !found[name].Eligible || found[name].DefaultSelected {
 			t.Fatalf("%s %+v", name, found[name])
 		}
 	}

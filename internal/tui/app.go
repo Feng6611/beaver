@@ -66,14 +66,16 @@ type App struct {
 	scanCancel                      context.CancelFunc
 	scanning                        bool
 	snapshot                        workflow.Snapshot
+	signals                         map[string]*workflow.PackageEvidence
 	hasSnapshot                     bool
 	home                            HomeMenu
 	list                            FilterList
 	issues                          FilterList
 	showDeps                        bool
 	hiddenDeps                      int
-	sortMode                        int // 0=used, 1=issues, 2=name
-	whyCursor                       int
+	sortMode                        int // name, recorded frequency, last dated entry, multiple installs
+	whyCursor, whyScroll            int
+	pendingAction                   string
 	whyReport                       model.Report
 	stage                           string
 	spinner                         Spinner
@@ -100,9 +102,13 @@ func NewApp(s workflow.Service, t Theme, route Route, options workflow.Request, 
 	a.list.Theme = t
 	a.list.Loading = true
 	a.list.EnableActions = true
+	a.list.AllowMarks = route == RouteList || route == RouteRemove
 	a.list.Query = options.List.Query
-	a.list.Header = fmt.Sprintf("%-20s %-6s %-10s | %9s | %s", report.TUIColTool, "SRC", "VERSION", "LAST USED", report.TUIColStatus)
-	a.showDeps = options.List.All
+	a.list.Header = fmt.Sprintf("%-20s %-6s %-10s | %13s | %s", report.TUIColTool, "SRC", "VERSION", "USED / IMPACT", "PATH / INSTALLS")
+	if options.List.Source == "system" {
+		a.Options.List.All = true
+	}
+	a.showDeps = options.List.All || options.List.Source != ""
 	a.issues.Theme = t
 	a.issues.Loading = true
 	a.issues.HideTabs = true
@@ -152,22 +158,37 @@ func (a *App) push(r Route) tea.Cmd {
 	a.cancelRead()
 	a.stack = append(a.stack, a.route)
 	a.route = r
+	a.list.AllowMarks = r == RouteList || r == RouteRemove
+	clear(a.list.Marked)
 	a.stage = ""
+	a.err = nil
 	a.hint = ""
-	a.whyCursor = 0
+	if r == RouteWhy {
+		a.whyCursor = 0
+		a.Options.Why.All = true
+	}
 	return a.enter()
 }
 func (a *App) pop() tea.Cmd {
 	a.cancelRead()
 	a.stage = ""
+	a.err = nil
 	a.hint = ""
+	if len(a.stack) > 0 && a.snapshot.Report.ScanStatus != "partial" {
+		a.ExitCode = 0
+	}
 	if len(a.stack) == 0 {
 		if a.scanCancel != nil {
 			a.scanCancel()
 		}
 		return tea.Quit
 	}
+	if a.route == RouteWhy {
+		a.pendingAction = ""
+		a.Options.Why.TraceShell = false
+	}
 	a.route = a.stack[len(a.stack)-1]
+	a.list.AllowMarks = a.route == RouteList || a.route == RouteRemove
 	a.stack = a.stack[:len(a.stack)-1]
 	return a.enter()
 }
@@ -206,48 +227,17 @@ func (a *App) prepare() tea.Cmd {
 		case RouteFix:
 			p, e = service.PrepareFix(ctx, snap, opts.Fix)
 		case RouteDuplicates:
-			p, e = service.PrepareFix(ctx, snap, workflow.FixOptions{Only: map[string]bool{"units": true}})
-			if e == nil {
-				// Filter out empty non-unit groups and append review multi-unit tools as inspectable rows.
-				var groups []workflow.PlanGroup
-				for _, g := range p.Groups {
-					if len(g.Rows) > 0 {
-						groups = append(groups, g)
-					}
+			group := workflow.PlanGroup{Title: "Multiple installations · Enter to inspect"}
+			for _, t := range snap.Report.Tools {
+				if t.UnitCount > 1 {
+					group.Rows = append(group.Rows, workflow.PlanRow{ID: workflow.ActionID("inspect:" + t.Name), Title: fmt.Sprintf("%s · %d installations", t.Name, t.UnitCount), InspectTarget: t.Name})
 				}
-				var reviewRows []workflow.PlanRow
-				for _, t := range snap.Report.Tools {
-					review := 0
-					for _, c := range t.Copies {
-						if c.Level == "review" {
-							review++
-						}
-					}
-					if review > 0 && t.UnitCount > 1 {
-						reviewRows = append(reviewRows, workflow.PlanRow{
-							ID:             workflow.ActionID("inspect:" + t.Name),
-							Title:          fmt.Sprintf("%-20s %d units", truncateCol(t.Name, 20), t.UnitCount),
-							DisabledReason: fmt.Sprintf(report.TUIStatusReview, review) + " · Enter to inspect",
-							InspectTarget:  t.Name,
-						})
-					}
-				}
-				if len(reviewRows) > 0 {
-					groups = append(groups, workflow.PlanGroup{Title: report.TUISectionNeedsChoice, Rows: reviewRows})
-				}
-				p.Groups = groups
+			}
+			if len(group.Rows) > 0 {
+				p.Groups = []workflow.PlanGroup{group}
 			}
 		case RoutePath:
-			p, e = service.PrepareFix(ctx, snap, workflow.FixOptions{Only: map[string]bool{"links": true, "path": true}})
-			if e == nil {
-				var groups []workflow.PlanGroup
-				for _, g := range p.Groups {
-					if len(g.Rows) > 0 {
-						groups = append(groups, g)
-					}
-				}
-				p.Groups = groups
-			}
+			p, e = service.PreparePath(ctx, snap)
 		case RouteRemove:
 			p, e = service.PrepareRemove(ctx, snap, opts.Why.Name, opts.Remove)
 		case RouteUpgrade:
@@ -267,6 +257,9 @@ func (a *App) loadWhy() tea.Cmd {
 	ctx, cancel := context.WithCancel(context.Background())
 	a.cancel = cancel
 	g := a.generation
+	a.whyReport = model.Report{}
+	a.whyScroll = 0
+	a.stage = "why-loading"
 	opts := a.Options.Why
 	snap := a.snapshot
 	svc := a.Service
@@ -283,7 +276,7 @@ func (a *App) selectedRows(ids []workflow.ActionID) []workflow.PlanRow {
 			}
 		}
 	}
-	return rows
+	return workflow.ReviewRows(rows, a.snapshot.Report)
 }
 func (a *App) review(ids []workflow.ActionID) tea.Cmd {
 	if len(ids) == 0 {
@@ -300,8 +293,16 @@ func (a *App) nextConfirm() tea.Cmd {
 	rows := a.selectedRows(a.approval.Selected)
 	for _, r := range rows {
 		if r.RequiresForce && !a.Force {
-			a.hint = fmt.Sprintf(report.TUIForceRequiredHint, report.SafeText(a.Options.Why.Name), report.SafeText(r.UnitID))
+			name := r.CommandName
+			if name == "" {
+				name = a.Options.Why.Name
+			}
+			a.hint = fmt.Sprintf(report.TUIForceRequiredHint, report.ActionCommand([]string{name}), report.ActionCommand([]string{r.UnitID}))
+			if len(rows) > 1 {
+				a.hint = "For batch removal, run beaver remove --force and mark the commands again."
+			}
 			a.ExitCode = 2
+			a.stage = "force-required"
 			return nil
 		}
 		if r.RequiresTypedID != "" && a.approval.TypedUnitIDs[r.ID] != r.RequiresTypedID {
@@ -347,17 +348,23 @@ func (a *App) finish() tea.Cmd {
 	a.progress.Outcome = o
 	a.progress.Finished = true
 	a.Transcript = fmt.Sprintf(report.TUISummaryCounts, o.Done, o.Failed, o.Skipped, o.RolledBack)
-	if o.UndoID != "" {
-		id := o.UndoID
-		if len(id) > 8 {
-			id = id[:8]
+	if o.Unverified > 0 {
+		a.Transcript += fmt.Sprintf(" · %d unverified", o.Unverified)
+	}
+	for _, res := range o.Results {
+		line := string(res.ID) + " · " + string(res.Phase)
+		if res.Err != nil {
+			line += " · " + res.Err.Error()
 		}
-		a.Transcript += "\n" + fmt.Sprintf(report.TUIUndoCommandHint, report.SafeText(id))
+		if (res.Phase == workflow.Done || res.Phase == workflow.Unverified) && res.Entry.Undo.Action != "" {
+			line += " · " + fmt.Sprintf(report.TUIUndoCommandHint, res.Entry.ID)
+		}
+		a.Transcript += "\n" + report.SafeText(line)
 	}
 	switch {
 	case a.Interrupted:
 		a.ExitCode = 130
-	case o.Skipped > 0 || o.Done > 0 && (o.Failed > 0 || o.RolledBack > 0):
+	case o.Unverified > 0 || o.Skipped > 0 || o.Done > 0 && (o.Failed > 0 || o.RolledBack > 0):
 		a.ExitCode = 11
 	case o.Failed > 0 || o.RolledBack > 0:
 		a.ExitCode = 1
@@ -373,7 +380,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.home.SetSize(m.Width, m.Height)
 		a.list.SetSize(m.Width, max(1, m.Height-1))
 		a.issues.SetSize(m.Width, max(1, m.Height-1))
-		a.checklist.SetSize(m.Width, max(1, m.Height-1))
+		a.checklist.SetSize(m.Width, max(1, m.Height-2))
 		a.confirm.SetSize(m.Width, m.Height)
 		a.high.SetSize(m.Width, m.Height)
 		a.progress.SetSize(m.Width, m.Height)
@@ -389,6 +396,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a, nil
 		}
 		a.snapshot = m.snapshot
+		a.signals = workflow.PackageSignals(a.snapshot.Report, a.snapshot.Usage)
 		a.hasSnapshot = true
 		if m.snapshot.Report.ScanStatus == "partial" {
 			a.ExitCode = 11
@@ -407,22 +415,41 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		a.plan = m.plan
 		a.checklist = NewChecklist(a.Theme, m.plan)
-		a.checklist.SetSize(a.width, a.height)
+		a.checklist.Single = a.route == RouteUndo
+		// Carry explicit Installed marks through package deduplication. A fresh
+		// checklist has no selection, and disabled rows can never be approved.
+		if (a.route == RouteRemove && len(a.Options.Remove.Targets) > 0) || (a.route == RouteUpgrade && len(a.Options.Upgrade.Targets) > 0) {
+			for _, r := range a.checklist.rows() {
+				if r.Eligible {
+					a.checklist.Selected[r.ID] = true
+				}
+			}
+		}
+		if a.height > 0 {
+			a.checklist.SetSize(a.width, max(1, a.height-2))
+		}
 		a.stage = "checklist"
-		if a.route == RouteRemove && a.Options.Remove.Unit != "" || a.route == RouteUndo && a.Options.Undo.ID != "" {
+		if (a.route == RouteRemove && a.Options.Remove.Unit != "") || (a.route == RouteUndo && a.Options.Undo.ID != "") {
 			rows := a.checklist.rows()
 			if len(rows) > 0 && rows[0].Eligible {
 				return a, a.review([]workflow.ActionID{rows[0].ID})
 			}
 			a.ExitCode = 1
-			a.hint = report.UndoUnavailable
+			if a.route == RouteUndo {
+				a.hint = report.UndoUnavailable
+			}
 		}
 		return a, nil
 	case whyMsg:
 		if m.generation == a.generation {
 			a.cancel = nil
 			a.err = m.err
+			a.stage = ""
 			a.whyReport = m.report
+			a.Options.Why.TraceShell = false
+			if len(m.report.Tools) == 0 || a.whyCursor >= len(m.report.Tools[0].Copies) {
+				a.whyCursor = 0
+			}
 		}
 		return a, nil
 	case runStepMsg:
@@ -457,7 +484,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		routes := []Route{RouteList, RouteUpgrade, RouteDuplicates, RoutePath}
 		if m.Index >= 0 && m.Index < len(routes) {
 			if routes[m.Index] == RouteUpgrade {
-				a.Options.Upgrade.Names = nil
+				a.Options.Upgrade = workflow.UpgradeOptions{Live: true}
 			}
 			return a, a.push(routes[m.Index])
 		}
@@ -467,20 +494,39 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.stage = ""
 		return a, a.push(RouteWhy)
 	case ItemActionMsg:
+		if len(m.Targets) > 0 {
+			clear(a.list.Marked)
+			if m.Action == "update" {
+				a.Options.Upgrade = workflow.UpgradeOptions{Live: true, Targets: m.Targets}
+				return a, a.push(RouteUpgrade)
+			}
+			a.Options.Why.Name = m.Targets[0].Name
+			a.Options.Remove = workflow.RemoveOptions{Targets: m.Targets, Force: a.Force}
+			return a, a.push(RouteRemove)
+		}
+		if m.Item.UnitID == "" {
+			return a, nil
+		}
+		if m.Item.MultiCopy {
+			a.Options.Why.Name = m.Item.ID
+			a.Options.Why.All = true
+			a.pendingAction = m.Action
+			return a, a.push(RouteWhy)
+		}
 		switch m.Action {
 		case "remove":
 			a.Options.Why.Name = m.Item.ID
-			a.Options.Remove.Unit = ""
+			a.Options.Remove = workflow.RemoveOptions{Unit: m.Item.UnitID}
 			return a, a.push(RouteRemove)
 		case "update":
-			a.Options.Upgrade.Names = []string{m.Item.ID}
-			a.Options.Upgrade.Live = true
+			a.Options.Upgrade = workflow.UpgradeOptions{Live: true, Unit: m.Item.UnitID}
 			return a, a.push(RouteUpgrade)
 		}
 		return a, nil
 	case ListToggleMsg:
 		switch m.Kind {
 		case "deps":
+			clear(a.list.Marked)
 			a.showDeps = !a.showDeps
 			a.rebuildInstalledList()
 		case "sort":
@@ -502,6 +548,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a, a.push(RouteWhy)
 		case RouteWhy:
 			a.Options.Why.Name = m.Item.ID
+			a.Options.Why.All = true
+			a.whyCursor = 0
 			return a, a.loadWhy()
 		case RouteRemove:
 			a.Options.Why.Name = m.Item.ID
@@ -545,7 +593,27 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return a, tea.Quit
 	}
-	if a.writing {
+	if a.writing || a.stage == "progress" {
+		return a, nil
+	}
+	if a.stage == "force-required" {
+		if Match(msg, "esc", "left") {
+			a.stage = "checklist"
+			a.hint = ""
+		}
+		if Match(msg, "q") {
+			return a, tea.Quit
+		}
+		return a, nil
+	}
+	if a.stage == "trace-confirm" {
+		if Match(msg, "enter") && !a.traceTooSmall() {
+			a.Options.Why.TraceShell = true
+			return a, a.loadWhy()
+		}
+		if Match(msg, "esc", "q") {
+			a.stage = ""
+		}
 		return a, nil
 	}
 	if a.stage == "high" {
@@ -565,23 +633,14 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if Match(msg, "esc", "left") && !filtering {
 		return a, a.pop()
 	}
-	if a.stage == "progress" && a.progress.Finished {
-		if Match(msg, "u", "U") && a.progress.Outcome.UndoID != "" {
-			a.Options.Undo.ID = a.progress.Outcome.UndoID
-			a.stage = ""
-			return a, a.push(RouteUndo)
-		}
+	if a.err != nil || a.stage == "loading" || a.stage == "why-loading" {
+		return a, nil
 	}
 	if a.stage == "checklist" {
-		if a.route == RouteUndo && Match(msg, " ", "space") {
-			rows := a.checklist.rows()
-			if a.checklist.Cursor < len(rows) {
-				id := rows[a.checklist.Cursor].ID
-				selected := a.checklist.Selected[id]
-				clear(a.checklist.Selected)
-				a.checklist.Selected[id] = selected
-			}
+		if a.checklist.tooSmall() {
+			return a, nil
 		}
+		a.hint = ""
 		return a, a.checklist.Update(msg)
 	}
 	switch a.route {
@@ -604,339 +663,143 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.whyCursor = 0
 			return a, a.loadWhy()
 		}
+
 		if Match(msg, "t") {
-			a.Options.Why.TraceShell = !a.Options.Why.TraceShell
-			return a, a.loadWhy()
+
+			a.stage = "trace-confirm"
+			return a, nil
 		}
-		if Match(msg, "up", "k") && a.whyCursor > 0 {
-			a.whyCursor--
-		}
-		if Match(msg, "down", "j") && len(a.whyReport.Tools) > 0 && a.whyCursor+1 < len(a.whyReport.Tools[0].Copies) {
-			a.whyCursor++
-		}
-		if Match(msg, "f") {
-			a.Options.Fix.Target = a.Options.Why.Name
-			return a, a.push(RouteFix)
-		}
-		if Match(msg, "r") && len(a.whyReport.Tools) > 0 && a.whyCursor < len(a.whyReport.Tools[0].Copies) {
-			c := a.whyReport.Tools[0].Copies[a.whyCursor]
-			if c.Level != "protected" {
-				a.Options.Remove.Unit = c.UnitID
-				return a, a.push(RouteRemove)
-			}
-		}
+		return a, a.whyKey(msg)
 	}
 	return a, nil
 }
 func (a *App) updateInventory() {
 	r := a.snapshot.Report
-	a.home.Status = fmt.Sprintf(report.TUIHeaderFindings, len(r.Findings), len(r.Tools))
-	// Badges order: [0]=Installed, [1]=Update, [2]=Duplicates, [3]=PATH
-	a.home.Badges[1] = report.TUIBadgeCheckOnline
-	if r.ScanStatus == "partial" {
-		a.home.Status = report.TUIBadgePartial
-	}
 	a.list.Loading = false
 	a.issues.Loading = false
-	a.issues.Items = nil
-	a.home.FindingsPreview = nil
-
-	type issueEntry struct {
-		item     FilterItem
-		priority int
-		name     string
-	}
-	var issueRows []issueEntry
-
-	for _, t := range r.Tools {
-		var primary *model.Copy
-		removable, review := 0, 0
-		for i := range t.Copies {
-			c := &t.Copies[i]
-			if c.Level == "removable" {
-				removable++
-			} else if c.Level == "review" {
-				review++
-			}
-			if !a.Options.List.All && (c.Level == "protected" || c.Channel == "system" || strings.HasPrefix(c.Path, "/sbin/") || strings.HasPrefix(c.Path, "/usr/sbin/")) {
-				continue
-			}
-			if primary == nil || (c.ID != "" && c.ID == t.ActiveCopyID) {
-				primary = c
-			}
-		}
-		if primary == nil {
-			continue
-		}
-		source := sourceTab(primary.Channel)
-		version := "—"
-		if primary.Version != nil && *primary.Version != "" {
-			version = *primary.Version
-		}
-		status := SymActive + " active"
-		prio := 3
-		if removable > 0 {
-			status = SymRemovable + " " + fmt.Sprintf(report.TUIStatusRemovable, removable)
-			prio = 0
-		} else if review > 0 {
-			status = SymReview + " " + fmt.Sprintf(report.TUIStatusReview, review)
-			prio = 1
-		}
-		units := max(1, t.UnitCount)
-		verCol := truncateCol(version, 11)
-		if removable > 0 || review > 0 {
-			prefix := SymReview
-			if removable > 0 {
-				prefix = SymRemovable
-			}
-			issueText := fmt.Sprintf("%s %-20s %d units  ·  %s %s  ·  %s", prefix, truncateCol(t.Name, 20), units, source, verCol, status)
-			issueRows = append(issueRows, issueEntry{
-				item:     FilterItem{ID: t.Name, Title: issueText, Source: source, Kind: "tool"},
-				priority: prio,
-				name:     strings.ToLower(t.Name),
-			})
-		}
-	}
-	sort.Slice(issueRows, func(i, j int) bool {
-		if issueRows[i].priority != issueRows[j].priority {
-			return issueRows[i].priority < issueRows[j].priority
-		}
-		return issueRows[i].name < issueRows[j].name
-	})
-	for _, ir := range issueRows {
-		a.issues.Items = append(a.issues.Items, ir.item)
-	}
 	a.rebuildInstalledList()
-	// Group broken-link / PATH findings into issues list
-	linkGroups := map[string]int{}
-	var otherFindings []string
-	for _, f := range r.Findings {
-		if f.Kind == "broken-link" || f.Kind == "dangling-symlink" {
-			key := f.Owner
-			if key == "" {
-				key = f.Path
+	a.home.FindingsPreview = nil
+	duplicates := 0
+	for _, t := range r.Tools {
+		if t.UnitCount > 1 {
+			duplicates++
+			if len(a.home.FindingsPreview) < 4 {
+				a.home.FindingsPreview = append(a.home.FindingsPreview, fmt.Sprintf("%s · %d installations", t.Name, t.UnitCount))
 			}
-			if key != "" {
-				linkGroups[key]++
-			}
-		} else if f.Path != "" {
-			otherFindings = append(otherFindings, fmt.Sprintf("%s %-38s  %s", SymReview, truncateCol(f.Path, 38), f.Kind))
 		}
 	}
-	linkKeys := make([]string, 0, len(linkGroups))
-	for k := range linkGroups {
-		linkKeys = append(linkKeys, k)
+	for _, f := range r.Findings {
+		if len(a.home.FindingsPreview) >= 4 {
+			break
+		}
+		a.home.FindingsPreview = append(a.home.FindingsPreview, f.Kind+" · "+f.Path)
 	}
-	sort.Strings(linkKeys)
-	for _, k := range linkKeys {
-		label := fmt.Sprintf("%s %-42s  %d broken links", SymReview, truncateCol(k, 42), linkGroups[k])
-		a.issues.Items = append(a.issues.Items, FilterItem{ID: k, Title: label, Source: "path", Kind: "path"})
+	total := duplicates + len(r.Findings)
+	if total > len(a.home.FindingsPreview) {
+		a.home.FindingsPreview = append(a.home.FindingsPreview, fmt.Sprintf(report.TUIHomeMoreIssues, total-len(a.home.FindingsPreview)))
 	}
-	for _, of := range otherFindings {
-		a.issues.Items = append(a.issues.Items, FilterItem{ID: of, Title: of, Source: "path", Kind: "path"})
+	a.home.Badges = [4]string{fmt.Sprint(len(a.list.Items)), report.TUIBadgeCheckOnline, fmt.Sprint(duplicates), fmt.Sprint(len(r.Findings))}
+	a.home.Status = fmt.Sprintf(report.TUIHeaderSummary, len(a.list.Items), duplicates, len(r.Findings))
+	if r.ScanStatus == "partial" {
+		a.home.Status = report.TUIBadgePartial + " · " + strings.Join(r.SkippedSources, ", ")
 	}
+	for _, rec := range a.snapshot.History {
+		if rec.Status == "pending" {
+			a.home.Status += " · Pending operation (H)"
+			break
+		}
+	}
+}
 
-	pathCount := len(linkKeys) + len(otherFindings)
-	dupCount := len(issueRows)
-
-	// Update Home summary & 4 badges: [0]=Installed, [1]=Update, [2]=Duplicates, [3]=PATH
-	if r.ScanStatus != "partial" {
-		a.home.Status = fmt.Sprintf(report.TUIHeaderSummary, len(a.list.Items), dupCount, pathCount)
-	}
-	a.home.Badges[0] = fmt.Sprintf("%d", len(a.list.Items))
-	a.home.Badges[1] = report.TUIBadgeCheckOnline
-	a.home.Badges[2] = report.TUIBadgeClean
-	if dupCount > 0 {
-		a.home.Badges[2] = fmt.Sprintf("! %d", dupCount)
-	}
-	a.home.Badges[3] = report.TUIBadgeClean
-	if pathCount > 0 {
-		a.home.Badges[3] = fmt.Sprintf("! %d", pathCount)
-	}
-	maxPreview := min(5, len(a.issues.Items))
-	for i := 0; i < maxPreview; i++ {
-		a.home.FindingsPreview = append(a.home.FindingsPreview, a.issues.Items[i].Title)
-	}
-	if len(a.issues.Items) > maxPreview {
-		a.home.FindingsPreview = append(a.home.FindingsPreview, fmt.Sprintf(report.TUIHomeMoreIssues, len(a.issues.Items)-maxPreview))
+func pathState(c model.Copy, t model.Tool) string {
+	switch {
+	case c.ID != "" && c.ID == t.ActiveCopyID:
+		return "First"
+	case c.OnPath:
+		return "Shadowed"
+	default:
+		return "Off"
 	}
 }
 func (a *App) rebuildInstalledList() {
-	r := a.snapshot.Report
-	usage := a.snapshot.Usage
-	type toolRow struct {
-		item     FilterItem
-		priority int // 0=removable, 1=review, 3=normal
-		count    int
-		lastUsed time.Time
-		name     string
+	type item struct {
+		FilterItem
+		used workflow.UsageStats
 	}
-	var toolRows []toolRow
-	hiddenDeps := 0
-	seenNames := map[string]bool{}
-
-	for _, t := range r.Tools {
+	var items []item
+	a.hiddenDeps = 0
+	for _, t := range a.snapshot.Report.Tools {
 		var primary *model.Copy
-		removable, review := 0, 0
 		for i := range t.Copies {
 			c := &t.Copies[i]
-			if c.Level == "removable" {
-				removable++
-			} else if c.Level == "review" {
-				review++
-			}
 			if !a.Options.List.All && (c.Level == "protected" || c.Channel == "system" || strings.HasPrefix(c.Path, "/sbin/") || strings.HasPrefix(c.Path, "/usr/sbin/")) {
 				continue
 			}
-			if primary == nil || (c.ID != "" && c.ID == t.ActiveCopyID) {
+			if primary == nil || c.ID != "" && c.ID == t.ActiveCopyID {
 				primary = c
 			}
 		}
 		if primary == nil {
 			continue
 		}
-		isDep := strings.Contains(primary.ChannelEvidence, "installed_on_request=false")
-		u := usage[t.Name]
-		// Hide transitive brew library helpers by default unless used in shell history or has issues.
-		if !a.showDeps && isDep && u.Count == 0 && removable == 0 && review == 0 {
-			hiddenDeps++
+		u := a.snapshot.Usage[t.Name]
+		if !a.showDeps && strings.Contains(primary.ChannelEvidence, "installed_on_request=false") && u.Count == 0 && t.UnitCount <= 1 {
+			a.hiddenDeps++
 			continue
 		}
-		lastUsed := u.LastUsed
-		pathForStat := primary.RealPath
-		if pathForStat == "" {
-			pathForStat = primary.Path
+		ver := "—"
+		if primary.Version != nil {
+			ver = *primary.Version
 		}
-		if ft := workflow.FileLastUsed(pathForStat); ft.After(lastUsed) {
-			lastUsed = ft
+		status := pathState(*primary, t)
+		if t.UnitCount > 1 {
+			status += fmt.Sprintf(" · %d installs", t.UnitCount)
 		}
-		source := sourceTab(primary.Channel)
-		version := "—"
-		if primary.Version != nil && *primary.Version != "" {
-			version = *primary.Version
+		used := formatLastUsed(u.LastUsed, u.Count)
+		if u.Count == 0 {
+			used = a.signals[primary.UnitID].Label()
+			if primary.Running {
+				used = "Running"
+			}
 		}
-		status := SymActive + " active"
-		tone := "muted"
-		prio := 3
-		if removable > 0 {
-			status = fmt.Sprintf("%s %d extra", SymRemovable, removable)
-			tone = "safe"
-			prio = 0
-		} else if review > 0 {
-			status = fmt.Sprintf("%s %d review", SymReview, review)
-			tone = "warn"
-			prio = 1
-		} else if primary.Level == "app-bundled" {
-			status = SymProtected + " app"
-		}
-		units := max(1, t.UnitCount)
-		usedStr := formatLastUsed(lastUsed, u.Count)
-		rowText := fmt.Sprintf("%-20s %-6s %-10s | %9s | %s",
-			truncateCol(t.Name, 20),
-			truncateCol(source, 6),
-			truncateCol(version, 10),
-			truncateCol(usedStr, 9),
-			status,
-		)
-		seenNames[strings.ToLower(t.Name)] = true
-		toolRows = append(toolRows, toolRow{
-			item: FilterItem{
-				ID:         t.Name,
-				Title:      rowText,
-				Source:     source,
-				Kind:       "tool",
-				MultiCopy:  units > 1,
-				ColTool:    t.Name,
-				ColSrc:     source,
-				ColVer:     version,
-				ColUsed:    usedStr,
-				ColStatus:  status,
-				StatusTone: tone,
-			},
-			priority: prio,
-			count:    u.Count,
-			lastUsed: lastUsed,
-			name:     strings.ToLower(t.Name),
-		})
+		src := sourceTab(primary.Channel)
+		items = append(items, item{FilterItem: FilterItem{ID: t.Name, Title: t.Name + " " + src + " " + ver, Source: src, Kind: "tool", UnitID: primary.UnitID, MultiCopy: t.UnitCount > 1, ColTool: t.Name, ColSrc: src, ColVer: ver, ColUsed: used, ColStatus: status}, used: u})
 	}
-
-	// Include Mac App Store apps under the "mas" source tab.
-	for _, app := range a.snapshot.MASApps {
-		if seenNames[strings.ToLower(app.Name)] {
-			continue
-		}
-		usedStr := formatLastUsed(app.LastUsed, 0)
-		status := SymProtected + " App Store"
-		rowText := fmt.Sprintf("%-20s %-6s %-10s | %9s | %s",
-			truncateCol(app.Name, 20),
-			"mas",
-			truncateCol(app.Version, 10),
-			truncateCol(usedStr, 9),
-			status,
-		)
-		toolRows = append(toolRows, toolRow{
-			item: FilterItem{
-				ID:         app.Name,
-				Title:      rowText,
-				Source:     "mas",
-				Kind:       "mas",
-				ColTool:    app.Name,
-				ColSrc:     "mas",
-				ColVer:     app.Version,
-				ColUsed:    usedStr,
-				ColStatus:  status,
-				StatusTone: "muted",
-			},
-			priority: 3,
-			lastUsed: app.LastUsed,
-			name:     strings.ToLower(app.Name),
-		})
-	}
-
-	sort.Slice(toolRows, func(i, j int) bool {
+	sort.SliceStable(items, func(i, j int) bool {
+		x, y := items[i], items[j]
 		switch a.sortMode {
-		case 0: // Recent (most recently used first, like Mole Date sort)
-			if !toolRows[i].lastUsed.Equal(toolRows[j].lastUsed) {
-				return toolRows[i].lastUsed.After(toolRows[j].lastUsed)
+		case 1:
+			if x.used.Count != y.used.Count {
+				return x.used.Count > y.used.Count
 			}
-			if toolRows[i].count != toolRows[j].count {
-				return toolRows[i].count > toolRows[j].count
+		case 2:
+			if !x.used.LastUsed.Equal(y.used.LastUsed) {
+				return x.used.LastUsed.After(y.used.LastUsed)
 			}
-		case 1: // Most used (shell frequency)
-			if toolRows[i].count != toolRows[j].count {
-				return toolRows[i].count > toolRows[j].count
-			}
-			if !toolRows[i].lastUsed.Equal(toolRows[j].lastUsed) {
-				return toolRows[i].lastUsed.After(toolRows[j].lastUsed)
-			}
-		case 2: // Issues first
-			if toolRows[i].priority != toolRows[j].priority {
-				return toolRows[i].priority < toolRows[j].priority
-			}
-			if !toolRows[i].lastUsed.Equal(toolRows[j].lastUsed) {
-				return toolRows[i].lastUsed.After(toolRows[j].lastUsed)
+		case 3:
+			if x.MultiCopy != y.MultiCopy {
+				return x.MultiCopy
 			}
 		}
-		return toolRows[i].name < toolRows[j].name
+		return strings.ToLower(x.ID) < strings.ToLower(y.ID)
 	})
-	a.hiddenDeps = hiddenDeps
-	a.list.Items = make([]FilterItem, 0, len(toolRows))
-	for _, tr := range toolRows {
-		a.list.Items = append(a.list.Items, tr.item)
+	a.list.Items = nil
+	for _, v := range items {
+		a.list.Items = append(a.list.Items, v.FilterItem)
 	}
-	if a.list.Cursor >= len(a.list.Items) {
+	if a.list.Cursor >= len(a.list.visible()) {
 		a.list.Cursor = 0
 	}
 }
 
 func formatLastUsed(t time.Time, count int) string {
+	if count == 0 {
+		return "Unknown"
+	}
 	if !t.IsZero() {
-		return shortAgeAgo(time.Since(t))
+		return fmt.Sprintf("%s ×%d", strings.TrimSuffix(shortAgeAgo(time.Since(t)), " ago"), count)
 	}
-	if count > 0 {
-		return fmt.Sprintf("×%d", count)
-	}
-	return "Unknown"
+	return fmt.Sprintf("×%d", count)
 }
 
 func shortAgeAgo(d time.Duration) string {
@@ -969,9 +832,24 @@ func truncateCol(s string, maxW int) string {
 	}
 	return string(r[:maxW-1]) + "…"
 }
+func (a *App) traceTooSmall() bool {
+	return a.width > 0 && a.width < 40 || a.height > 0 && a.height <= len(wrapLines([]string{report.TraceShellWarning}, a.width))
+}
 func (a *App) View() string {
 	if a.err != nil {
-		return report.SafeText(a.err.Error())
+		return report.SafeText(a.err.Error()) + "\nEsc Back · q Quit"
+	}
+	if a.stage == "force-required" {
+		return "High-risk removal · no changes made\n" + a.hint + "\nEsc Review installation · q Quit"
+	}
+	if a.stage == "trace-confirm" {
+		if a.traceTooSmall() {
+			return "Resize to review shell trace · Esc Back"
+		}
+		return strings.Join(wrapLines([]string{report.TraceShellWarning}, a.width), "\n") + "\nEnter Run · Esc Cancel"
+	}
+	if a.stage == "why-loading" {
+		return report.TUIScanning + " " + report.SafeText(a.Options.Why.Name)
 	}
 	if a.stage == "loading" {
 		if a.route == RouteUpgrade {
@@ -987,18 +865,40 @@ func (a *App) View() string {
 		case RoutePath:
 			title = a.Theme.Primary.Render(report.TUITitlePath) + "\n"
 		case RouteUpgrade:
-			title = a.Theme.Primary.Render(report.TUITitleUpgrade) + "\n"
+			title = a.Theme.Primary.Render(report.TUITitleUpgrade) + " · Space to select\n"
+		case RouteRemove:
+			title = report.TUIMenuRemoveTitle + " · Space to select\n"
+		case RouteFix:
+			title = report.TUITitleFix + " · Space to select\n"
 		case RouteUndo:
 			title = a.Theme.Primary.Render(report.TUITitleUndo) + "\n"
 		}
-		if len(a.checklist.Groups) == 0 {
+		if len(a.checklist.allRows()) == 0 {
 			empty := report.TUINothingToFix
 			if a.route == RouteUpgrade {
-				empty = report.TUINoUpdates
+				empty = "No available updates reported for this selection."
+				if a.Options.Upgrade.Unit != "" {
+					empty += "\n" + report.SafeText(a.Options.Upgrade.Unit)
+				}
 			} else if a.route == RouteUndo {
 				empty = report.TUINoUndoRecords
 			}
-			return title + a.Theme.Safe.Render(SymRemovable+" "+empty) + "\n" + RenderHelpBar(a.Theme, a.width, report.TUIKeyBack, report.TUIKeyQuit)
+			if a.route == RouteDuplicates {
+				empty = "No multiple installations found."
+			}
+			if a.route == RoutePath {
+				empty = "No PATH findings in this scan."
+			}
+			if a.snapshot.Report.ScanStatus == "partial" && a.route != RouteUndo {
+				empty = "Partial scan · results incomplete"
+			}
+			if a.route == RouteRemove {
+				empty = "No matching installation found."
+			}
+			return title + empty + "\n" + RenderHelpBar(a.Theme, a.width, report.TUIKeyBack, report.TUIKeyQuit)
+		}
+		if a.checklist.tooSmall() {
+			return title + "Enlarge window to review · Esc Back"
 		}
 		return title + a.checklist.View() + "\n" + a.hint
 	}
@@ -1017,57 +917,19 @@ func (a *App) View() string {
 	case RouteIssues:
 		return a.Theme.Primary.Render(report.TUITitleIssues) + "\n" + a.issues.View()
 	case RouteList:
-		sortNames := []string{"recent", "freq", "issues", "name"}
+		sortNames := []string{"name", "history count", "last dated", "multiple"}
 		meta := fmt.Sprintf("  %d items · sort: %s", len(a.list.Items), sortNames[a.sortMode%4])
 		if a.hiddenDeps > 0 {
 			meta = fmt.Sprintf("  %d items (%d libs hidden) · sort: %s", len(a.list.Items), a.hiddenDeps, sortNames[a.sortMode%4])
 		}
-		return a.Theme.Primary.Render(report.TUITitleBrowse) + a.Theme.Muted.Render(meta) + "\n" + a.list.View()
+		return fit(a.Theme.Primary.Render(report.TUITitleBrowse)+a.Theme.Muted.Render(meta), a.width, 1) + "\n" + a.list.View()
 	case RouteRemove:
 		return report.TUITitleRemovePicker + "\n" + a.list.View()
 	case RouteWhy:
 		if a.Options.Why.Name == "" {
 			return report.TUITitleWhyPicker + "\n" + a.list.View()
 		}
-		var b strings.Builder
-		fmt.Fprintf(&b, report.TUITitleWhy, report.SafeText(a.Options.Why.Name))
-		b.WriteString("\n")
-		if a.Options.Why.TraceShell {
-			b.WriteString(report.TraceShellWarning + "\n")
-		}
-		if len(a.whyReport.Tools) > 0 {
-			t := a.whyReport.Tools[0]
-			for i, c := range t.Copies {
-				cursor := "  "
-				if i == a.whyCursor {
-					cursor = SymCursor + " "
-				}
-				symbol := SymOffPath
-				if c.OnPath {
-					symbol = SymShadowed
-				}
-				if c.ID == t.ActiveCopyID {
-					symbol = SymActive
-				}
-				if c.Level == "protected" {
-					symbol = SymProtected
-				}
-				version := ""
-				if c.Version != nil {
-					version = *c.Version
-				}
-				fmt.Fprintf(&b, "%s%s %s %s %s %s %s\n", cursor, symbol, report.SafeText(c.Path), report.SafeText(version), report.SafeText(c.Channel), report.SafeText(c.Level), report.SafeText(c.UnitID))
-				for _, d := range c.TakesWithIt {
-					fmt.Fprintf(&b, "%s %s\n", SymDetail, fmt.Sprintf(report.TUITakesWithIt, report.SafeText(d)))
-				}
-				for _, d := range []string{c.PathSource, c.ChannelEvidence, c.OwnerDetail} {
-					if d != "" {
-						fmt.Fprintf(&b, "%s %s\n", SymDetail, report.SafeText(d))
-					}
-				}
-			}
-		}
-		return fit(b.String(), a.width, a.height)
+		return a.whyView()
 	}
 	return report.TUIScanning
 }

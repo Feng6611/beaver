@@ -399,10 +399,10 @@ func (s *Scanner) classify(c *model.Copy) {
 			c.OwnerDetail = parts[0]
 			receipt := s.read(p[:i] + "/Cellar/" + parts[0] + "/" + parts[1] + "/INSTALL_RECEIPT.json")
 			var m struct {
-				Installed bool `json:"installed_on_request"`
+				Installed *bool `json:"installed_on_request"`
 			}
-			if json.Unmarshal([]byte(receipt), &m) == nil {
-				c.ChannelEvidence = fmt.Sprintf(messages.ReceiptEvidence, m.Installed)
+			if json.Unmarshal([]byte(receipt), &m) == nil && m.Installed != nil {
+				c.ChannelEvidence = fmt.Sprintf(messages.ReceiptEvidence, *m.Installed)
 			} else {
 				c.ChannelEvidence = messages.CellarEvidence
 			}

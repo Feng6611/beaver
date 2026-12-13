@@ -3,8 +3,10 @@ package workflow
 import (
 	"bufio"
 	"bytes"
+	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -12,9 +14,10 @@ import (
 
 // UsageStats captures read-only CLI usage frequency and recency from shell history.
 type UsageStats struct {
-	Count    int
-	LastUsed time.Time
-	LastSeq  int
+	Count        int
+	LastUsed     time.Time
+	Sources      []string
+	EntriesAfter map[string]int
 }
 
 // ReadShellUsage parses ~/.zsh_history, ~/.bash_history, and fish_history (read-only)
@@ -24,38 +27,47 @@ func ReadShellUsage(home string) map[string]UsageStats {
 	if home == "" {
 		return stats
 	}
-	seq := 0
+	source := "zsh"
+	totals := map[string]int{}
+	now := time.Now()
 	record := func(cmd string, ts time.Time) {
+		totals[source]++
 		if cmd == "" {
 			return
 		}
-		seq++
+		if ts.After(now) {
+			ts = time.Time{}
+		}
 		s := stats[cmd]
 		s.Count++
+		if s.EntriesAfter == nil {
+			s.EntriesAfter = map[string]int{}
+		}
+		s.EntriesAfter[source] = totals[source]
 		if ts.After(s.LastUsed) {
 			s.LastUsed = ts
 		}
-		if seq > s.LastSeq {
-			s.LastSeq = seq
+		if len(s.Sources) == 0 || s.Sources[len(s.Sources)-1] != source {
+			s.Sources = append(s.Sources, source)
 		}
 		stats[cmd] = s
 	}
 
 	parseZsh(filepath.Join(home, ".zsh_history"), record)
+	source = "bash"
 	parseBash(filepath.Join(home, ".bash_history"), record)
+	source = "fish"
 	parseFish(filepath.Join(home, ".local", "share", "fish", "fish_history"), record)
+	for _, u := range stats {
+		for src, pos := range u.EntriesAfter {
+			u.EntriesAfter[src] = totals[src] - pos
+		}
+	}
 	return stats
 }
 
 func parseZsh(path string, record func(string, time.Time)) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return
-	}
-	// Limit to last ~2MB to stay fast (<15ms) on huge histories.
-	if len(data) > 2*1024*1024 {
-		data = data[len(data)-2*1024*1024:]
-	}
+	data := historyTail(path)
 	sc := bufio.NewScanner(bytes.NewReader(data))
 	sc.Buffer(make([]byte, 0, 64*1024), 512*1024)
 	continued := false
@@ -83,13 +95,7 @@ func parseZsh(path string, record func(string, time.Time)) {
 }
 
 func parseBash(path string, record func(string, time.Time)) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return
-	}
-	if len(data) > 2*1024*1024 {
-		data = data[len(data)-2*1024*1024:]
-	}
+	data := historyTail(path)
 	sc := bufio.NewScanner(bytes.NewReader(data))
 	sc.Buffer(make([]byte, 0, 64*1024), 512*1024)
 	var pendingTS time.Time
@@ -107,13 +113,7 @@ func parseBash(path string, record func(string, time.Time)) {
 }
 
 func parseFish(path string, record func(string, time.Time)) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return
-	}
-	if len(data) > 2*1024*1024 {
-		data = data[len(data)-2*1024*1024:]
-	}
+	data := historyTail(path)
 	sc := bufio.NewScanner(bytes.NewReader(data))
 	sc.Buffer(make([]byte, 0, 64*1024), 512*1024)
 	var pendingCmd string
@@ -151,28 +151,55 @@ func unmetafyZsh(raw []byte) string {
 	return string(out)
 }
 
+// Read only a bounded tail. Discard the first partial line after seeking.
+func historyTail(path string) []byte {
+	const limit = 2 << 20
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return nil
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	if info.Size() > limit {
+		if _, err = f.Seek(-limit, io.SeekEnd); err != nil {
+			return nil
+		}
+	}
+	data, err := io.ReadAll(io.LimitReader(f, limit))
+	if err != nil {
+		return nil
+	}
+	if info.Size() > limit {
+		_, data, _ = bytes.Cut(data, []byte("\n"))
+	}
+	return data
+}
+
+var assignment = regexp.MustCompile("^[a-zA-Z_][a-zA-Z0-9_]*=[^[:space:]'\"\x60$]*$")
+var simpleCommand = regexp.MustCompile("^[a-zA-Z0-9_][a-zA-Z0-9_.+@-]*$")
+
+// Only count simple invocations. Avoid treating wrapper arguments or shell
+// expressions as command names. No arguments or history lines are retained.
 func extractCommand(line string) string {
-	fields := strings.Fields(line)
-	for _, f := range fields {
-		// Skip leading env assignments like FOO=bar
-		if strings.Contains(f, "=") && !strings.HasPrefix(f, "=") && !strings.HasPrefix(f, "-") {
+	for _, f := range strings.Fields(line) {
+		if assignment.MatchString(f) {
 			continue
 		}
-		// Skip wrapper commands
-		if f == "sudo" || f == "env" || f == "command" || f == "nohup" || f == "time" {
+		switch f {
+		case "sudo", "env", "command", "nohup", "time":
 			continue
 		}
-		if strings.HasPrefix(f, "-") {
-			continue
-		}
-		// Strip path prefix like ./bin/beaver or /usr/local/bin/node
-		base := filepath.Base(f)
-		// Strip trailing shell operators
-		base = strings.TrimRight(base, ";|&")
-		if base == "" || base == "." || base == ".." {
+		if strings.HasPrefix(f, "-") || strings.ContainsAny(f, "$'\"\x60") {
 			return ""
 		}
-		return base
+		base := filepath.Base(strings.TrimRight(f, ";|&"))
+		if simpleCommand.MatchString(base) {
+			return base
+		}
+		return ""
 	}
 	return ""
 }

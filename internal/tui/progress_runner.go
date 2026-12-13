@@ -30,7 +30,7 @@ func (p *ProgressRunner) Update(msg tea.Msg) tea.Cmd {
 	return nil
 }
 func (p ProgressRunner) View() string {
-	labels := map[workflow.StepPhase]string{workflow.Pending: report.TUIStatePending, workflow.Revalidating: report.TUIStateRevalidating, workflow.Running: report.TUIStateRunning, workflow.Done: report.TUIStateDone, workflow.Skipped: report.TUIStateSkipped, workflow.Changed: report.TUIStateChanged, workflow.Failed: report.TUIStateFailed, workflow.RolledBack: report.TUIStateRolledBack, workflow.RollbackFailed: report.TUIStateRollbackFailed, workflow.JournalUncertain: report.TUIStateJournalUncertain}
+	labels := map[workflow.StepPhase]string{workflow.Unverified: "unverified", workflow.Pending: report.TUIStatePending, workflow.Revalidating: report.TUIStateRevalidating, workflow.Running: report.TUIStateRunning, workflow.Done: report.TUIStateDone, workflow.Skipped: report.TUIStateSkipped, workflow.Changed: report.TUIStateChanged, workflow.Failed: report.TUIStateFailed, workflow.RolledBack: report.TUIStateRolledBack, workflow.RollbackFailed: report.TUIStateRollbackFailed, workflow.JournalUncertain: report.TUIStateJournalUncertain}
 	var b strings.Builder
 	b.WriteString(report.TUITitleExecuting + "\n")
 	for _, r := range p.Rows {

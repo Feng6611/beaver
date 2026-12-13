@@ -85,15 +85,16 @@ func (s Snapshot) Why(opts WhyOptions) (model.Report, error) {
 	return r, nil
 }
 
-// Why performs an explicit shell trace only when requested; otherwise it uses the snapshot.
+// Full details include application trees omitted from the initial inventory.
+// Shell tracing remains opt-in independently of the discovery scope.
 func (s Service) Why(ctx context.Context, snapshot Snapshot, opts WhyOptions) (model.Report, error) {
 	if err := ctx.Err(); err != nil {
 		return model.Report{}, err
 	}
-	if opts.TraceShell {
+	if opts.TraceShell || opts.All && s.Config.FS != nil && s.Config.Runner != nil {
 		cfg := s.Config
 		cfg.Why = opts.Name
-		cfg.TraceShell = true
+		cfg.TraceShell = opts.TraceShell
 		snapshot.Report = scan.Scan(cfg)
 		if err := ctx.Err(); err != nil {
 			return model.Report{}, err

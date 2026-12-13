@@ -112,7 +112,12 @@ func (r *Run) Step(ctx context.Context) (ActionResult, bool) {
 		if result.Err == nil && a.Action == "rc-disable-line" {
 			r.rcDigests[a.Path] = result.Entry.Undo.EditedHash
 		}
+		if result.Err == nil && r.plan.verify != nil && (a.Action == "upgrade-unit" || a.Action == "uninstall-unit" || a.Action == "restore-unit") {
+			result.Err = r.plan.verify(a, v.LatestVersion)
+		}
 		switch {
+		case errors.Is(result.Err, errUnverified):
+			result.Phase = Unverified
 		case result.Entry.JournalUncertain:
 			result.Phase = JournalUncertain
 		case result.Entry.RollbackFailed:
@@ -133,6 +138,8 @@ func (r *Run) Step(ctx context.Context) (ActionResult, bool) {
 		if result.Entry.Undo.Action != "" {
 			r.outcome.UndoID = result.Entry.ID
 		}
+	case Unverified:
+		r.outcome.Unverified++
 	case Changed, Skipped:
 		r.outcome.Skipped++
 	case RolledBack:

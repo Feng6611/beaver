@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"fmt"
 	"github.com/Feng6611/beaver/internal/report"
 	"github.com/Feng6611/beaver/internal/workflow"
 	tea "github.com/charmbracelet/bubbletea"
@@ -27,6 +26,9 @@ func (h *HighRiskConfirm) Update(msg tea.Msg) tea.Cmd {
 		return func() tea.Msg { return HighRiskCanceledMsg{} }
 	}
 	if Match(msg, "enter") {
+		if h.small() {
+			return nil
+		}
 		if h.Input == h.Row.RequiresTypedID && h.Input != "" {
 			id, unit := h.Row.ID, h.Input
 			return func() tea.Msg { return HighRiskConfirmedMsg{id, unit} }
@@ -48,13 +50,17 @@ func (h *HighRiskConfirm) Update(msg tea.Msg) tea.Cmd {
 	}
 	return nil
 }
+func (h HighRiskConfirm) small() bool {
+	return h.Height > 0 && h.Height < 6+len(wrapLines([]string{h.Row.RequiresTypedID}, h.Width)) || h.Width > 0 && h.Width < 44
+}
 func (h HighRiskConfirm) View() string {
+	if h.small() {
+		return "Resize to see the full installation ID · Esc Back"
+	}
 	var b strings.Builder
 	b.WriteString(h.Theme.Danger.Render(report.TUIHighRiskTitle) + "\n")
-	for _, d := range h.Row.Details {
-		b.WriteString(SymDetail + " " + report.SafeText(d) + "\n")
-	}
-	b.WriteString(fmt.Sprintf(report.TUIHighRiskPrompt, report.SafeText(h.Row.RequiresTypedID)) + "\n> " + report.SafeText(h.Input))
+
+	b.WriteString("Type full unit ID to review removal\n" + strings.Join(wrapLines([]string{h.Row.RequiresTypedID}, h.Width), "\n") + "\n> " + report.SafeText(h.Input))
 	if h.Mismatch {
 		b.WriteString("\n" + report.TUIHighRiskMismatch)
 	}

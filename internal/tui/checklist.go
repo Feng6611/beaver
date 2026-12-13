@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Feng6611/beaver/internal/report"
@@ -17,12 +18,12 @@ type Checklist struct {
 	Width, Height, Cursor int
 	Groups                []workflow.PlanGroup
 	Selected              map[workflow.ActionID]bool
-	TableMode             bool
+	TableMode, Single     bool
 	Tabs                  []string
 	ActiveTab             int
 }
 
-func selectableRow(r workflow.PlanRow) bool { return r.Eligible || r.InspectTarget != "" }
+func selectableRow(r workflow.PlanRow) bool { return r.Eligible || r.InspectTarget != "" || r.ReadOnly }
 
 func NewChecklist(t Theme, p workflow.Plan) Checklist {
 	c := Checklist{Theme: t, Groups: p.Groups, Selected: map[workflow.ActionID]bool{}}
@@ -96,6 +97,7 @@ func (c *Checklist) Update(msg tea.Msg) tea.Cmd {
 	}
 	switch {
 	case Match(msg, "tab") && len(c.Tabs) > 1:
+		clear(c.Selected)
 		c.ActiveTab = (c.ActiveTab + 1) % len(c.Tabs)
 		c.resetCursor()
 	case Match(msg, "up", "k"):
@@ -115,9 +117,13 @@ func (c *Checklist) Update(msg tea.Msg) tea.Cmd {
 	case Match(msg, " ", "space"):
 		if c.Cursor < len(rows) && rows[c.Cursor].Eligible {
 			id := rows[c.Cursor].ID
-			c.Selected[id] = !c.Selected[id]
+			selected := c.Selected[id]
+			if c.Single {
+				clear(c.Selected)
+			}
+			c.Selected[id] = !selected
 		}
-	case Match(msg, "a", "A"):
+	case !c.Single && Match(msg, "a", "A"):
 		anySelected := false
 		for _, r := range rows {
 			if r.Eligible && c.Selected[r.ID] {
@@ -133,12 +139,19 @@ func (c *Checklist) Update(msg tea.Msg) tea.Cmd {
 			}
 		}
 	case Match(msg, "enter"):
+		if c.Cursor < len(rows) && rows[c.Cursor].ReadOnly && !slices.ContainsFunc(rows, func(r workflow.PlanRow) bool { return c.Selected[r.ID] }) {
+			return nil
+		}
 		if c.Cursor < len(rows) && !rows[c.Cursor].Eligible && rows[c.Cursor].InspectTarget != "" {
 			target := rows[c.Cursor].InspectTarget
 			return func() tea.Msg { return ChecklistInspectMsg{Target: target} }
 		}
+		if c.Single && c.Cursor < len(rows) && rows[c.Cursor].Eligible && !slices.ContainsFunc(rows, func(r workflow.PlanRow) bool { return c.Selected[r.ID] }) {
+			id := rows[c.Cursor].ID
+			return func() tea.Msg { return ChecklistSubmitMsg{[]workflow.ActionID{id}} }
+		}
 		var ids []workflow.ActionID
-		for _, r := range c.allRows() {
+		for _, r := range rows {
 			if r.Eligible && c.Selected[r.ID] {
 				ids = append(ids, r.ID)
 			}
@@ -148,7 +161,11 @@ func (c *Checklist) Update(msg tea.Msg) tea.Cmd {
 	return nil
 }
 
+func (c Checklist) tooSmall() bool {
+	return (c.Width > 0 && c.Width < 44) || (c.Height > 0 && c.Height < 5) || c.TableMode && c.Height > 0 && c.Height < 9
+}
 func (c Checklist) View() string {
+
 	if c.TableMode {
 		return c.viewTable()
 	}
@@ -250,14 +267,14 @@ func (c Checklist) viewTable() string {
 	}
 
 	selectedCount := 0
-	for _, r := range c.allRows() {
+	for _, r := range c.rows() {
 		if r.Eligible && c.Selected[r.ID] {
 			selectedCount++
 		}
 	}
 
 	if c.Height > 0 {
-		avail := max(0, c.Height-len(headerLines)-2)
+		avail := max(0, c.Height-len(headerLines)-3)
 		if len(bodyLines) > avail {
 			start := max(0, cursorLine-avail+1)
 			if start+avail > len(bodyLines) {
@@ -271,8 +288,19 @@ func (c Checklist) viewTable() string {
 	if len(c.Tabs) > 1 {
 		helpItems = append(helpItems, report.TUIKeySourceTab)
 	}
-	helpItems = append(helpItems, report.TUIKeyAllNone, report.TUIKeyReview, report.TUIKeyBack)
+	if !c.Single {
+		helpItems = append(helpItems, "A Low/None")
+	}
+	helpItems = append(helpItems, report.TUIKeyReview, report.TUIKeyBack)
 	lines := append(headerLines, bodyLines...)
+	if rows := c.rows(); c.Cursor < len(rows) {
+		v := rows[c.Cursor]
+		info := v.Subtitle
+		if v.DisabledReason != "" {
+			info = v.DisabledReason
+		}
+		lines = append(lines, report.SafeText(info))
+	}
 	lines = append(lines, c.Theme.Muted.Render(fmt.Sprintf(report.TUISelectedCount, selectedCount)), RenderHelpBar(c.Theme, c.Width, helpItems...))
 	return fit(strings.Join(lines, "\n"), c.Width, c.Height)
 }
@@ -318,10 +346,13 @@ func (c Checklist) viewList() string {
 					}
 					line = rowText
 				} else {
-					line = c.Theme.Muted.Render(cursor + SymUnchecked + " " + report.SafeText(r.Title) + " " + report.SafeText(r.DisabledReason))
+					line = c.Theme.Muted.Render(cursor + " –  " + report.SafeText(r.Title))
 				}
 			}
 			lines = append(lines, line)
+			if r.ReadOnly && r.DisabledReason != "" {
+				lines = append(lines, wrapLines([]string{"    " + r.DisabledReason}, c.Width)...)
+			}
 			if r.ObservedVersionNote != "" {
 				lines = append(lines, c.Theme.Muted.Render("    "+report.SafeText(r.ObservedVersionNote)))
 			}
@@ -336,12 +367,23 @@ func (c Checklist) viewList() string {
 	}
 	if c.Height > 0 {
 		n := max(0, c.Height-2)
-		start := max(0, cursorLine-n+1)
+		start := max(0, cursorLine-n/2)
 		if start+n > len(lines) {
 			start = max(0, len(lines)-n)
 		}
 		lines = lines[start:min(len(lines), start+n)]
 	}
-	lines = append(lines, fmt.Sprintf(report.TUISelectedCount, count), RenderHelpBar(c.Theme, c.Width, report.TUIKeyMove, report.TUIKeySelect, report.TUIKeyAllNone, report.TUIKeyReview, report.TUIKeyBack))
+	help := []string{report.TUIKeyMove, report.TUIKeySelect}
+	if !c.Single {
+		help = append(help, "A Low risk/None")
+	}
+	help = append(help, report.TUIKeyReview, report.TUIKeyBack)
+	if count == 0 && !slices.ContainsFunc(c.rows(), func(r workflow.PlanRow) bool { return r.Eligible }) {
+		help = []string{report.TUIKeyMove, report.TUIKeyBack}
+		if slices.ContainsFunc(c.rows(), func(r workflow.PlanRow) bool { return r.InspectTarget != "" }) {
+			help = append(help, report.TUIKeyOpen)
+		}
+	}
+	lines = append(lines, fmt.Sprintf(report.TUISelectedCount, count), RenderHelpBar(c.Theme, c.Width, help...))
 	return fit(strings.Join(lines, "\n"), c.Width, c.Height)
 }

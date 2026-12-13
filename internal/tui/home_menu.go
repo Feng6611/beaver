@@ -71,7 +71,7 @@ func (h HomeMenu) View() string {
 	}
 
 	var lines []string
-	if h.Width == 0 || h.Width >= 72 {
+	if (h.Width == 0 || h.Width >= 72) && (h.Height == 0 || h.Height >= 15) {
 		lines = append(lines,
 			h.Theme.Safe.Render(beaverBanner[0]),
 			h.Theme.Safe.Render(beaverBanner[1]),
@@ -104,10 +104,13 @@ func (h HomeMenu) View() string {
 		}
 		left := fmt.Sprintf("%s%d. %-11s", prefix, i+1, title)
 		row := left + "  " + desc[i]
+		if h.Width > 0 && h.Width < 66 {
+			row = left
+		}
 
 		badge := report.SafeText(h.Badges[i])
 		suffix := ""
-		if badge != "" && !strings.Contains(badge, report.TUIScanning) && badge != report.TUIBadgeCheckOnline {
+		if badge != "" && !strings.Contains(badge, report.TUIScanning) {
 			suffix = "  (" + badge + ")"
 		}
 		if i == h.Cursor {

@@ -5,21 +5,23 @@ import (
 	"strings"
 
 	"github.com/Feng6611/beaver/internal/report"
+	"github.com/Feng6611/beaver/internal/workflow"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
 type FilterItem struct {
-	ID, Title, Subtitle, Source string
-	Kind                        string // "", "tool", "path"
-	MultiCopy                   bool
+	ID, Title, Subtitle, Source, UnitID string
+	Kind                                string // "", "tool", "path"
+	MultiCopy                           bool
 	// Optional structured columns for crisp per-column visual hierarchy.
 	ColTool, ColSrc, ColVer, ColUsed, ColStatus string
 	StatusTone                                  string // "", "safe", "warn", "muted"
 }
 type ItemSelectMsg struct{ Item FilterItem }
 type ItemActionMsg struct {
-	Action string // "remove", "update"
-	Item   FilterItem
+	Targets []workflow.Target
+	Action  string // "remove", "update"
+	Item    FilterItem
 }
 type ListToggleMsg struct {
 	Kind string // "deps", "sort"
@@ -32,12 +34,13 @@ type FilterList struct {
 	Filtering                  bool
 	Loading                    bool
 	HideTabs                   bool
-	EnableActions              bool
+	EnableActions, AllowMarks  bool
+	Marked                     map[string]bool
 	Header                     string
 	Items                      []FilterItem
 }
 
-var Sources = []string{report.TUISourceAll, "multi", "brew", "cask", "app", "npm", "nvm", "pip", "pkg", "mas", "manual"}
+var Sources = []string{report.TUISourceAll, "multi", "brew", "cask", "app", "npm", "nvm", "pip", "pkg", "mas", "manual", "system", "unknown"}
 
 func (f *FilterList) SetSize(w, h int) { f.Width = w; f.Height = h }
 
@@ -111,9 +114,23 @@ func (f *FilterList) Update(msg tea.Msg) tea.Cmd {
 	}
 	v := f.visible()
 	switch {
+	case f.AllowMarks && Match(msg, " ", "space"):
+		if f.Cursor < len(v) {
+			if f.Marked == nil {
+				f.Marked = map[string]bool{}
+			}
+			id := v[f.Cursor].ID
+			if f.Marked[id] {
+				delete(f.Marked, id)
+			} else {
+				f.Marked[id] = true
+			}
+		}
 	case Match(msg, "/"):
+		clear(f.Marked)
 		f.Filtering = true
 	case Match(msg, "tab") && !f.HideTabs:
+		clear(f.Marked)
 		active := f.activeSources()
 		pos := 0
 		for i, idx := range active {
@@ -140,12 +157,12 @@ func (f *FilterList) Update(msg tea.Msg) tea.Cmd {
 	case f.EnableActions && Match(msg, "r", "R"):
 		if f.Cursor < len(v) {
 			item := v[f.Cursor]
-			return func() tea.Msg { return ItemActionMsg{Action: "remove", Item: item} }
+			return f.action("remove", item, v)
 		}
 	case f.EnableActions && Match(msg, "u", "U"):
 		if f.Cursor < len(v) {
 			item := v[f.Cursor]
-			return func() tea.Msg { return ItemActionMsg{Action: "update", Item: item} }
+			return f.action("update", item, v)
 		}
 	case f.EnableActions && Match(msg, "l", "L"):
 		return func() tea.Msg { return ListToggleMsg{Kind: "deps"} }
@@ -155,6 +172,15 @@ func (f *FilterList) Update(msg tea.Msg) tea.Cmd {
 	return nil
 }
 
+func (f FilterList) action(action string, item FilterItem, visible []FilterItem) tea.Cmd {
+	m := ItemActionMsg{Action: action, Item: item}
+	for _, v := range visible {
+		if f.Marked[v.ID] {
+			m.Targets = append(m.Targets, workflow.Target{Name: v.ID, Unit: v.UnitID})
+		}
+	}
+	return func() tea.Msg { return m }
+}
 func (f FilterList) View() string {
 	lines := []string{}
 	if !f.HideTabs {
@@ -166,6 +192,7 @@ func (f FilterList) View() string {
 				multiCount++
 			}
 		}
+
 		active := f.activeSources()
 		tabs := make([]string, len(active))
 		for pos, i := range active {
@@ -192,6 +219,9 @@ func (f FilterList) View() string {
 	if query == "" && !f.Filtering {
 		query = f.Theme.Muted.Render(report.TUIFilterPlaceholder)
 	}
+	if f.AllowMarks {
+		query += fmt.Sprintf(" · %d marked", len(f.Marked))
+	}
 	lines = append(lines, report.TUIFilterPrompt+query)
 	if f.Loading {
 		lines = append(lines, f.Theme.Muted.Render("  "+report.TUIScanningTools))
@@ -209,6 +239,9 @@ func (f FilterList) View() string {
 	v := f.visible()
 	spacer := f.Height == 0 || f.Height >= 8
 	chrome := len(lines) + 1
+	if f.EnableActions {
+		chrome++
+	}
 	if spacer {
 		chrome++
 	}
@@ -229,7 +262,12 @@ func (f FilterList) View() string {
 	if f.HideTabs {
 		lines = append(lines, RenderHelpBar(f.Theme, f.Width, report.TUIKeyMove, report.TUIKeyOpen, report.TUIKeyFilter, report.TUIKeyBack))
 	} else if f.EnableActions {
-		lines = append(lines, RenderHelpBar(f.Theme, f.Width, "↑↓", "⏎ Why", "R Del", "U Upd", "Tab Src", "/ Find", "S Sort", "L Libs", "Esc"))
+		lines = append(lines, f.Theme.Muted.Render("× = shell count · Shared = commands in package · Enter for evidence"))
+		help := "↑↓  Enter Details  R Remove  U Update  Tab Source  / Find  S Sort  L Libs  Esc"
+		if f.AllowMarks {
+			help = "Space Mark  R Remove  U Update  Enter Details  Tab Src  / Find  S Sort  L Libs"
+		}
+		lines = append(lines, f.Theme.Muted.Render(help))
 	} else {
 		lines = append(lines, RenderHelpBar(f.Theme, f.Width, report.TUIKeyMove, report.TUIKeyOpen, report.TUIKeyFilter, report.TUIKeySourceTab, report.TUIKeyBack))
 	}
@@ -247,10 +285,14 @@ func (f FilterList) renderRow(item FilterItem, selected bool) string {
 		}
 		return "  " + text
 	}
-	tool := fmt.Sprintf("%-20s", truncateCol(report.SafeText(item.ColTool), 20))
+	name := report.SafeText(item.ColTool)
+	if f.Marked[item.ID] {
+		name = "[×] " + name
+	}
+	tool := fmt.Sprintf("%-20s", truncateCol(name, 20))
 	src := fmt.Sprintf("%-6s", truncateCol(report.SafeText(item.ColSrc), 6))
 	ver := fmt.Sprintf("%-10s", truncateCol(report.SafeText(item.ColVer), 10))
-	used := fmt.Sprintf("%9s", truncateCol(report.SafeText(item.ColUsed), 9))
+	used := fmt.Sprintf("%13s", truncateCol(report.SafeText(item.ColUsed), 13))
 	status := report.SafeText(item.ColStatus)
 	if selected {
 		return f.Theme.Selected.Render(fmt.Sprintf("%s %s %s %s | %s | %s", SymCursor, tool, src, ver, used, status))

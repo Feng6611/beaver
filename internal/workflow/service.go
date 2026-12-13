@@ -45,11 +45,7 @@ func (s Service) Inventory(ctx context.Context) (Snapshot, error) {
 	if err := ctx.Err(); err != nil {
 		return Snapshot{}, err
 	}
-	var masApps []MASApp
-	if _, ok := s.Config.FS.(scan.OSFS); ok {
-		masApps = ScanMASApps(cfg.Home)
-	}
-	return Snapshot{Report: r, Managers: scan.Managers(cfg, r), History: records, Usage: ReadShellUsage(cfg.Home), MASApps: masApps, Timestamp: time.Now()}, nil
+	return Snapshot{Report: r, Managers: scan.Managers(cfg, r), History: records, Usage: ReadShellUsage(cfg.Home), Timestamp: time.Now()}, nil
 }
 
 func shortSource(kind string) string {
@@ -120,7 +116,7 @@ func row(a model.Action, refresh apply.Refresh) PlanRow {
 	if title == "" {
 		title = a.UnitID
 	}
-	return PlanRow{ID: id, Title: title, Details: append(append([]string{}, a.Reasons...), a.TakesWithIt...), Risk: a.Risk, Reversible: a.Reversible, Eligible: true, DefaultSelected: a.Risk == "low", UnitID: a.UnitID, action: a, refresh: refresh}
+	return PlanRow{ShellEdit: a.Action == "rc-disable-line", ID: id, Title: title, Details: append(append([]string{}, a.Reasons...), a.TakesWithIt...), Risk: a.Risk, Reversible: a.Reversible, Eligible: true, UnitID: a.UnitID, action: a, refresh: refresh}
 }
 func (s Service) PrepareFix(ctx context.Context, snap Snapshot, opts FixOptions) (Plan, error) {
 	if err := ctx.Err(); err != nil {
@@ -129,7 +125,7 @@ func (s Service) PrepareFix(ctx context.Context, snap Snapshot, opts FixOptions)
 	if snap.Report.ScanStatus == "partial" {
 		return Plan{}, errors.New(report.IncompleteWriteScan)
 	}
-	p := Plan{engine: s.Engine, argv: s.Argv, Groups: []PlanGroup{{Title: report.TUISectionBrokenLinks}, {Title: report.TUISectionPathLines}, {Title: report.TUISectionRedundantUnits}}}
+	p := Plan{verify: s.verifyUnit, engine: s.Engine, argv: s.Argv, Groups: []PlanGroup{{Title: report.TUISectionBrokenLinks}, {Title: report.TUISectionPathLines}, {Title: report.TUISectionRedundantUnits}}}
 	if opts.Target == "" && (len(opts.Only) == 0 || opts.Only["links"]) {
 		links := func(r model.Report, _ model.Managers) []model.Action {
 			var actions []model.Action
@@ -146,7 +142,14 @@ func (s Service) PrepareFix(ctx context.Context, snap Snapshot, opts FixOptions)
 			return actions
 		}
 		for _, a := range links(snap.Report, snap.Managers) {
-			p.Groups[0].Rows = append(p.Groups[0].Rows, row(a, s.refresh(links)))
+			v := row(a, s.refresh(links))
+			for _, f := range snap.Report.Findings {
+				if f.Path == a.Path && f.Kind == "path-broken-link" {
+					v.Details = []string{"Broken target · " + f.Source, "Move link to Trash"}
+					break
+				}
+			}
+			p.Groups[0].Rows = append(p.Groups[0].Rows, v)
 		}
 	}
 	rp := func(r model.Report, m model.Managers) []model.Action {
@@ -154,7 +157,9 @@ func (s Service) PrepareFix(ctx context.Context, snap Snapshot, opts FixOptions)
 	}
 	if len(opts.Only) == 0 || opts.Only["units"] {
 		for _, a := range rp(snap.Report, snap.Managers) {
-			p.Groups[2].Rows = append(p.Groups[2].Rows, row(a, s.refresh(rp)))
+			v := row(a, s.refresh(rp))
+			removalPreview(&v)
+			p.Groups[2].Rows = append(p.Groups[2].Rows, v)
 		}
 	}
 	if opts.Target == "" && (len(opts.Only) == 0 || opts.Only["path"]) {
@@ -170,6 +175,7 @@ func (s Service) PrepareFix(ctx context.Context, snap Snapshot, opts FixOptions)
 			if !slices.ContainsFunc(p.Groups[2].Rows, func(x PlanRow) bool { return x.UnitID == a.UnitID }) {
 				v := row(a, nil)
 				v.Eligible = false
+				v.ReadOnly = true
 				v.DefaultSelected = false
 				v.DisabledReason = report.TUIUnsupportedUnit
 				p.Groups[2].Rows = append(p.Groups[2].Rows, v)
@@ -185,22 +191,62 @@ func (s Service) PrepareRemove(ctx context.Context, snap Snapshot, name string, 
 	if snap.Report.ScanStatus == "partial" {
 		return Plan{}, errors.New(report.IncompleteWriteScan)
 	}
-	req := rules.Removal{Target: name, All: true}
+	if len(opts.Targets) > 0 {
+		batch := Plan{verify: s.verifyUnit, engine: s.Engine, argv: s.Argv, force: opts.Force}
+		seen := map[string]bool{}
+		for _, t := range opts.Targets {
+			if t.Unit == "" || t.Name == "" {
+				return Plan{}, errors.New("Missing selected installation")
+			}
+			if seen[t.Unit] {
+				continue
+			}
+			seen[t.Unit] = true
+			one, err := s.PrepareRemove(ctx, snap, t.Name, RemoveOptions{Unit: t.Unit, Force: opts.Force})
+			if err != nil {
+				return Plan{}, err
+			}
+			if len(one.Groups[0].Rows) != 1 {
+				return Plan{}, errors.New("Selected installation changed. Rescan before removal.")
+			}
+			batch.Groups = append(batch.Groups, one.Groups...)
+		}
+		return batch, nil
+	}
+	req := rules.Removal{Target: name, Unit: opts.Unit, All: true}
 	pfn := func(r model.Report, m model.Managers) []model.Action { return s.removals(r, m, req) }
 	actions := pfn(snap.Report, snap.Managers)
 	targets := rules.Targets(snap.Report, name)
-	p := Plan{engine: s.Engine, argv: s.Argv, force: opts.Force, Groups: []PlanGroup{{Title: fmt.Sprintf(report.TUITitleRemove, name)}}}
+	p := Plan{verify: s.verifyUnit, engine: s.Engine, argv: s.Argv, force: opts.Force, Groups: []PlanGroup{{Title: fmt.Sprintf(report.TUITitleRemove, name)}}}
 	for _, u := range snap.Report.Units {
 		if !targets[u.ID] || opts.Unit != "" && opts.Unit != u.ID {
 			continue
 		}
 		i := slices.IndexFunc(actions, func(a model.Action) bool { return a.UnitID == u.ID })
 		v := PlanRow{ID: ActionID("uninstall-unit:" + u.ID + ":" + u.Root), Title: u.ID, Subtitle: u.Root, UnitID: u.ID, DisabledReason: report.TUIUnsupportedUnit}
+		v.ReadOnly = true
+		if a, ok := snap.Report.UnitAssessments[u.ID]; ok {
+			if a.KeptReason != "" {
+				v.DisabledReason = a.KeptReason
+			}
+			if a.Running {
+				v.DisabledReason = "Running · quit first"
+			}
+			if slices.ContainsFunc(a.WouldLose, func(cmd string) bool { return cmd != name }) {
+				v.DisabledReason = "Shared installation · removing it would also drop other commands"
+			}
+			if len(a.WouldLose) > 0 {
+				v.Details = append(v.Details, "Would lose on PATH · "+strings.Join(a.WouldLose, ", "))
+			}
+		}
 		if i >= 0 {
 			v = row(actions[i], s.refresh(pfn))
+			removalPreview(&v)
+			v.Details = append(v.Details, actions[i].Command)
 			v.Title = u.ID
+			v.CommandName = name
 			v.Subtitle = u.Root
-			v.DefaultSelected = opts.All
+
 			if v.Risk == "high" {
 				v.RequiresForce = true
 				v.RequiresTypedID = u.ID
@@ -229,19 +275,59 @@ func (s Service) PrepareUpgrade(ctx context.Context, snap Snapshot, opts Upgrade
 	if snap.Report.ScanStatus == "partial" {
 		return Plan{}, errors.New(report.IncompleteWriteScan)
 	}
-	result, err := update.Check(s.Config, s.Engine, snap.Report, snap.Managers, opts.Live, false, "")
+	source := ""
+	if opts.Unit != "" {
+		var reason string
+		source, reason = updateSource(snap, opts.Unit)
+		if reason != "" {
+			return Plan{}, errors.New(reason)
+		}
+	}
+	managers := snap.Managers
+	targets := map[string]Target{}
+	reasons := map[string]string{}
+	if len(opts.Targets) > 0 {
+		managers = model.Managers{NPM: map[string]string{}}
+		for _, t := range opts.Targets {
+			if t.Unit == "" {
+				return Plan{}, errors.New("Missing selected installation")
+			}
+			targets[t.Unit] = t
+			key, reason := updateSource(snap, t.Unit)
+			if reason != "" {
+				reasons[t.Unit] = reason
+				continue
+			}
+			if prefix, ok := strings.CutPrefix(key, "npm:"); ok {
+				managers.NPM[prefix] = snap.Managers.NPM[prefix]
+			} else {
+				managers.Brew = snap.Managers.Brew
+			}
+		}
+	}
+	result, err := update.Check(s.Config, s.Engine, snap.Report, managers, opts.Live, false, source)
 	if err != nil {
 		return Plan{}, err
 	}
 	if result.Status == "partial" {
-		return Plan{}, errors.New(report.IncompleteWriteScan)
+		return Plan{}, fmt.Errorf("Update check incomplete · %s", strings.Join(result.SkippedSources, ", "))
 	}
-	p := Plan{engine: s.Engine, argv: s.Argv, Groups: []PlanGroup{{Title: report.TUISectionUpdates}, {Title: report.TUISectionBlockedUpdates}}}
+	p := Plan{verify: s.verifyUnit, engine: s.Engine, argv: s.Argv, Groups: []PlanGroup{{Title: report.TUISectionUpdates}, {Title: report.TUISectionBlockedUpdates}}}
+	found := map[string]bool{}
 	for _, u := range result.Updates {
-		if !opts.All && len(opts.Names) == 0 && u.Blocked == "" && !u.DirectInstall() {
+		if len(targets) > 0 {
+			if _, ok := targets[u.UnitID]; !ok || reasons[u.UnitID] != "" {
+				continue
+			}
+			found[u.UnitID] = true
+		}
+		if opts.Unit != "" && u.UnitID != opts.Unit {
 			continue
 		}
-		if len(opts.Names) > 0 && !slices.Contains(opts.Names, u.Name) && !slices.Contains(opts.Names, u.UnitID) {
+		if len(targets) == 0 && opts.Unit == "" && !opts.All && len(opts.Names) == 0 && u.Blocked == "" && !u.DirectInstall() {
+			continue
+		}
+		if len(opts.Names) > 0 && !matchesRequestedUpdate(opts.Names, snap.Report, u) {
 			continue
 		}
 		u := u
@@ -256,7 +342,10 @@ func (s Service) PrepareUpgrade(ctx context.Context, snap Snapshot, opts Upgrade
 				if r.ScanStatus == "partial" {
 					return model.Action{}, m, apply.ErrChanged
 				}
-				fresh, e := update.Check(s.Config, s.Engine, r, m, true, false, "")
+				fresh, e := update.Check(s.Config, s.Engine, r, m, true, false, update.Source(u, m))
+				if fresh.Status == "partial" {
+					return model.Action{}, m, apply.ErrChanged
+				}
 				if e != nil {
 					return model.Action{}, m, e
 				}
@@ -272,24 +361,39 @@ func (s Service) PrepareUpgrade(ctx context.Context, snap Snapshot, opts Upgrade
 			})
 			v.ID = ActionID(u.Scope + ":" + u.UnitID)
 			v.Title = u.Name
-			v.Subtitle = ""
-			v.Details = nil
+			v.Subtitle = u.Path
+			v.Details = []string{a.Command}
+			if u.Kind == "npm-global" {
+				v.Details = append(v.Details, "npm install scripts disabled · some packages may need manual setup")
+			}
 			v.Source = src
 			v.CurrentVersion = u.Current
 			v.LatestVersion = u.Latest
 			v.Change = u.Change
-			v.DefaultSelected = u.Change == "patch" || u.Change == "minor"
+
 			if strings.HasPrefix(u.Kind, "brew-") {
 				v.ObservedVersionNote = report.TUIBadgeObservedVersion
 			}
 			p.Groups[0].Rows = append(p.Groups[0].Rows, v)
 		} else {
 			if v.DisabledReason == "" {
-				v.DisabledReason = report.TUIUnsupportedUnit
+				v.DisabledReason = "Update unavailable"
 			}
-			v.Subtitle = ""
+			v.Subtitle = u.Path
+			v.ReadOnly = true
 			p.Groups[1].Rows = append(p.Groups[1].Rows, v)
 		}
+	}
+	for _, t := range opts.Targets {
+		if found[t.Unit] {
+			continue
+		}
+		found[t.Unit] = true
+		reason := reasons[t.Unit]
+		if reason == "" {
+			reason = "No update reported"
+		}
+		p.Groups[1].Rows = append(p.Groups[1].Rows, PlanRow{ID: ActionID("unavailable:" + t.Unit), UnitID: t.Unit, Title: t.Name, Subtitle: t.Unit, Source: shortSource(strings.SplitN(t.Unit, ":", 2)[0]), DisabledReason: reason, ReadOnly: true})
 	}
 	return p, nil
 }

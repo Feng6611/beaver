@@ -6,17 +6,17 @@ package report
 const (
 	TUIAppName  = "Beaver"
 	TUIRepoURL  = "https://github.com/Feng6611/beaver"
-	TUITagline  = "Keep every command on one channel."
+	TUITagline  = "See which command runs and why."
 	TUIScanning = "scanning…"
 
 	TUIMenuInstalledTitle  = "Installed"
-	TUIMenuInstalledDesc   = "Browse all CLIs & apps, see which copy runs, remove"
+	TUIMenuInstalledDesc   = "Inspect, remove or update a command"
 	TUIMenuUpdateTitle     = "Update"
-	TUIMenuUpdateDesc      = "Check and update tools via their original managers"
+	TUIMenuUpdateDesc      = "Check versions and upgrade packages"
 	TUIMenuDuplicatesTitle = "Duplicates"
-	TUIMenuDuplicatesDesc  = "Tools installed multiple times — keep one, remove extras"
+	TUIMenuDuplicatesDesc  = "Compare independent installations"
 	TUIMenuPathTitle       = "PATH"
-	TUIMenuPathDesc        = "Broken symlinks and dead PATH lines in shell config"
+	TUIMenuPathDesc        = "Inspect broken links and PATH entries"
 
 	// Legacy aliases kept for backwards compatibility with existing callers/tests.
 	TUIMenuFixTitle     = "Fix"
@@ -38,22 +38,22 @@ const (
 	TUIBadgeReady         = "%d ready"
 	TUIBadgeMultiUnit     = "%d issues"
 	TUIBadgeSources       = "%d tools · %d sources"
-	TUIBadgeCheckOnline   = "check online"
+	TUIBadgeCheckOnline   = "not checked"
 	TUIBadgeRecords       = "%d records"
 	TUIBadgeClean         = "clean"
 	TUIBadgePartial       = "partial scan"
 	TUIHeaderScanned      = "%d scanned"
 	TUIHeaderFindings     = "%d findings · %d tools"
-	TUIHeaderSummary      = "%d installed · %d duplicates · %d path issues"
+	TUIHeaderSummary      = "%d listed · %d with multiple installs · %d PATH findings"
 	TUIHeaderPartialNote  = "partial: %s"
-	TUIHomeAttentionTitle = "Needs attention"
+	TUIHomeAttentionTitle = "Scan highlights"
 	TUIHomeMoreIssues     = "… %d more — open Duplicates or PATH"
-	TUIScanningTools      = "Scanning installed tools and apps…"
+	TUIScanningTools      = "Scanning installed commands…"
 )
 
 // Screen titles and section headings.
 const (
-	TUITitleBrowse       = "Installed CLIs & Apps"
+	TUITitleBrowse       = "Installed commands"
 	TUITitleDuplicates   = "Duplicates"
 	TUITitlePath         = "PATH & Broken Links"
 	TUITitleIssues       = "Issues Overview"
@@ -71,7 +71,7 @@ const (
 
 	TUISectionBrokenLinks    = "Broken links"
 	TUISectionPathLines      = "Dead PATH lines"
-	TUISectionRedundantUnits = "Safe to remove"
+	TUISectionRedundantUnits = "Installation review"
 	TUISectionNeedsChoice    = "Needs your choice (Enter to inspect)"
 	TUISectionUpdates        = "Available updates"
 	TUISectionBlockedUpdates = "Not handled here"
@@ -96,7 +96,7 @@ const (
 	TUIStatusRemovable   = "%d removable"
 	TUIStatusReview      = "%d review"
 	TUIForceRequiredHint = "requires CLI: beaver remove %s --unit %s --force"
-	TUIUnsupportedUnit   = "automatic removal unsupported"
+	TUIUnsupportedUnit   = "Automatic removal unavailable"
 )
 
 // Checklist, plan preview, and confirmation copy.
@@ -118,7 +118,7 @@ const (
 	TUIHighRiskPrompt       = "Type full unit ID to confirm (%s):"
 	TUIHighRiskMismatch     = "Unit ID does not match. Nothing changed."
 	TUIPlanConfirmPrompt    = "Apply %d planned action(s)?"
-	TUIMediumConfirmPrompt  = "Confirm shell RC edit(s)?"
+	TUIMediumConfirmPrompt  = "Confirm reviewed changes?"
 	TUIReviewUnitsNotice    = "%d unit(s) need manual review — use Remove to inspect."
 	TUIBrewReinstallNote    = "undo runs brew install; reinstalls latest, not %s"
 	TUICheckingUpdates      = "Checking package managers for updates…"
