@@ -4,7 +4,7 @@ class Beaver < Formula
   desc "Find CLI tools across sources, and manage Homebrew, nvm, npm, and PATH"
   homepage "https://github.com/Feng6611/beaver"
   url "https://github.com/Feng6611/beaver/archive/refs/tags/v0.2.0.tar.gz"
-  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+  sha256 "749540fd9ac95a89730ff62651c4856a46ea93025ae67af14464fb045a93a18a"
   license "MIT"
 
   depends_on "go" => :build
