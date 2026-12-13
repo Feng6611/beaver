@@ -95,6 +95,9 @@ func (r *fixtureUpdates) WriteCommand(args []string) run.Result {
 
 func versionCLI(t *testing.T) (scan.Config, execution, *fixtureUpdates, *bytes.Buffer, *bytes.Buffer) {
 	t.Helper()
+	// Scripted TTY tests feed line prompts through execution.in. Bubble Tea
+	// reads the real terminal and has separate coverage in interactive_test.go.
+	t.Setenv("TERM", "dumb")
 	f := versionFixtureFS{historyFixture: historyFixture{tree: fstest.MapFS{
 		"fixture": {Mode: fs.ModeDir | 0700}, "opt/homebrew/bin/brew": {Mode: 0755},
 	}}}
