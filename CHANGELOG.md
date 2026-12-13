@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 - 2026-12-13
+
+- Fix the release workflow so tagged builds publish the universal binary.
+
 ## 0.2.0 - 2026-12-13
 
 - Rename the CLI to Beaver and migrate existing application state when needed.
