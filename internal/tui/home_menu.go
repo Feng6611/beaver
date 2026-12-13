@@ -11,12 +11,13 @@ import (
 type MenuSelectMsg struct{ Index int }
 type QuickFilterMsg struct{}
 type StaticOverviewMsg struct{}
+type HistoryMsg struct{}
 
 type HomeMenu struct {
 	Theme                 Theme
 	Width, Height, Cursor int
 	Status                string
-	Badges                [6]string
+	Badges                [4]string
 	FindingsPreview       []string
 }
 
@@ -33,42 +34,40 @@ func (h *HomeMenu) SetSize(w, v int) { h.Width = w; h.Height = v }
 func (h *HomeMenu) Update(msg tea.Msg) tea.Cmd {
 	switch {
 	case Match(msg, "up", "k"):
-		h.Cursor = (h.Cursor + 5) % 6
+		h.Cursor = (h.Cursor + 3) % 4
 	case Match(msg, "down", "j"):
-		h.Cursor = (h.Cursor + 1) % 6
+		h.Cursor = (h.Cursor + 1) % 4
 	case Match(msg, "enter"):
 		i := h.Cursor
 		return func() tea.Msg { return MenuSelectMsg{i} }
-	case Match(msg, "1", "2", "3", "4", "5", "6"):
+	case Match(msg, "1", "2", "3", "4"):
 		k := msg.(tea.KeyMsg).String()
 		idx := int(k[0] - '1')
 		h.Cursor = idx
 		return func() tea.Msg { return MenuSelectMsg{idx} }
+	case Match(msg, "h", "H"):
+		return func() tea.Msg { return HistoryMsg{} }
+	case Match(msg, "r", "R", "d", "D"):
+		return func() tea.Msg { return StaticOverviewMsg{} }
 	case Match(msg, "/"):
 		return func() tea.Msg { return QuickFilterMsg{} }
-	case Match(msg, "d", "D"):
-		return func() tea.Msg { return StaticOverviewMsg{} }
 	}
 	return nil
 }
 
 func (h HomeMenu) View() string {
-	// Order matches natural triage flow: Issues -> Browse -> Fix -> Remove -> Upgrade -> Undo
+	// Order: 1. Installed -> 2. Update -> 3. Duplicates -> 4. PATH
 	titles := []string{
-		report.TUIMenuWhyTitle,
-		report.TUIMenuListTitle,
-		report.TUIMenuFixTitle,
-		report.TUIMenuRemoveTitle,
-		report.TUIMenuUpgradeTitle,
-		report.TUIMenuUndoTitle,
+		report.TUIMenuInstalledTitle,
+		report.TUIMenuUpdateTitle,
+		report.TUIMenuDuplicatesTitle,
+		report.TUIMenuPathTitle,
 	}
 	desc := []string{
-		report.TUIMenuWhyDesc,
-		report.TUIMenuListDesc,
-		report.TUIMenuFixDesc,
-		report.TUIMenuRemoveDesc,
-		report.TUIMenuUpgradeDesc,
-		report.TUIMenuUndoDesc,
+		report.TUIMenuInstalledDesc,
+		report.TUIMenuUpdateDesc,
+		report.TUIMenuDuplicatesDesc,
+		report.TUIMenuPathDesc,
 	}
 
 	var lines []string
@@ -103,7 +102,7 @@ func (h HomeMenu) View() string {
 		if i == h.Cursor {
 			prefix = SymCursor + " "
 		}
-		left := fmt.Sprintf("%s%d. %-10s", prefix, i+1, title)
+		left := fmt.Sprintf("%s%d. %-11s", prefix, i+1, title)
 		row := left + "  " + desc[i]
 
 		badge := report.SafeText(h.Badges[i])
@@ -126,10 +125,10 @@ func (h HomeMenu) View() string {
 		}
 	}
 
-	// Mole-style pipe-separated footer right beneath the menu
+	// Mole-style pipe-separated footer
 	lines = append(lines, "", RenderHelpBar(
 		h.Theme, h.Width,
-		"↑↓", "Enter", report.TUIKeyQuickWhy, report.TUIKeyOverviewDump, report.TUIKeyJump, "Q Quit",
+		"↑↓", "Enter", report.TUIKeyHistory, report.TUIKeyReport, "Q Quit",
 	))
 
 	// Compact live findings preview below the menu once scan completes

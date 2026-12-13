@@ -45,7 +45,33 @@ func (s Service) Inventory(ctx context.Context) (Snapshot, error) {
 	if err := ctx.Err(); err != nil {
 		return Snapshot{}, err
 	}
-	return Snapshot{Report: r, Managers: scan.Managers(cfg, r), History: records, Timestamp: time.Now()}, nil
+	var masApps []MASApp
+	if _, ok := s.Config.FS.(scan.OSFS); ok {
+		masApps = ScanMASApps(cfg.Home)
+	}
+	return Snapshot{Report: r, Managers: scan.Managers(cfg, r), History: records, Usage: ReadShellUsage(cfg.Home), MASApps: masApps, Timestamp: time.Now()}, nil
+}
+
+func shortSource(kind string) string {
+	switch {
+	case kind == "brew-cask":
+		return "cask"
+	case strings.HasPrefix(kind, "brew"):
+		return "brew"
+	case strings.HasPrefix(kind, "npm"):
+		return "npm"
+	case strings.HasPrefix(kind, "nvm"):
+		return "nvm"
+	case strings.HasPrefix(kind, "pip"):
+		return "pip"
+	case kind == "mas":
+		return "mas"
+	default:
+		if kind == "" {
+			return "other"
+		}
+		return kind
+	}
 }
 
 type planner func(model.Report, model.Managers) []model.Action
@@ -221,7 +247,8 @@ func (s Service) PrepareUpgrade(ctx context.Context, snap Snapshot, opts Upgrade
 		u := u
 		a, ok := rules.UpgradeAction(u, snap.Report, snap.Managers, true)
 		ok = ok && apply.Allowed(a.Action, a.Argv, snap.Managers)
-		v := PlanRow{ID: ActionID(u.Scope + ":" + u.UnitID), Title: u.Name, Subtitle: u.Current + " → " + u.Latest, UnitID: u.UnitID, DisabledReason: u.Blocked}
+		src := shortSource(u.Kind)
+		v := PlanRow{ID: ActionID(u.Scope + ":" + u.UnitID), Title: u.Name, Subtitle: u.Current + " → " + u.Latest, UnitID: u.UnitID, DisabledReason: u.Blocked, Source: src, CurrentVersion: u.Current, LatestVersion: u.Latest, Change: u.Change}
 		if ok {
 			v = row(a, func(original model.Action) (model.Action, apply.Managers, error) {
 				r := scan.Scan(s.Config)
@@ -245,7 +272,12 @@ func (s Service) PrepareUpgrade(ctx context.Context, snap Snapshot, opts Upgrade
 			})
 			v.ID = ActionID(u.Scope + ":" + u.UnitID)
 			v.Title = u.Name
-			v.Subtitle = u.Current + " → " + u.Latest
+			v.Subtitle = ""
+			v.Details = nil
+			v.Source = src
+			v.CurrentVersion = u.Current
+			v.LatestVersion = u.Latest
+			v.Change = u.Change
 			v.DefaultSelected = u.Change == "patch" || u.Change == "minor"
 			if strings.HasPrefix(u.Kind, "brew-") {
 				v.ObservedVersionNote = report.TUIBadgeObservedVersion
@@ -255,6 +287,7 @@ func (s Service) PrepareUpgrade(ctx context.Context, snap Snapshot, opts Upgrade
 			if v.DisabledReason == "" {
 				v.DisabledReason = report.TUIUnsupportedUnit
 			}
+			v.Subtitle = ""
 			p.Groups[1].Rows = append(p.Groups[1].Rows, v)
 		}
 	}

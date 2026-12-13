@@ -12,30 +12,48 @@ import (
 
 func TestHandoffViewsAndResize(t *testing.T) {
 	theme := NewTheme(nil, true)
-	h := HomeMenu{Theme: theme, Status: report.TUIScanning, Badges: [6]string{"! 14 ready"}}
+	h := HomeMenu{Theme: theme, Status: report.TUIScanning, Badges: [4]string{"720", "", "! 18", "! 12"}}
 	h.SetSize(100, 30)
 	view := h.View()
-	for _, s := range []string{report.TUIMenuFixDesc, report.TUIMenuUndoDesc, "! 14 ready", "↑↓", report.TUIKeyJump} {
+	for _, s := range []string{report.TUIMenuInstalledDesc, report.TUIMenuPathDesc, "! 18", "↑↓", report.TUIKeyHistory, report.TUIKeyReport} {
 		if !strings.Contains(view, s) {
 			t.Fatalf("missing %q", s)
 		}
 	}
-	p := workflow.Plan{Groups: []workflow.PlanGroup{{Title: "group", Rows: []workflow.PlanRow{{ID: "one", Title: "one", Eligible: true, Risk: "low"}, {ID: "disabled", Title: "disabled"}, {ID: "two", Title: "two", Eligible: true, Risk: "medium"}}}}}
+	if cmd := h.Update(key("h")); cmd == nil {
+		t.Fatal("expected HistoryMsg on h")
+	} else if _, ok := cmd().(HistoryMsg); !ok {
+		t.Fatal("expected HistoryMsg")
+	}
+	p := workflow.Plan{Groups: []workflow.PlanGroup{{Title: "group", Rows: []workflow.PlanRow{{ID: "one", Title: "one", Eligible: true, Risk: "low"}, {ID: "disabled", Title: "disabled"}, {ID: "two", Title: "two", Eligible: true, Risk: "medium"}, {ID: "inspect", Title: "node", InspectTarget: "node"}}}}}
 	c := NewChecklist(theme, p)
 	c.Update(tea.KeyMsg{Type: tea.KeyDown})
 	if c.Cursor != 2 {
 		t.Fatalf("did not skip disabled: %d", c.Cursor)
 	}
+	// First 'a' selects all safe (low) rows; second 'a' clears all (All/None toggle).
 	c.Update(key("a"))
 	if !c.Selected["one"] || c.Selected["two"] || c.Selected["disabled"] {
-		t.Fatal("safe-only")
+		t.Fatal("expected safe-only on first a")
 	}
+	c.Update(key("a"))
+	if c.Selected["one"] || c.Selected["two"] {
+		t.Fatal("expected clear-all on second a")
+	}
+	// Moving down onto an inspectable row and pressing Enter emits ChecklistInspectMsg.
+	c.Update(tea.KeyMsg{Type: tea.KeyDown})
+	if cmd := c.Update(tea.KeyMsg{Type: tea.KeyEnter}); cmd == nil {
+		t.Fatal("expected ChecklistInspectMsg")
+	} else if m, ok := cmd().(ChecklistInspectMsg); !ok || m.Target != "node" {
+		t.Fatalf("unexpected inspect msg: %#v", m)
+	}
+	c.Cursor = 2
 	c.SetSize(18, 4)
 	view = c.View()
 	if !strings.Contains(view, "two") {
 		t.Fatalf("cursor not scrolled into view: %q", view)
 	}
-	f := FilterList{Theme: theme, Items: []FilterItem{{Title: "go", Source: "brew"}, {Title: "git", Source: "brew"}}}
+	f := FilterList{Theme: theme, Items: []FilterItem{{Title: "go", Source: "brew", MultiCopy: true}, {Title: "git", Source: "brew", MultiCopy: true}}}
 	f.Query = "g"
 	f.Update(tea.KeyMsg{Type: tea.KeyTab})
 	if f.Query != "g" || f.Tab != 1 {

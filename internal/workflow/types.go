@@ -41,6 +41,8 @@ type Snapshot struct {
 	Report    model.Report
 	Managers  model.Managers
 	History   []model.HistoryEntry
+	Usage     map[string]UsageStats
+	MASApps   []MASApp
 	Timestamp time.Time
 }
 type Plan struct {
@@ -62,6 +64,8 @@ type PlanRow struct {
 	DisabledReason                               string
 	RequiresForce                                bool
 	RequiresTypedID, UnitID, ObservedVersionNote string
+	InspectTarget                                string
+	Source, CurrentVersion, LatestVersion, Change string
 	action                                       model.Action
 	refresh                                      apply.Refresh
 }

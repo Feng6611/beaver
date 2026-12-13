@@ -61,6 +61,9 @@ func (p ProgressRunner) View() string {
 				id = id[:8]
 			}
 			b.WriteString("\n" + fmt.Sprintf(report.TUIUndoCommandHint, report.SafeText(id)))
+			b.WriteString("\n" + RenderHelpBar(p.Theme, p.Width, report.TUIKeyUndoThis, report.TUIKeyBack, report.TUIKeyQuit))
+		} else {
+			b.WriteString("\n" + RenderHelpBar(p.Theme, p.Width, report.TUIKeyBack, report.TUIKeyQuit))
 		}
 	}
 	return fit(b.String(), p.Width, p.Height)
