@@ -1,0 +1,147 @@
+### beaver
+Overview                                                                  56 findings · 1957 scanned
+
+  Multiple units
+    pymupdf        3 units   ● pip-script unknown       ✓ 1 removable
+    gemini         2 units   ● npm 0.39.1               ✓ 1 removable
+    node +3        4 units   ● nvm 22.22.1              ! 3 review
+    pip3           3 units   ● brew 3.13.1              ! 1 review  ◆ 2
+    pip3.10        3 units   ● pip-script unknown       ! 1 review
+    python3        3 units   ● brew 3.13.1              ! 1 review  ◆ 2
+    idle3 +2       2 units   ● brew 3.13.1              ! 1 review  ◆ 1
+    python3.10 +4  2 units   ● brew 3.10.16             ! 1 review
+    · 18 more tools  (--all to expand)
+
+  PATH
+    ! /Applications/Docker.app  links: 12
+    ! /Applications/Nowledge Mem.app  links: 2
+    ! /Applications/Ollama.app  links: 1
+    ! /Applications/Paseo.app  links: 1
+    ! /Applications/Trae.app  links: 1
+    ! /Applications/Windsurf.app  links: 1
+    ! ~/.hermes/hermes-agent/venv/bin  links: 1
+    ! ~/.nvm/versions/node/v20.9.0/lib/node_modules/@openai/codex/bin  links: 1
+    ! ~/.nvm/versions/node/v22.22.1/lib/node_modules/@googleworkspace/cli  links: 1
+    · ~/.local/bin  fixed (new shell)
+    · /usr/bin/python  fixed (new shell)
+    · 1 missing system paths  (--verbose to list)
+
+  Next:  beaver fix --plan  ·  beaver why <cmd>
+
+### beaver why node
+why node                                                                        14 copies · 10 units
+
+  ● ~…e  22.22.1       nvm         active       running  unit: nvm-node:~/.nvm/versions/node/v22.22.1
+    ↳ takes with it: @anthropic-ai/claude-code, @fission-ai/openspec, @getpaseo/cli +9
+    ↳ version file ~/.nvm/alias/default
+    ↳ used by launchd ~/Library/LaunchAgents/com.example.agent.plist
+  ○ /usr/loc…bin/node  20.5.1        pkg         review       unit: pkg:org.nodejs.node.pkg
+    ↳ takes with it: @modelcontextprotocol/server-github, context7-mcp-server, corepack +5
+  ○ ~…e  20.9.0        nvm         review       unit: nvm-node:~/.nvm/versions/node/v20.9.0
+    ↳ takes with it: @google/gemini-cli, @openai/codex, @raycast/api +10
+  ○ ~…e  22.12.0       nvm         review       unit: nvm-node:~/.nvm/versions/node/v22.12.0
+    ↳ takes with it: corepack, npm
+  · 10 off-PATH  (--all to expand)
+
+  PATH sources
+    /usr/local/bin  /etc/paths:1
+
+  Not checked: app internals, virtualenvs, crontab, project scripts.
+  Next:  beaver fix --plan node
+
+### beaver fix --plan
+fix --plan                                                                 dry run — nothing changed
+
+  ✓ Broken links
+    1  /Applications/Docker.app  links: 12
+    2  /Applications/Nowledge Mem.app  links: 2
+    3  /Applications/Ollama.app  links: 1
+    4  /Applications/Paseo.app  links: 1
+    5  /Applications/Trae.app  links: 1
+    6  /Applications/Windsurf.app  links: 1
+    7  ~/.hermes/hermes-agent/venv/bin  links: 1
+    8  ~/.nvm/versions/node/v20.9.0/lib/node_modules/@openai/codex/bin  links: 1
+    9  ~/.nvm/versions/node/v22.22.1/lib/node_modules/@googleworkspace/cli  links: 1
+
+  ✓ Redundant units
+    10  /opt/homebrew/bin/brew uninstall --formula pymupdf
+    11  ~/.nvm/versions/node/v20.9.0/bin/npm --prefix ~/.nvm/versions/node/v20.9.0 uninstall --global @google/gemini-cli
+
+  · Other units need review. Next:  beaver remove <cmd>
+
+### beaver upgrade --plan
+Available updates · partial
+  ✓ Upgradable
+     1  ·    @google/gemini-cli  npm         0.10.0 → 0.73.0
+     2  ·    ast-grep            brew        0.41.1 → 0.51.3
+     3  ·    exa-mcp-server      npm         3.0.5 → 3.5.2
+     4  ·    fd                  brew        10.4.2 → 10.5.2
+     5  ·    firecrawl-mcp       npm         3.3.6 → 3.43.1
+     6  ·    fzf                 brew        0.70.0 → 0.75.0
+     7  ·    gh                  brew        2.88.0 → 2.106.1
+     8  ·    git-delta           brew        0.18.2_3 → 0.23.0
+     9  ·    gnupg               brew        2.4.7 → 2.5.24_1
+    10  ·    go                  brew        1.27.4 → 1.27.5
+    11  ·    hugo                brew        0.115.4 → 0.171.2
+    12  ·    just                brew        1.46.0 → 1.59.0
+    13  ·    libgit2             brew        1.9.2_1 → 1.9.7_3
+    14  ·    libidn2             brew        2.3.7 → 2.3.8
+    15  ·    librsvg             brew        2.62.1 → 2.63.4_1
+    16  ·    lunarbar            brew cask   1.9.0 → 1.10.1
+    17  ·    mcp-remote          npm         0.1.29 → 0.18.3
+    18  ·    mupdf               brew        1.25.2_2 → 1.28.7
+
+### beaver --help
+Beaver inspects and manages command-line tools.
+Usage: beaver [--verbose|--json] or beaver <command> [options]
+
+Inspect:
+  list     List installed tools
+  why      Inspect a tool's copies, units, and PATH
+Organize:
+  fix      Fix links, PATH, and redundant units
+  remove   Remove an installation unit
+Upgrade and undo:
+  upgrade  Inspect or upgrade tools
+  undo     Inspect or undo past actions
+
+Options: --json, --help, --version
+Exit codes:
+  0   success
+  1   error
+  2   usage
+  10  findings
+  11  partial
+
+Other: completion zsh|bash|fish
+Examples: beaver; beaver why node; beaver fix --plan
+### beaver list --help
+Usage: beaver list [--source NAME] [--all] [--json]
+List installed tools.
+Flags: --source NAME, --all, --json
+Example: beaver list --all
+### beaver why --help
+Usage: beaver why <cmd> [--all] [--trace-shell] [--json]
+Inspect a tool's copies, units, and PATH.
+Flags: --all, --trace-shell, --json
+Example: beaver why node
+### beaver fix --help
+Usage: beaver fix [<cmd>] [--only links|path|units] [options]
+Fix broken links, PATH declarations, and redundant units.
+Flags: --only, --plan, --yes, --verbose, --json
+Example: beaver fix --plan
+### beaver remove --help
+Usage: beaver remove <cmd> [--unit ID|--all] [--force] [--plan] [--yes] [--json]
+Remove an installation unit.
+Flags: --unit, --all, --force, --plan, --yes, --json
+Example: beaver remove node --plan
+### beaver upgrade --help
+Usage: beaver upgrade [<name>...] [--plan] [options]
+Inspect or upgrade tools.
+Flags: --plan, --all, --refresh, --yes, --json
+Example: beaver upgrade --plan
+### beaver undo --help
+Usage: beaver undo [<id>|last] [--list] [--yes] [--json]
+Inspect or undo actions.
+Flags: --list, --yes, --json
+Example: beaver undo --list

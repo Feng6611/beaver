@@ -1,0 +1,1 @@
+The plan is approved. Do not write any files and do not make another plan. Reply now with the final text only: the two documents, starting with the line =====README.md===== and then =====COPY-launch.md=====, exactly as specified in the original task.

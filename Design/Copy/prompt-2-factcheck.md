@@ -1,0 +1,14 @@
+Fact check from the owner's side. Please revise both documents and output them again in full, same two markers, nothing else. Do not write files and do not make a plan. Change only what these points require; keep everything else as you wrote it.
+
+1. "safe" without scope. The CLI style forbids unqualified "safe". README intro says "what is safe to change before touching anything"; the tagline says "safely clean up". Rephrase both without an unqualified "safe/safely" (state the scope or the mechanism instead: plan first, undo).
+2. Name-story sentence: "Beaver clears shadowed copies and dead PATH entries". Beaver does not remove shadowed copies as such; many shadowed copies stay in "review" or are protected. It removes extra install units that are `removable`, plus dead PATH entries and broken links. Reword accordingly.
+3. Trash scope. Besides broken symlinks from `clean`, `remove <cmd> --all --force` can move a tool's shared data directory (for example `~/.claude`) to `~/.Trash` after a separate confirmation. Fix "Hard boundaries" ("it moves broken symlinks to ~/.Trash") and the Privacy list ("broken symlinks moved by clean") so they are not limited to symlinks.
+4. Flags that exist but are missing from the Commands block, and that your own samples point to ("--verbose to list", "--all to expand"): `beaver why <cmd> [--all]`, `beaver doctor [--verbose]` (expands folded items such as missing system paths), `beaver fix --plan [--verbose]` (lists the kept-untouched units). Add them to the Commands block. No other new flags.
+5. Non-TTY detail for the FAQ: PATH edits in startup files are medium risk and need a terminal, so `beaver fix --yes` without a TTY runs only the low-risk uninstalls; major upgrades also need a terminal. Make the CI/agent FAQ answer accurate (you may drop "CI" and say scripts or agents, since this is a local Mac tool).
+6. Install placeholders: the Homebrew line is marked "tap pending release", but the `go install` line and the `git clone` URL also do not work yet (the repository is not public). Mark them the same way.
+7. About: "I built Beaver because tracking down shadowed node and python3 binaries across package managers kept costing me time." Keep it only as a clearly owner-verifiable sentence; the owner will confirm it. Leave it, but do not add further personal claims.
+8. COPY-launch:
+   - Homebrew `desc`: avoid the platform name ("macOS") and avoid a three-verb list; still ≤80 characters, no leading article, no final period, no "Beaver".
+   - Topics: drop `package-manager` (Beaver is not a package manager) and the duplicate `mac`; you may add `command-line-tool` or `path-management` if you think they help.
+   - Chinese sentence: the owner's own positioning is 删除、清理、升级、修复 (four actions); your sentence omits 删除. Also it is not "实际生效版本" but which copy (哪一份) is in effect. Rewrite natively in Chinese.
+   - Recount characters for items 2 and 4.
