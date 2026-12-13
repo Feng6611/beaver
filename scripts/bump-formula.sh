@@ -13,15 +13,15 @@ url="https://github.com/Feng6611/beaver/releases/download/v${version}/beaver_dar
 archive=$(mktemp)
 checksum=$(mktemp)
 trap 'rm -f "$archive" "$checksum"' EXIT
-curl -fsSL "$url" -o "$archive"
-curl -fsSL "${url}.sha256" -o "$checksum"
+curl --max-time 120 --retry 3 -fsSL "$url" -o "$archive"
+curl --max-time 120 --retry 3 -fsSL "${url}.sha256" -o "$checksum"
 expected=$(awk 'NR == 1 {print $1}' "$checksum")
 sha=$(shasum -a 256 "$archive" | awk '{print $1}')
 if [[ ! $expected =~ ^[[:xdigit:]]{64}$ || $sha != "$expected" ]]; then
   echo "Release asset SHA-256 mismatch" >&2
   exit 1
 fi
-sed -i '' -E "s|^  url \".*\"|  url \"${url}\"|; s|^  version \".*\"|  version \"${version}\"|; s|^  sha256 \".*\"|  sha256 \"${sha}\"|" "$formula"
+"$root/scripts/render-formula.sh" "$version" "$sha" "$formula"
 if [[ $# -eq 2 ]]; then
   mkdir -p "$2/Formula"
   cp "$formula" "$2/Formula/beaver.rb"
