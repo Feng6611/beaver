@@ -3,14 +3,15 @@
 class Beaver < Formula
   desc "Find CLI tools across sources, and manage Homebrew, nvm, npm, and PATH"
   homepage "https://github.com/Feng6611/beaver"
-  url "https://github.com/Feng6611/beaver/archive/refs/tags/v0.2.1.tar.gz"
-  sha256 "a5ec7c64c922d17f466d4d72719331ad45f42ed45f21e3471d8721113ab13116"
+  url "https://github.com/Feng6611/beaver/releases/download/v0.2.1/beaver_darwin_universal.tar.gz"
+  version "0.2.1"
+  sha256 "fc0382e4d86491229935ea0120a2755dea84d6004731c95b5fb47f24a6c3b7e7"
   license "MIT"
 
-  depends_on "go" => :build
+  depends_on :macos
 
   def install
-    system "go", "build", *std_go_args(ldflags: "-s -w -X github.com/Feng6611/beaver/internal/report.Version=v#{version}"), "./cmd/beaver"
+    bin.install "beaver"
     generate_completions_from_executable(bin/"beaver", "completion")
   end
 

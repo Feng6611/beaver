@@ -9,12 +9,19 @@ fi
 version=$1
 root=$(cd "$(dirname "$0")/.." && pwd)
 formula="$root/packaging/homebrew/beaver.rb"
-url="https://github.com/Feng6611/beaver/archive/refs/tags/v${version}.tar.gz"
+url="https://github.com/Feng6611/beaver/releases/download/v${version}/beaver_darwin_universal.tar.gz"
 archive=$(mktemp)
-trap 'rm -f "$archive"' EXIT
+checksum=$(mktemp)
+trap 'rm -f "$archive" "$checksum"' EXIT
 curl -fsSL "$url" -o "$archive"
+curl -fsSL "${url}.sha256" -o "$checksum"
+expected=$(awk 'NR == 1 {print $1}' "$checksum")
 sha=$(shasum -a 256 "$archive" | awk '{print $1}')
-sed -i '' -E "s|^  url \".*\"|  url \"${url}\"|; s|^  sha256 \".*\"|  sha256 \"${sha}\"|" "$formula"
+if [[ ! $expected =~ ^[[:xdigit:]]{64}$ || $sha != "$expected" ]]; then
+  echo "Release asset SHA-256 mismatch" >&2
+  exit 1
+fi
+sed -i '' -E "s|^  url \".*\"|  url \"${url}\"|; s|^  version \".*\"|  version \"${version}\"|; s|^  sha256 \".*\"|  sha256 \"${sha}\"|" "$formula"
 if [[ $# -eq 2 ]]; then
   mkdir -p "$2/Formula"
   cp "$formula" "$2/Formula/beaver.rb"
