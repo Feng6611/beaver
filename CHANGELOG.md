@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2026-12-13
 
 - Rename the CLI to Beaver and migrate existing application state when needed.
 - Consolidate the interface around overview, list, why, fix, remove, upgrade,
