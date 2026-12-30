@@ -3,11 +3,14 @@ package workflow
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"path/filepath"
 	"strings"
 
 	"github.com/Feng6611/beaver/internal/model"
+	"github.com/Feng6611/beaver/internal/report"
+	"github.com/Feng6611/beaver/internal/update"
 )
 
 // A successful manager exit is durable history, even if the subsequent
@@ -30,6 +33,11 @@ func (s Service) verifyUnit(a model.Action, latest string) error {
 		i := strings.LastIndexByte(a.Argv[5], '@')
 		if err != nil || i <= 0 || json.Unmarshal(data, &pkg) != nil || pkg.Name != a.Argv[5][:i] || pkg.Version != a.Argv[5][i+1:] {
 			return errUnverified
+		}
+		// A new version, or an older undo record, can bring a script that the
+		// plan could not know about.
+		if update.NpmInstallScripts(s.Config.FS, root) {
+			return fmt.Errorf("%w "+report.NpmScriptsSkipped, errUnverified, report.ActionCommand(a.Argv))
 		}
 	case "brew":
 		r := s.Config.Runner.Run(a.Argv[0], "info", "--json=v2", a.Argv[2], a.Argv[3])

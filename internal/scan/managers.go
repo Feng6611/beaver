@@ -22,6 +22,9 @@ func Managers(c Config, r model.Report) model.Managers {
 			(real == mas || strings.HasPrefix(real, root+"/Cellar/mas/") && filepath.Base(real) == "mas") {
 			m.Mas = mas
 		}
+		if npm := homebrewNPM(c.FS, root); npm != "" {
+			m.NPM[root] = npm
+		}
 	}
 	for _, t := range r.Tools {
 		if t.Name != "node" {
@@ -42,6 +45,27 @@ func Managers(c Config, r model.Report) model.Managers {
 		}
 	}
 	return m
+}
+
+// homebrewNPM returns the npm linked into a Homebrew prefix. Global packages
+// live under the prefix, not under the keg that node resolves to, so the
+// prefix cannot be derived from the node executable's real path.
+func homebrewNPM(fs FS, root string) string {
+	node, ok := executable(fs, filepath.Join(root, "bin", "node"))
+	keg := strings.TrimSuffix(node, "/bin/node")
+	formula := filepath.Base(filepath.Dir(keg))
+	if !ok || node != filepath.Join(root, "Cellar", formula, filepath.Base(keg), "bin", "node") ||
+		formula != "node" && !strings.HasPrefix(formula, "node@") {
+		return ""
+	}
+	npm := filepath.Join(root, "bin", "npm")
+	real, ok := executable(fs, npm)
+	cli := filepath.Join("lib", "node_modules", "npm", "bin", "npm-cli.js")
+	// npm is either installed into the prefix or kept inside the same keg.
+	if !ok || real != filepath.Join(root, cli) && real != filepath.Join(keg, cli) {
+		return ""
+	}
+	return npm
 }
 
 func executable(fs FS, path string) (string, bool) {

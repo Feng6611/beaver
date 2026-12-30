@@ -153,7 +153,7 @@ python.org Framework 版本或 MAS app。每个副本有且只有一个 `unit_id
 | `beaver fix --plan [<cmd>] [--json]` | 只读预览完整单元的当前计划。可执行计划含准确命令或启动文件目标 |
 | `beaver fix [--yes]` | 分组确认可做的 PATH 修复和多余安装单元卸载 |
 | `beaver remove <cmd> [--unit <id> \| --all] [--force] [--yes]` | 默认卸载可做组中的多余单元。单元用 `--unit` 选择。全量模式需 `--force` 并逐个输入 ID，包含合格的 active 单元。共享数据单独确认 |
-| `beaver outdated [--json] [--refresh]` | 检查 Homebrew、各 nvm/pkg npm 前缀和已识别的 mas。缓存有效期为 Homebrew/mas 15 分钟，npm 6 小时 |
+| `beaver outdated [--json] [--refresh]` | 检查 Homebrew、各 nvm/pkg/Homebrew node 的 npm 前缀和已识别的 mas。找不到可信 npm 的前缀，其下的包逐个列出并说明未检查。缓存有效期为 Homebrew/mas 15 分钟，npm 6 小时 |
 | `beaver upgrade --plan \| --apply [--only <name>...] [--yes]` | 预览或执行更新。默认选 patch/minor。major 需点名并在终端确认，也可用完整单元 ID 消除同名歧义 |
 | `beaver update` | 在终端检查更新并按编号选择。输入 `a` 恢复默认勾选，回车生成执行清单 |
 | `beaver history [--json]` | 列出历史和状态，发现 pending 时在 stderr 提示 |
@@ -192,7 +192,7 @@ python.org Framework 版本或 MAS app。每个副本有且只有一个 `unit_id
 - `remove` 委托安装器处理包内文件。安装单元消失后可单独确认清理只引用其路径的启动行。
   `remove claude --all --force` 可单独确认把 `~/.claude` 移到当前用户废纸篓，前提是本次卸载成功且扫描中的 `claude` 单元已消失。
 - 历史文件为 `~/Library/Application Support/beaver/history.jsonl`。记录原始参数、执行前版本和位置、状态、撤销描述及输出尾部。
-  Homebrew 撤销重装同名、同来源的包，得到的版本可能不同。npm 撤销安装原版本。废纸篓撤销要求目标仍为空且源对象可验证。
+  Homebrew 撤销重装同名、同来源的包，得到的版本可能不同。npm 撤销安装原版本。带安装脚本的 npm 包不由 beaver 更新，卸载后也不提供自动撤销，只给出 npm 命令。废纸篓撤销要求目标仍为空且源对象可验证。
 - 缓存位于 `~/Library/Caches/beaver/outdated.json`。执行升级前重新获取目标来源的数据。网络或格式错误标为 partial。
   nvm 版本、自更新应用、未经信任的 tap 以及未能可靠比较的版本只列出。详情及真机验证边界见 `Docs/IMPLEMENTATION.md` 和 `Docs/PHASE2.md`。
 

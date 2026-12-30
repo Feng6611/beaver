@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Check, update and remove npm global packages that belong to Homebrew's node.
+  They were missing from Update without any notice.
+- List npm packages whose prefix has no verified npm as not checked, with the
+  reason.
+- Leave npm packages with an install script to npm, and show the command to run.
+  Beaver disables those scripts, which could leave a package broken. Removing
+  such a package from Beaver can no longer be undone automatically.
+- Accept command names such as `claude` in `beaver upgrade <name>`, not only
+  package names.
+
 ## 0.3.0 - 2026-12-30
 
 - Add an interactive terminal interface: running `beaver` in a terminal now

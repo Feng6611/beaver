@@ -255,14 +255,16 @@ func TestUndoTrashRefusesExistingDestination(t *testing.T) {
 func TestUndoInstallerUsesRecordedReinstall(t *testing.T) {
 	const brew = "/opt/homebrew/bin/brew"
 	const prefix = "/fixture/.nvm/versions/node/v22"
-	npm := prefix + "/bin/npm"
-	m := Managers{Brew: brew, NPM: map[string]string{prefix: npm}}
+	const brewPrefix = "/opt/homebrew"
+	npm, brewNPM := prefix+"/bin/npm", brewPrefix+"/bin/npm"
+	m := Managers{Brew: brew, NPM: map[string]string{prefix: npm, brewPrefix: brewNPM}}
 	for _, tc := range []struct {
 		path            string
 		remove, restore []string
 	}{
 		{"/opt/homebrew/Cellar/example", []string{brew, "uninstall", "--formula", "example"}, []string{brew, "install", "--formula", "example"}},
 		{prefix + "/lib/node_modules/example", []string{npm, "--prefix", prefix, "uninstall", "--global", "example"}, []string{npm, "--prefix", prefix, "install", "--global", "example@1.2.3"}},
+		{brewPrefix + "/lib/node_modules/example", []string{brewNPM, "--prefix", brewPrefix, "uninstall", "--global", "example"}, []string{brewNPM, "--prefix", brewPrefix, "install", "--global", "example@1.2.3"}},
 	} {
 		e, f := fixtureEngine(t)
 		var calls [][]string
