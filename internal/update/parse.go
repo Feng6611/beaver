@@ -229,7 +229,10 @@ func npm(r run.Runner, executable, prefix string) ([]model.Update, bool) {
 		path := filepath.Join(prefix, "lib", "node_modules", name)
 		u := model.Update{Name: name, Kind: "npm-global", Path: path, Scope: prefix, UnitID: "npm-global:" + path, Current: row.Current, Latest: row.Latest}
 		if u.IsNodeHelper() {
-			u.Blocked = messages.NvmUpdate
+			u.Blocked = messages.NodeBundledUpdate
+			if strings.Contains(prefix, "/.nvm/versions/node/") {
+				u.Blocked = messages.NvmUpdate
+			}
 		}
 		out = append(out, u)
 	}

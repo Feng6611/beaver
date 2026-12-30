@@ -120,15 +120,20 @@ func TestBrewInstallRequestUsesReceiptEvidence(t *testing.T) {
 func TestNpmNodeVersionsUseScannedPrefixes(t *testing.T) {
 	const nvm = "/fixture/.nvm/versions/node/v20.9.0"
 	const pkg = "/usr/local"
-	nvmVersion, pkgVersion := "20.9.0", "22.22.1"
+	const brew = "/opt/homebrew"
+	nvmVersion, pkgVersion, brewVersion := "20.9.0", "22.22.1", "25.3.0"
 	r := model.Report{Tools: []model.Tool{{Name: "node", Copies: []model.Copy{
 		{RealPath: nvm + "/bin/node", Version: &nvmVersion},
 		{RealPath: pkg + "/bin/node", Version: &pkgVersion},
-		{RealPath: "/opt/homebrew/bin/node", Version: &pkgVersion},
+		{Path: brew + "/bin/node", RealPath: brew + "/Cellar/node/25.3.0/bin/node", Version: &brewVersion},
 	}}}}
 	m := model.Managers{NPM: map[string]string{nvm: nvm + "/bin/npm", pkg: pkg + "/bin/npm"}}
+	if got := npmNodeVersions(r, m); len(got) != 2 {
+		t.Fatalf("version without a verified npm: %v", got)
+	}
+	m.NPM[brew] = brew + "/bin/npm"
 	got := npmNodeVersions(r, m)
-	if len(got) != 2 || got[nvm] != nvmVersion || got[pkg] != pkgVersion {
+	if len(got) != 3 || got[brew] != brewVersion || got[nvm] != nvmVersion || got[pkg] != pkgVersion {
 		t.Fatalf("node versions: %v", got)
 	}
 }

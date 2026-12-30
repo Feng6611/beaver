@@ -303,3 +303,32 @@ func TestUpgradeNonTTYOnlyPatchMinorAndNeverMASOrMajor(t *testing.T) {
 		}
 	}
 }
+
+func TestRequestedUpdatesAcceptCommandNames(t *testing.T) {
+	r := model.Report{Tools: []model.Tool{
+		{Name: "claude", Copies: []model.Copy{{UnitID: "code"}}},
+		{Name: "gemini", Copies: []model.Copy{{UnitID: "other"}}},
+	}}
+	rows := []model.Update{{Name: "@anthropic-ai/claude-code", UnitID: "code"}, {Name: "gemini", UnitID: "gemini"}, {Name: "other", UnitID: "other"}}
+	for _, tc := range []struct {
+		names []string
+		want  []string
+	}{
+		{nil, []string{"code", "gemini", "other"}},
+		{[]string{"claude"}, []string{"code"}},
+		{[]string{"gemini"}, []string{"gemini"}}, // A package name wins over a command.
+		{[]string{"other", "claude"}, []string{"code", "other"}},
+	} {
+		got, err := requestedUpdates(tc.names, r, rows)
+		ids := []string{}
+		for _, u := range got {
+			ids = append(ids, u.UnitID)
+		}
+		if err != nil || !slices.Equal(ids, tc.want) {
+			t.Errorf("%v: got %v, %v", tc.names, ids, err)
+		}
+	}
+	if _, err := requestedUpdates([]string{"claude", "missing"}, r, rows); err == nil {
+		t.Error("unknown name accepted")
+	}
+}

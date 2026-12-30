@@ -327,7 +327,7 @@ func (s Service) PrepareUpgrade(ctx context.Context, snap Snapshot, opts Upgrade
 		if len(targets) == 0 && opts.Unit == "" && !opts.All && len(opts.Names) == 0 && u.Blocked == "" && !u.DirectInstall() {
 			continue
 		}
-		if len(opts.Names) > 0 && !matchesRequestedUpdate(opts.Names, snap.Report, u) {
+		if len(opts.Names) > 0 && !MatchesRequestedUpdate(opts.Names, snap.Report, u) {
 			continue
 		}
 		u := u

@@ -293,6 +293,8 @@ const (
 	UnverifiedTap        = "Homebrew tap could not be verified."
 	SelfUpdating         = "Uses its own updater."
 	NvmUpdate            = "Managed by nvm; update with nvm."
+	NodeBundledUpdate    = "Bundled with Node.js; update Node.js instead."
+	NpmUnverified        = "Not checked: no verified npm for %s; update it with its own npm."
 	MasPrivileges        = "Blocked: mas may prompt for elevated privileges; update via App Store."
 	BrewPinned           = "Pinned by Homebrew."
 	UpdateInUse          = "Running, referenced, or has dependent units."

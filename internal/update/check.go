@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"path/filepath"
 	"slices"
@@ -175,6 +176,13 @@ func Check(cfg scan.Config, engine apply.Engine, r model.Report, managers model.
 			if u.Kind == "nvm-node" {
 				result.Updates = append(result.Updates, model.Update{Name: u.OwnerDetail, UnitID: u.ID, Path: u.Root, Current: strings.TrimPrefix(u.OwnerDetail, "v"), Kind: u.Kind, Blocked: messages.NvmUpdate})
 			}
+			// npm only reports packages under its own prefix. List the rest with
+			// a reason, since no query result would mention them.
+			prefix, _, ok := strings.Cut(u.Root, "/lib/node_modules/")
+			if u.Kind == "npm-global" && ok && managers.NPM[prefix] == "" {
+				result.Updates = append(result.Updates, model.Update{Name: u.OwnerDetail, UnitID: u.ID, Path: u.Root, Scope: prefix,
+					Current: installedVersion(r, u.ID), Kind: u.Kind, Blocked: fmt.Sprintf(messages.NpmUnverified, prefix)})
+			}
 		}
 	}
 	seen := map[string]bool{}
@@ -227,13 +235,27 @@ func npmNodeVersions(r model.Report, managers model.Managers) map[string]string 
 			continue
 		}
 		for _, c := range tool.Copies {
-			prefix := filepath.Dir(filepath.Dir(c.RealPath))
-			if managers.NPM[prefix] != "" && c.Version != nil {
-				versions[prefix] = *c.Version
+			// Homebrew links node into its prefix from a versioned keg.
+			for _, path := range []string{c.RealPath, c.Path} {
+				prefix := filepath.Dir(filepath.Dir(path))
+				if managers.NPM[prefix] != "" && c.Version != nil {
+					versions[prefix] = *c.Version
+				}
 			}
 		}
 	}
 	return versions
+}
+
+func installedVersion(r model.Report, unit string) string {
+	for _, tool := range r.Tools {
+		for _, c := range tool.Copies {
+			if c.UnitID == unit && c.Version != nil {
+				return *c.Version
+			}
+		}
+	}
+	return ""
 }
 
 func Source(u model.Update, m model.Managers) string {

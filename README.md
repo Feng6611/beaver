@@ -220,7 +220,7 @@ Pass `--only links|path|units` (comma-separated) to limit scope, or `beaver fix 
 
 - **Original package managers**: Updates run through `brew upgrade` or `npm --prefix <prefix> install --global`.
 - **Interactive and non-TTY behavior**: `beaver upgrade --plan` prints available updates without making changes. The interactive list starts unchecked. Select packages with Space and review each version, location and manager command before upgrading. In a non-TTY environment, `beaver upgrade --yes` applies patch and minor updates only; major updates are always skipped in non-TTY (even when named explicitly) and cause exit `11`.
-- **Excluded items**: Beaver lists but never upgrades nvm Node versions themselves, self-updating apps (Sparkle or casks with `auto_updates`), items from untrusted Homebrew taps, or Mac App Store apps (use the App Store).
+- **Excluded items**: Beaver lists but never upgrades nvm Node versions themselves, self-updating apps (Sparkle or casks with `auto_updates`), items from untrusted Homebrew taps, or Mac App Store apps (use the App Store). npm packages under a prefix without a verified npm are listed as not checked, with the reason.
 - **Caching**: Update checks are cached for 15 minutes (Homebrew and `mas`) and 6 hours (npm). Pass `--refresh` to bypass the cache.
 
 ### Scripting and JSON output

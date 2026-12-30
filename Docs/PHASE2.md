@@ -9,7 +9,7 @@
 2. **动作只来自评估**：Action 只能由 `rules` 对安装单元的评估生成；执行前**重新扫描并重新评估**该单元（防止扫描与执行之间状态变了），结果不同就中止该条并说明。
 3. **委托原安装器**：卸载与升级只调用原包管理器。允许的写命令白名单（参数逐个校验，与只读白名单分开）：
    - `brew uninstall --formula|--cask <name>`、`brew upgrade --formula|--cask <name>`、`brew install --formula|--cask <name>`（仅 undo）
-   - `npm --prefix <prefix> uninstall --global <pkg>`、`npm --prefix <prefix> install --global <pkg>@<version>`（prefix 必须是扫描到的 nvm/pkg node 前缀）
+   - `npm --prefix <prefix> uninstall --global <pkg>`、`npm --prefix <prefix> install --global <pkg>@<version>`（prefix 必须是扫描到的 nvm/pkg/Homebrew node 前缀）
    - `mas upgrade <id>`（仅当 mas 已安装）
    - 环境变量固定：`HOMEBREW_NO_AUTO_UPDATE=1`、`HOMEBREW_NO_INSTALL_CLEANUP=1`、`HOMEBREW_NO_ENV_HINTS=1`。
 4. **永不**：sudo；卸载 pkg、python.org Framework、system、app-bundled 单元（只给说明与手动步骤）；修改 `/etc`；删除文件（只移到 `~/.Trash`）；自动信任 brew tap。
@@ -43,7 +43,7 @@
 
 ## 4. 更新检查
 
-- brew：`brew outdated --json=v2`（含 cask，`--greedy` 不用）；npm：每个 nvm/pkg prefix 运行 `npm --prefix P outdated --global --json`；mas：`mas outdated`（若有）。只读白名单要加这些。
+- brew：`brew outdated --json=v2`（含 cask，`--greedy` 不用）；npm：每个 nvm/pkg/Homebrew node prefix 运行 `npm --prefix P outdated --global --json`；mas：`mas outdated`（若有）。只读白名单要加这些。
 - 缓存到 `~/Library/Caches/<app>/outdated.json`：brew/mas 15 分钟，npm 6 小时；`--refresh` 忽略缓存。网络失败按 partial 处理。
 - 默认勾选策略：patch 与 minor 勾选；major 列出不勾；nvm 的 node 版本本身不升级（只列）；自带更新机制的 app（Sparkle / 自更新 cask，`auto_updates: true`）只列出不勾；来自未信任 tap 的项标红、不可勾选并说明原因。
 - 交互选择只用标准库：编号列表 + 输入编号切换勾选、`a` 全选默认、回车确认；非 TTY 时 `update` 报错并提示用 `upgrade`。

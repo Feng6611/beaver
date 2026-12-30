@@ -153,7 +153,7 @@ python.org Framework 版本或 MAS app。每个副本有且只有一个 `unit_id
 | `beaver fix --plan [<cmd>] [--json]` | 只读预览完整单元的当前计划。可执行计划含准确命令或启动文件目标 |
 | `beaver fix [--yes]` | 分组确认可做的 PATH 修复和多余安装单元卸载 |
 | `beaver remove <cmd> [--unit <id> \| --all] [--force] [--yes]` | 默认卸载可做组中的多余单元。单元用 `--unit` 选择。全量模式需 `--force` 并逐个输入 ID，包含合格的 active 单元。共享数据单独确认 |
-| `beaver outdated [--json] [--refresh]` | 检查 Homebrew、各 nvm/pkg npm 前缀和已识别的 mas。缓存有效期为 Homebrew/mas 15 分钟，npm 6 小时 |
+| `beaver outdated [--json] [--refresh]` | 检查 Homebrew、各 nvm/pkg/Homebrew node 的 npm 前缀和已识别的 mas。找不到可信 npm 的前缀，其下的包逐个列出并说明未检查。缓存有效期为 Homebrew/mas 15 分钟，npm 6 小时 |
 | `beaver upgrade --plan \| --apply [--only <name>...] [--yes]` | 预览或执行更新。默认选 patch/minor。major 需点名并在终端确认，也可用完整单元 ID 消除同名歧义 |
 | `beaver update` | 在终端检查更新并按编号选择。输入 `a` 恢复默认勾选，回车生成执行清单 |
 | `beaver history [--json]` | 列出历史和状态，发现 pending 时在 stderr 提示 |

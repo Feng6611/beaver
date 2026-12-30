@@ -14,6 +14,7 @@ import (
 	"github.com/Feng6611/beaver/internal/rules"
 	"github.com/Feng6611/beaver/internal/scan"
 	"github.com/Feng6611/beaver/internal/update"
+	"github.com/Feng6611/beaver/internal/workflow"
 )
 
 func (x execution) checkUpdates(cfg scan.Config, live, persist bool) (model.Report, model.Managers, update.Result) {
@@ -54,6 +55,32 @@ func (x execution) outdated(cfg scan.Config, args []string) int {
 		}
 	}
 	return updateExit(result)
+}
+
+// requestedUpdates selects rows by package name or unit ID. A name that
+// matches neither can still be a command, such as claude or codex.
+func requestedUpdates(names []string, r model.Report, rows []model.Update) ([]model.Update, error) {
+	if len(names) == 0 {
+		return rows, nil
+	}
+	units := map[string]bool{}
+	for _, name := range names {
+		direct := func(u model.Update) bool { return u.Name == name || u.UnitID == name }
+		match := direct
+		if !slices.ContainsFunc(rows, direct) {
+			match = func(u model.Update) bool { return workflow.MatchesRequestedUpdate([]string{name}, r, u) }
+		}
+		found := false
+		for _, u := range rows {
+			if match(u) {
+				units[u.UnitID], found = true, true
+			}
+		}
+		if !found {
+			return nil, fmt.Errorf(report.UpdateUnknownName, name)
+		}
+	}
+	return slices.DeleteFunc(slices.Clone(rows), func(u model.Update) bool { return !units[u.UnitID] }), nil
 }
 
 func updateExit(result update.Result) int {
@@ -165,14 +192,13 @@ func (x execution) upgrade(cfg scan.Config, args []string) int {
 			}
 			return x.outdated(cfg, out)
 		}
-		_, _, result := x.checkUpdates(cfg, refresh, true)
+		r, _, result := x.checkUpdates(cfg, refresh, true)
 		result = result.Visible(all)
-		for _, name := range names {
-			if !slices.ContainsFunc(result.Updates, func(u model.Update) bool { return u.Name == name || u.UnitID == name }) {
-				return x.fail(fmt.Errorf(report.UpdateUnknownName, name))
-			}
+		requested, err := requestedUpdates(names, r, result.Updates)
+		if err != nil {
+			return x.fail(err)
 		}
-		result.Updates = slices.DeleteFunc(result.Updates, func(u model.Update) bool { return !slices.Contains(names, u.Name) && !slices.Contains(names, u.UnitID) })
+		result.Updates = requested
 		if jsonOut {
 			if err := json.NewEncoder(x.out).Encode(result); err != nil {
 				return x.fail(err)
@@ -199,15 +225,11 @@ func (x execution) upgrade(cfg scan.Config, args []string) int {
 	}
 	rows := []model.Update{}
 	skipped := false
-	for _, name := range names {
-		if !slices.ContainsFunc(result.Updates, func(u model.Update) bool { return u.Name == name || u.UnitID == name }) {
-			return x.fail(fmt.Errorf(report.UpdateUnknownName, name))
-		}
+	requested, err := requestedUpdates(names, r, result.Updates)
+	if err != nil {
+		return x.fail(err)
 	}
-	for _, item := range result.Updates {
-		if len(names) > 0 && !slices.Contains(names, item.Name) && !slices.Contains(names, item.UnitID) {
-			continue
-		}
+	for _, item := range requested {
 		if item.Change == "major" || item.Blocked != "" || item.Kind == "mas" {
 			skipped = true
 			continue
@@ -345,13 +367,9 @@ func (x execution) interactiveUpdate(cfg scan.Config, args []string) int {
 	}
 	r, m, result := x.checkUpdates(cfg, true, false)
 	entries, opts := updateText(result.Visible(false))
-	for _, name := range args {
-		if !slices.ContainsFunc(entries, func(u model.Update) bool { return u.Name == name || u.UnitID == name }) {
-			return x.fail(fmt.Errorf(report.UpdateUnknownName, name))
-		}
-	}
-	if len(args) > 0 {
-		entries = slices.DeleteFunc(entries, func(u model.Update) bool { return !slices.Contains(args, u.Name) && !slices.Contains(args, u.UnitID) })
+	entries, err := requestedUpdates(args, r, entries)
+	if err != nil {
+		return x.fail(err)
 	}
 	opts.TTY = x.tty
 	opts.Choosing = r.ScanStatus != "partial"

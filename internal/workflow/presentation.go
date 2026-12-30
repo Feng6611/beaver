@@ -148,9 +148,9 @@ func updateSource(snap Snapshot, id string) (string, string) {
 	return "", "Installation unavailable in the current inventory. Rescan before updating."
 }
 
-// Prefer the units that own a known command. Package names remain usable
+// MatchesRequestedUpdate prefers the units that own a known command. Package names remain usable
 // when there is no command by that name in the inventory.
-func matchesRequestedUpdate(names []string, r model.Report, u model.Update) bool {
+func MatchesRequestedUpdate(names []string, r model.Report, u model.Update) bool {
 	for _, name := range names {
 		if name == u.UnitID {
 			return true
