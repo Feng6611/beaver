@@ -1,0 +1,160 @@
+name: Homebrew
+
+# Builds the bottle for a release, checks that it installs, then publishes it and
+# updates the tap. Pull requests build and check only.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      HOMEBREW_TAP_TOKEN:
+        required: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag, such as v0.2.1
+        required: true
+  pull_request:
+    paths:
+      - .github/workflows/homebrew.yml
+      - packaging/homebrew/**
+      - scripts/**
+
+permissions:
+  contents: read
+
+env:
+  HOMEBREW_NO_AUTO_UPDATE: '1'
+
+jobs:
+  bottle:
+    runs-on: macos-latest
+    outputs:
+      version: ${{ steps.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build bottle
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [ -z "$TAG" ]; then
+            TAG="v$(sed -n 's/^  version "\(.*\)"$/\1/p' packaging/homebrew/beaver.rb)"
+          fi
+          version="${TAG#v}"
+          bottle="beaver-$version.all.bottle.tar.gz"
+          mkdir -p dist
+          gh release download "$TAG" --dir dist --pattern 'beaver_darwin_universal.tar.gz*'
+          (cd dist && shasum -a 256 -c beaver_darwin_universal.tar.gz.sha256)
+          sha=$(shasum -a 256 dist/beaver_darwin_universal.tar.gz | awk '{print $1}')
+          # Never replace a published bottle: the tap already pins its hash.
+          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qxF "$bottle"; then
+            gh release download "$TAG" --dir dist --pattern "$bottle"
+          else
+            scripts/build-bottle.sh "$version" "$sha" "dist/$bottle"
+          fi
+          scripts/render-formula.sh "$version" "$sha" dist/beaver.rb \
+            "$(shasum -a 256 "dist/$bottle" | awk '{print $1}')"
+          cat dist/beaver.rb
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: homebrew
+          path: |
+            dist/beaver.rb
+            dist/*.bottle.tar.gz
+
+  test:
+    needs: bottle
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, macos-26-intel, xcode-27]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: homebrew
+          path: dist
+      - name: Select an outdated Xcode
+        run: |
+          fake="$RUNNER_TEMP/Xcode.app/Contents"
+          mkdir -p "$fake/Developer"
+          ln -s "$(xcode-select -p)"/* "$fake/Developer/"
+          plutil -create xml1 "$fake/version.plist"
+          plutil -insert CFBundleShortVersionString -string 10.0 "$fake/version.plist"
+          sudo xcode-select -s "$fake/Developer"
+          brew config | grep -F 'Xcode: 10.0'
+      - name: Install the bottle
+        env:
+          VERSION: ${{ needs.bottle.outputs.version }}
+        run: |
+          brew tap-new --no-git feng6611/tap >/dev/null
+          sed "s|root_url \".*\"|root_url \"file://$PWD/dist\"|" dist/beaver.rb \
+            > "$(brew --repository feng6611/tap)/Formula/beaver.rb"
+          brew install feng6611/tap/beaver
+          # Not "brew test": it needs an SDK, so it rejects the outdated Xcode.
+          "$(brew --prefix)/bin/beaver" --version | grep -qxF "beaver v$VERSION"
+          brew info --json=v2 feng6611/tap/beaver |
+            jq -e '.formulae[0].installed[0].poured_from_bottle'
+
+  publish:
+    if: github.event_name != 'pull_request'
+    needs: [bottle, test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag }}
+      VERSION: ${{ needs.bottle.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: homebrew
+          path: dist
+      - name: Upload bottle to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          bottle="beaver-$VERSION.all.bottle.tar.gz"
+          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qxF "$bottle"; then
+            echo "$bottle is already published."
+          else
+            gh release upload "$TAG" "dist/$bottle"
+          fi
+      - name: Check tap token
+        id: tap-token
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -z "$TAP_TOKEN" ]; then
+            echo "::warning::HOMEBREW_TAP_TOKEN is empty; skipping Homebrew tap update."
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Checkout Homebrew tap
+        if: steps.tap-token.outputs.available == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: Feng6611/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: tap
+          ref: main
+      - name: Update Homebrew formula
+        if: steps.tap-token.outputs.available == 'true'
+        run: |
+          cp dist/beaver.rb tap/Formula/beaver.rb
+          git -C tap config user.name 'github-actions[bot]'
+          git -C tap config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C tap add Formula/beaver.rb
+          if git -C tap diff --cached --quiet; then
+            echo "Homebrew formula is already up to date."
+          else
+            git -C tap commit -m "beaver $VERSION"
+            git -C tap push origin HEAD:main
+          fi

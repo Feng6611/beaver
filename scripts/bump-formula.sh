@@ -12,7 +12,8 @@ formula="$root/packaging/homebrew/beaver.rb"
 url="https://github.com/Feng6611/beaver/releases/download/v${version}/beaver_darwin_universal.tar.gz"
 archive=$(mktemp)
 checksum=$(mktemp)
-trap 'rm -f "$archive" "$checksum"' EXIT
+bottle=$(mktemp)
+trap 'rm -f "$archive" "$checksum" "$bottle"' EXIT
 curl --max-time 120 --retry 3 -fsSL "$url" -o "$archive"
 curl --max-time 120 --retry 3 -fsSL "${url}.sha256" -o "$checksum"
 expected=$(awk 'NR == 1 {print $1}' "$checksum")
@@ -23,7 +24,12 @@ if [[ ! $expected =~ ^[[:xdigit:]]{64}$ || $sha != "$expected" ]]; then
 fi
 "$root/scripts/render-formula.sh" "$version" "$sha" "$formula"
 if [[ $# -eq 2 ]]; then
+  if ! curl --max-time 120 --retry 3 -fsSL "${url%/*}/beaver-${version}.all.bottle.tar.gz" -o "$bottle"; then
+    echo "v${version} has no Homebrew bottle; run the Homebrew workflow for this tag first" >&2
+    exit 1
+  fi
   mkdir -p "$2/Formula"
-  cp "$formula" "$2/Formula/beaver.rb"
+  "$root/scripts/render-formula.sh" "$version" "$sha" "$2/Formula/beaver.rb" \
+    "$(shasum -a 256 "$bottle" | awk '{print $1}')"
 fi
 printf 'SHA-256: %s\n' "$sha"
