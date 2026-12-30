@@ -1,0 +1,15 @@
+name: TMP e2e
+on: { push: { branches: ['claude/**'] } }
+permissions: { contents: read }
+jobs:
+  e2e:
+    runs-on: macos-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod, cache: false }
+      - run: brew install tmux watch watchexec & npm i -g semver@7.5.0 & go build -o bin/beaver ./cmd/beaver & wait
+        env: { HOMEBREW_NO_AUTO_UPDATE: '1' }
+      - run: scripts/tmp-e2e.sh
+        env: { TERM: xterm-256color, HOMEBREW_NO_AUTO_UPDATE: '1' }
