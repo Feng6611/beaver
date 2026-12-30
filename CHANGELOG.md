@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1 - 2026-12-30
 
 - Check, update and remove npm global packages that belong to Homebrew's node.
   They were missing from Update without any notice.
