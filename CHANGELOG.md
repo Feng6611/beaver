@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0 - 2026-12-30
+
+- Add an interactive terminal interface: running `beaver` in a terminal now
+  opens a menu for Installed, Update, Duplicates and PATH. Piped output, `--json`,
+  `--plan` and `--yes` behave as before.
+- Search installed tools, inspect each copy, and see shell history and package
+  evidence for whether a tool is in use.
+- Mark several installations and review them together before a batch upgrade or
+  removal. High-risk removals still need `--force` and a typed installation ID.
+- Check the installed state after each package change and report anything that
+  could not be verified.
+- The interactive `beaver upgrade` list now starts with nothing selected.
+- Ship a Homebrew bottle, so `brew install` no longer fails on an outdated Xcode.
+
 ## 0.2.1 - 2026-12-13
 
 - Fix the release workflow so tagged builds publish the universal binary.

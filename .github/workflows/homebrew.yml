@@ -88,13 +88,6 @@ jobs:
           plutil -insert CFBundleShortVersionString -string 10.0 "$fake/version.plist"
           sudo xcode-select -s "$fake/Developer"
           brew config | grep -F 'Xcode: 10.0'
-      - name: TEMP control, formula without a bottle must fail
-        run: |
-          brew tap-new --no-git feng6611/control >/dev/null
-          sed '/^  bottle do$/,/^  end$/d' dist/beaver.rb > "$(brew --repository feng6611/control)/Formula/beaver.rb"
-          if brew install feng6611/control/beaver 2>&1 | tee control.txt; then exit 1; fi
-          grep 'below the minimum supported version' control.txt
-          brew untap --force feng6611/control
       - name: Install the bottle
         run: |
           brew tap-new --no-git feng6611/tap >/dev/null

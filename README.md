@@ -30,7 +30,7 @@ a typed installation ID.
 
 ## Quick start
 
-Install via Homebrew (tap pending release):
+Install via Homebrew:
 
 ```sh
 brew install feng6611/tap/beaver
