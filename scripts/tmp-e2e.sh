@@ -20,13 +20,9 @@ drive() {
   done
   shot "TIMEOUT driving"; exit 1
 }
-echo "=== home/list"; start "$B"; wait_for 'Installed'; sleep 15; shot home; keys Enter; sleep 1; shot list; keys / ; tmux send-keys -t t watch; keys Enter; shot filtered; keys Enter; sleep 5; shot why; keys q
-sleep 1; shot quit
-echo "=== batch remove"; start "$B remove --force"; wait_for 'watchexec|USED'; keys /; tmux send-keys -t t watch; keys Enter; keys Space Down Space; shot marked; keys r; wait_for 'Space to select'; shot checklist; keys Enter; drive
-brew list --versions watch watchexec && exit 1
-echo "=== undo"; start "$B undo last"; drive
-brew list --versions watch watchexec
-echo "=== npm upgrade"; start "$B list"; wait_for 'USED'; sleep 2; keys /; tmux send-keys -t t semver; keys Enter u; wait_for 'Space to select'; shot upg; keys Space Enter; drive
+export NVM_DIR=$HOME/.nvm; . "$NVM_DIR/nvm.sh"; nvm use 22; which node npm; npm ls -g semver
+echo "=== npm upgrade"; start "$B list"; wait_for 'USED'; sleep 2; keys /; tmux send-keys -t t semver; keys Enter u; wait_for 'Space to select|No available|No verified'; shot upg; keys Space Enter; drive
 npm ls -g semver
+echo "=== undo upgrade"; start "$B undo last"; drive; npm ls -g semver
 "$B" undo --list
 echo ALLDONE

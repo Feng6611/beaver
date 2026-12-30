@@ -89,12 +89,15 @@ jobs:
           sudo xcode-select -s "$fake/Developer"
           brew config | grep -F 'Xcode: 10.0'
       - name: Install the bottle
+        env:
+          VERSION: ${{ needs.bottle.outputs.version }}
         run: |
           brew tap-new --no-git feng6611/tap >/dev/null
           sed "s|root_url \".*\"|root_url \"file://$PWD/dist\"|" dist/beaver.rb \
             > "$(brew --repository feng6611/tap)/Formula/beaver.rb"
           brew install feng6611/tap/beaver
-          brew test feng6611/tap/beaver
+          # Not "brew test": it needs an SDK, so it rejects the outdated Xcode.
+          "$(brew --prefix)/bin/beaver" --version | grep -qxF "beaver v$VERSION"
           brew info --json=v2 feng6611/tap/beaver |
             jq -e '.formulae[0].installed[0].poured_from_bottle'
 
