@@ -332,3 +332,47 @@ func TestRequestedUpdatesAcceptCommandNames(t *testing.T) {
 		t.Error("unknown name accepted")
 	}
 }
+
+type npmFixtureFS struct {
+	versionFixtureFS
+	prefix string
+}
+
+func (f npmFixtureFS) EvalSymlinks(p string) (string, error) {
+	if p == f.prefix+"/bin/npm" {
+		p = f.prefix + "/lib/node_modules/npm/bin/npm-cli.js"
+	}
+	return f.versionFixtureFS.EvalSymlinks(p)
+}
+
+type npmFixtureRunner struct{ fixtureUpdates }
+
+func (r *npmFixtureRunner) Run(name string, args ...string) run.Result {
+	if filepath.Base(name) == "npm" {
+		return run.Result{ExitCode: 1, Stdout: `{"plain":{"current":"1.0.0","latest":"1.0.1"},"scripted":{"current":"1.0.0","latest":"1.0.1"}}`}
+	}
+	return r.fixtureUpdates.Run(name, args...)
+}
+
+func TestUpgradeYesLeavesInstallScriptPackagesToNpm(t *testing.T) {
+	cfg, x, _, out, errout := versionCLI(t)
+	const prefix = "/fixture/.nvm/versions/node/v22.22.1"
+	base := cfg.FS.(versionFixtureFS)
+	for path, body := range map[string]string{
+		"bin/node": "", "bin/npm": "", "lib/node_modules/npm/bin/npm-cli.js": "",
+		"lib/node_modules/plain/package.json":    `{"name":"plain","version":"1.0.0"}`,
+		"lib/node_modules/scripted/package.json": `{"name":"scripted","version":"1.0.0","scripts":{"postinstall":"node install.js"}}`,
+	} {
+		base.tree[strings.TrimPrefix(prefix, "/")+"/"+path] = &fstest.MapFile{Mode: 0755, Data: []byte(body)}
+	}
+	r := &npmFixtureRunner{}
+	cfg.FS, cfg.Runner, cfg.Path = npmFixtureFS{base, prefix}, r, prefix+"/bin"
+	x.engine.Writer = r
+	if code := runCLI([]string{"upgrade", "--yes", "plain", "scripted"}, cfg, x); code != 11 || len(r.writes) != 1 || r.writes[0][5] != "plain@1.0.1" {
+		t.Fatalf("code %d, writes %v\n%s\n%s", code, r.writes, out, errout)
+	}
+	out.Reset()
+	if code := runCLI([]string{"upgrade", "--plan", "scripted"}, cfg, x); code != 0 || !strings.Contains(out.String(), "Update with npm: npm install -g scripted@latest") {
+		t.Fatalf("code %d\n%s\n%s", code, out, errout)
+	}
+}

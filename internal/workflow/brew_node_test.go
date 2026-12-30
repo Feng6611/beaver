@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -78,7 +79,7 @@ func TestHomebrewNodePackages(t *testing.T) {
 						t.Errorf("unexpected npm query %q", args)
 					}
 					queries++
-					return run.Result{ExitCode: 1, Stdout: `{"` + claude + `":{"current":"2.1.332","latest":"2.1.358"},"npm":{"current":"11.7.0","latest":"11.21.3"}}`}
+					return run.Result{ExitCode: 1, Stdout: `{"` + claude + `":{"current":"2.1.332","latest":"2.1.358"},"scripted":{"current":"1.0.0","latest":"1.0.1"},"npm":{"current":"11.7.0","latest":"11.21.3"}}`}
 				case strings.HasSuffix(name, "/npm"):
 					t.Errorf("unverified npm %s", name)
 				case command == "--prefix":
@@ -113,6 +114,22 @@ func TestHomebrewNodePackages(t *testing.T) {
 			if r := rows["npm"]; r.Eligible || !strings.Contains(r.DisabledReason, "Bundled with Node.js") {
 				t.Fatalf("bundled npm: %+v", r)
 			}
+			// Beaver never runs install scripts, so npm has to update this one.
+			if r := rows["scripted"]; r.Eligible || !strings.Contains(r.DisabledReason, "npm install -g scripted@latest") {
+				t.Fatalf("package with install script: %+v", r)
+			}
+			scriptedRemoval, err := s.PrepareRemove(context.Background(), snap, "scripted", RemoveOptions{All: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if r := scriptedRemoval.Groups[0].Rows[0]; !r.Eligible || r.Reversible || r.action.Undo.Action != "" ||
+				!strings.Contains(strings.Join(r.Details, "\n"), "npm install -g scripted@1.0.0") {
+				t.Fatalf("removal must not promise a broken undo: %+v", r)
+			}
+			restored := model.Action{Action: "restore-unit", Path: prefix + "/lib/node_modules/scripted", Argv: []string{npm, "--prefix", prefix, "install", "--global", "scripted@1.0.0"}}
+			if err := s.verifyUnit(restored, ""); !errors.Is(err, errUnverified) || !strings.Contains(err.Error(), "install script was not run") {
+				t.Fatalf("skipped install script: %v", err)
+			}
 			// A prefix without its own npm must be named, not dropped.
 			if r := rows["tool"]; r.Eligible || r.CurrentVersion != "1.0.0" || !strings.Contains(r.DisabledReason, "/home/.npm-global") {
 				t.Fatalf("unchecked package: %+v", r)
@@ -135,7 +152,7 @@ func TestHomebrewNodePackages(t *testing.T) {
 				t.Fatal(err)
 			}
 			r := removal.Groups[0].Rows[0]
-			if !r.Eligible || !slices.Equal(r.action.Argv, []string{npm, "--prefix", prefix, "uninstall", "--global", claude}) ||
+			if !r.Eligible || !r.Reversible || !slices.Equal(r.action.Argv, []string{npm, "--prefix", prefix, "uninstall", "--global", claude}) ||
 				!slices.Equal(r.action.Undo.Argv, installed.Argv) {
 				t.Fatalf("removal: %+v", r)
 			}

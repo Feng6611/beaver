@@ -100,6 +100,7 @@ func (s Service) removals(r model.Report, m model.Managers, req rules.Removal) [
 			}
 			a.Undo.Origin = origin
 		}
+		a = update.GuardNpmUndo(s.Config.FS, r, m, a)
 		out = append(out, a)
 	}
 	return out
@@ -364,7 +365,7 @@ func (s Service) PrepareUpgrade(ctx context.Context, snap Snapshot, opts Upgrade
 			v.Subtitle = u.Path
 			v.Details = []string{a.Command}
 			if u.Kind == "npm-global" {
-				v.Details = append(v.Details, "npm install scripts disabled · some packages may need manual setup")
+				v.Details = append(v.Details, report.NpmScriptsDisabled)
 			}
 			v.Source = src
 			v.CurrentVersion = u.Current

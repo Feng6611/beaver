@@ -59,6 +59,8 @@ func (s Service) PrepareUndo(ctx context.Context, opts UndoOptions) (Plan, error
 			v.Details = append(v.Details, report.ActionCommand(record.Undo.Argv))
 			if filepath.Base(record.Undo.Argv[0]) == "brew" {
 				v.Details = append(v.Details, "Homebrew may install a different version")
+			} else {
+				v.Details = append(v.Details, report.NpmScriptsDisabled)
 			}
 		}
 		if !v.Eligible {

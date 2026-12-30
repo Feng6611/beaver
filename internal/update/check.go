@@ -201,6 +201,9 @@ func Check(cfg scan.Config, engine apply.Engine, r model.Report, managers model.
 			}
 		}
 		seen[u.UnitID] = true
+		if result.Updates[i].Blocked == "" {
+			result.Updates[i].Blocked = npmScriptBlock(cfg.FS, r, managers, result.Updates[i])
+		}
 		result.Updates[i] = rules.EvaluateUpdate(result.Updates[i], r)
 		if result.Updates[i].Blocked == "" {
 			action, ok := rules.UpgradeAction(result.Updates[i], r, managers, true)

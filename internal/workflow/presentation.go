@@ -71,6 +71,8 @@ func removalPreview(v *PlanRow) {
 	v.Recovery = "Reinstall via package manager"
 	if len(a.Argv) > 0 && filepath.Base(a.Argv[0]) == "brew" {
 		v.Recovery = "Reinstall with Homebrew · version may differ"
+	} else if !a.Reversible {
+		v.Recovery = "No undo · reinstall with npm"
 	} else if a.Before.Version != "" {
 		v.Recovery = "Try reinstalling " + a.Before.Version + " via npm"
 	}

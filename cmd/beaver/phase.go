@@ -155,6 +155,7 @@ func assessRemoval(cfg scan.Config, r model.Report, m model.Managers, request ru
 			}
 			action.Undo.Origin = origin
 		}
+		action = update.GuardNpmUndo(cfg.FS, r, m, action)
 		out.actions = append(out.actions, action)
 	}
 	// Keep the active provider until shadowed copies have been handled.
